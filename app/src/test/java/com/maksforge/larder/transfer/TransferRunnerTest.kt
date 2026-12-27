@@ -182,6 +182,22 @@ class TransferRunnerTest {
         }
 
     @Test
+    fun `a file left by a process that died goes when its download runs again or is dropped`() =
+        runBlocking {
+            answer = { response(200, "hello") }
+            runner.download("s", listOf("a.txt"), 5, null)
+            book.edit { all -> all.map { it.copy(state = TransferState.Running, unfinished = "left") } }
+            runner.drain()
+            assertEquals(setOf("left"), phone.discarded)
+            assertEquals(mapOf("a.txt" to "hello"), phone.shown)
+            assertEquals(null, book.now().single().unfinished)
+            runner.download("s", listOf("b.txt"), 5, null)
+            book.edit { all -> all.map { if (it.name == "b.txt") it.copy(unfinished = "also left") else it } }
+            runner.cancelAll()
+            assertEquals(setOf("left", "also left"), phone.discarded)
+        }
+
+    @Test
     fun `cancelling the running transfer lets the next one through`() =
         runBlocking {
             answer = {

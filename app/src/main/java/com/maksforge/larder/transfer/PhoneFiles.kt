@@ -107,7 +107,6 @@ class AndroidPhoneFiles(
 
     override fun write(uri: String): OutputStream {
         if (isMediaStore(uri)) return overwrite(uri)
-        empty(uri)
         parts.mkdirs()
         return partOf(uri).outputStream()
     }
@@ -121,13 +120,16 @@ class AndroidPhoneFiles(
             return
         }
         val part = partOf(uri)
+        val old = oldOf(uri)
         try {
-            overwrite(uri).use { place -> part.inputStream().use { it.copyTo(place) } }
+            if (!old.exists()) open(uri).use { place -> old.outputStream().use(place::copyTo) }
+            fill(uri, part)
         } catch (e: Throwable) {
-            runCatching { empty(uri) }
+            putBack(uri)
             throw e
         } finally {
             part.delete()
+            old.delete()
         }
     }
 
@@ -137,16 +139,29 @@ class AndroidPhoneFiles(
             return
         }
         partOf(uri).delete()
-        val deleted = runCatching { DocumentsContract.deleteDocument(resolver, uri.toUri()) }.getOrDefault(false)
-        if (!deleted) runCatching { empty(uri) }
+        putBack(uri)
+        oldOf(uri).delete()
+        val placeholder = runCatching { open(uri).use { it.read() < 0 } }.getOrDefault(false)
+        if (placeholder) runCatching { DocumentsContract.deleteDocument(resolver, uri.toUri()) }
     }
+
+    /** The user may have chosen to replace a file, and it stays until the new one is whole. */
+    private fun putBack(uri: String) {
+        val old = oldOf(uri)
+        if (old.exists()) runCatching { fill(uri, old) }
+    }
+
+    private fun fill(
+        uri: String,
+        content: File,
+    ) = overwrite(uri).use { place -> content.inputStream().use { it.copyTo(place) } }
 
     private fun overwrite(uri: String): OutputStream =
         resolver.openOutputStream(uri.toUri(), "wt") ?: throw IOException("The file cannot be written")
 
     private fun partOf(uri: String) = File(parts, UUID.nameUUIDFromBytes(uri.toByteArray()).toString())
 
-    private fun empty(uri: String) = overwrite(uri).close()
+    private fun oldOf(uri: String) = File(parts, partOf(uri).name + ".old")
 
     private fun isMediaStore(uri: String) = uri.toUri().authority == MediaStore.AUTHORITY
 
