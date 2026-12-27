@@ -15,6 +15,8 @@ no fault in the app may destroy one.
 - Paths are opened through Go's `os.Root`, so neither `..` nor a symlink leads out of the folder.
 - The folder is marked on first use. If the marker is missing later, the server refuses to start: a
   drive that is not mounted leaves an empty folder, and uploads would fill the system disk.
+- One server shares a folder at a time, held by a lock on `.larder-lock`: two would clear each other's
+  unfinished uploads.
 - An upload that would leave less than `--keep-free` GiB (5 by default) is refused.
 
 ## Alternatives
@@ -28,7 +30,8 @@ no fault in the app may destroy one.
 ## Consequences
 
 - Larder is one copy, not a backup. The owner still needs a second copy of anything that matters.
-- An interrupted upload starts again from zero. Resuming comes with automatic photo backup, where
+- An interrupted upload starts again from zero. When the address dies under it, the app first looks whether the
+  file arrived, then sends it again through an address that answers. Resuming comes with automatic photo backup, where
   large videos make it matter.
 - A program on the server that creates the same name in the instant between the check and the move
   can still be overwritten; two phones cannot do that to each other.

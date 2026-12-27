@@ -22,8 +22,9 @@ program on a computer you, or someone you trust, control. Whoever runs it can re
 A server you pair with learns the name of your phone, as set in your phone's settings, so its owner can
 recognise it.
 
-The app sends a file exactly as Android hands it over. On Android 10 and newer, Android first removes the
-place a photo was taken, and may give the photo another name.
+The app sends a file exactly as Android hands it over. On Android 10 and newer, Android usually
+removes the place where a photo was taken, and may give the photo another name. On Android 8 and 9 the photo
+can keep its place.
 
 ## What the app keeps on your phone
 
