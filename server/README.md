@@ -14,7 +14,7 @@ larder pair
 
 `larder devices` lists paired phones and `larder revoke ID` cuts one off. `larder serve -h` lists the
 options. The server listens on port 8790 and keeps its key and the paired phones in `~/.config/larder`
-on Linux (`--data` changes that).
+on Linux (`--data` changes that). That folder must not be the shared folder or inside it.
 
 ## Build and test
 
@@ -30,14 +30,34 @@ docker run --rm -v "$PWD:/src" -w /src golang:1.26 go test -race ./...
 
 ## The phone's API
 
-HTTPS with a client certificate. Errors are `{"error": code, "message": text}`.
+HTTPS with a client certificate.
 
-| Request | Does |
-| --- | --- |
-| `POST /v1/pair` `{"code", "name"}` | asks to pair; answers `{"number"}` to compare |
-| `GET /v1/pair` | `{"state"}`: `none`, `waiting` or `paired` |
-| `GET /v1/server` | `{"name", "freeBytes", "totalBytes"}` |
-| `GET /v1/folders/PATH` | `{"entries": [{"name", "folder", "size", "modified"}]}`, times in ms |
-| `POST /v1/folders/PATH` | makes a folder |
-| `GET /v1/files/PATH` | downloads; ranges work |
-| `PUT /v1/files/PATH` | uploads; needs `Content-Length`, takes `Larder-Modified` in ms |
+| Request | Success | Does |
+| --- | --- | --- |
+| `POST /v1/pair` `{"code", "name"}` | `202` | asks to pair; answers `{"number"}` to compare |
+| `GET /v1/pair` | `200` | `{"state"}`: `none`, `waiting` or `paired` |
+| `GET /v1/server` | `200` | `{"name", "freeBytes", "totalBytes"}` |
+| `GET /v1/folders/PATH` | `200` | `{"entries": [{"name", "folder", "size", "modified"}]}`, times in ms |
+| `POST /v1/folders/PATH` | `201` | makes a folder; the answer has no body |
+| `GET /v1/files/PATH` | `200`, `206` for a range | downloads |
+| `PUT /v1/files/PATH` | `201` | uploads; needs `Content-Length`, takes `Larder-Modified` in ms; answers the new file's entry |
+
+Errors are `{"error": code, "message": text}`:
+
+| Status | Code | Means |
+| --- | --- | --- |
+| `400` | `bad-request` | the pairing request or `Larder-Modified` could not be read |
+| `400` | `bad-path` | the path is not allowed |
+| `400` | `short-upload` | the upload stopped before the end |
+| `401` | `not-paired` | this phone is not paired, or was revoked, even during an upload |
+| `403` | `bad-code` | the pairing code is wrong, used or expired |
+| `403` | `no-access` | the server may not touch this file or folder |
+| `404` | `not-found` | the file or folder is not there |
+| `409` | `exists` | the name is taken |
+| `409` | `not-a-file`, `not-a-folder` | the path is the other kind |
+| `411` | `length-required` | the upload has no `Content-Length` |
+| `500` | `failed` | anything else; the server's log says what |
+| `507` | `disk-full` | the upload would leave less than `--keep-free` |
+
+A download cut by revoking ends before its `Content-Length`. A range outside the file gets a plain-text
+`416`.
