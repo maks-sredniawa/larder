@@ -78,9 +78,12 @@ fun Tile(
     }
 }
 
-/** For a text that stays on screen while what it says changes: TalkBack skips one that just appeared. */
+/**
+ * For a text that stays on screen while what it says changes: TalkBack skips one that just appeared, and one
+ * merged into the button or field around it.
+ */
 fun Modifier.announcedWhen(news: Boolean): Modifier =
-    if (news) semantics { liveRegion = LiveRegionMode.Polite } else this
+    semantics(mergeDescendants = true) { if (news) liveRegion = LiveRegionMode.Polite }
 
 /** One thing is wrong with the whole screen: what, why, and what to do about it. */
 @Composable

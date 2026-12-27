@@ -1,5 +1,7 @@
 package com.maksforge.larder.ui.pair
 
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,17 +28,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maksforge.larder.R
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.appViewModelExtras
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,7 +54,12 @@ fun PairScreen(
         viewModel(factory = PairViewModel.factory(link, askFirst), extras = appViewModelExtras()),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.step) { if (state.step == PairStep.Paired) onPaired() }
+    val context = LocalContext.current
+    LaunchedEffect(state.step) {
+        if (state.step != PairStep.Paired) return@LaunchedEffect
+        if (context.usesTalkBack()) delay(TIME_TO_SAY_PAIRED_MS)
+        onPaired()
+    }
 
     val news = state.step.news()
     Scaffold(
@@ -90,6 +100,10 @@ fun PairScreen(
         }
     }
 }
+
+private const val TIME_TO_SAY_PAIRED_MS = 2_000L
+
+private fun Context.usesTalkBack() = getSystemService<AccessibilityManager>()?.isTouchExplorationEnabled == true
 
 /** TalkBack reads a pane's title each time it changes, and skips a live region that has only just appeared. */
 @Composable
