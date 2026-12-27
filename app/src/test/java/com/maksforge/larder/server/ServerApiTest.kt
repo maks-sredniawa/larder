@@ -16,6 +16,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -313,6 +314,69 @@ class ServerApiTest {
         runBlocking { withTimeout(10_000) { api.download(listOf("a"), fetched) { _, _ -> } } }
         assertEquals(content, fetched.toString())
         assertEquals(listOf(null, "\"one\""), ranges)
+    }
+
+    @Test
+    fun `a file opens from any point`() =
+        runBlocking {
+            answer()
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(206)
+                    .body("llo")
+                    .build(),
+            )
+            api().open(listOf("Films", "a.mp4"), from = 2).use {
+                assertEquals(3, it.length)
+                val buffer = ByteArray(8)
+                assertEquals("llo", String(buffer, 0, it.read(buffer, 0, 8)))
+            }
+            server.takeRequest()
+            assertEquals("bytes=2-", server.takeRequest().headers["Range"])
+        }
+
+    @Test
+    fun `a server that ignores the range is not read as if it had not`() {
+        answer()
+        answer("hello")
+        assertThrows(IOException::class.java) { runBlocking { api().open(listOf("a"), from = 2) } }
+    }
+
+    @Test
+    fun `a file that stops on a silent address opens again through the other`() {
+        val doorway = Doorway()
+        val api = api(listOf(doorway.address, address), patience = hasty)
+        server.dispatcher = onlyThrough(doorway)
+        runBlocking { api.status() }
+        val content = "0123456789".repeat(100_000)
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if ("files" !in request.url.pathSegments) return reply(status)
+                    val from = request.headers["Range"]?.removeSurrounding("bytes=", "-")?.toInt() ?: 0
+                    return reply(content.drop(from)).newBuilder().code(if (from > 0) 206 else 200).build()
+                }
+            }
+        doorway.fallSilent(after = 200_000)
+        val fetched = ByteArrayOutputStream()
+
+        fun RemoteStream.readAll() =
+            use {
+                val buffer = ByteArray(10_000)
+                while (true) {
+                    val read = it.read(buffer, 0, buffer.size)
+                    if (read < 0) break
+                    fetched.write(buffer, 0, read)
+                }
+            }
+        runBlocking {
+            withTimeout(10_000) {
+                assertThrows(IOException::class.java) { runBlocking { api.open(listOf("a"), 0) }.readAll() }
+                api.open(listOf("a"), fetched.size().toLong()).readAll()
+            }
+        }
+        assertEquals(content, fetched.toString())
     }
 
     @Test

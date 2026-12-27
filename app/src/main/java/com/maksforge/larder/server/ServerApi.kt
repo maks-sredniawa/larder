@@ -24,6 +24,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 import okio.BufferedSink
+import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -96,6 +97,10 @@ class ServerApi(
                 chain.request().tag(Delivery::class.java)?.started = true
                 chain.proceed(chain.request())
             }.build()
+
+    /** Its reader is a player that asks again by itself, so silence is an error soon and not after a minute. */
+    private val streamer =
+        client.newBuilder().readTimeout(patience.quietMs + patience.probeMs, TimeUnit.MILLISECONDS).build()
     private val prober = client.newBuilder().callTimeout(patience.probeMs, TimeUnit.MILLISECONDS).build()
 
     /** Shares no connection with the requests it checks on. */
@@ -178,6 +183,28 @@ class ServerApi(
         }
     }
 
+    /** The file from byte [from] on. After a failed read, open it again from there: another address may answer. */
+    suspend fun open(
+        path: List<String>,
+        from: Long,
+    ): RemoteStream =
+        withContext(Dispatchers.IO) {
+            val sent =
+                deliver(streamer) {
+                    url("v1", "files", *path.toTypedArray())
+                        .header("Accept-Encoding", "identity")
+                        .apply { if (from > 0) header("Range", "bytes=$from-") }
+                }
+            val response = sent.response
+            if (!response.isSuccessful) response.use { throw refusal(it) }
+            if (from > 0 && response.code != HTTP_PARTIAL) {
+                response.close()
+                throw IOException("The server sent the file from its start")
+            }
+            working = Working(sent.base)
+            RemoteStream(response) { working = null }
+        }
+
     suspend fun upload(
         path: List<String>,
         size: Long,
@@ -224,20 +251,8 @@ class ServerApi(
         request: HttpUrl.() -> Request.Builder,
         read: suspend (Response) -> T,
     ): T {
-        var base = address()
-        var delivery = Delivery()
         try {
-            val (call, response) =
-                try {
-                    send(base, delivery, request)
-                } catch (e: IOException) {
-                    currentCoroutineContext().ensureActive()
-                    working = null
-                    if (!delivery.mayRepeat) throw e
-                    base = address()
-                    delivery = Delivery()
-                    send(base, delivery, request)
-                }
+            val (base, delivery, call, response) = deliver(client, request)
             val answer =
                 response.use {
                     call.whileReading {
@@ -258,16 +273,33 @@ class ServerApi(
         }
     }
 
+    /** Sends to the working address, and once more to another when that one is gone and repeating is safe. */
+    private suspend fun deliver(
+        through: OkHttpClient,
+        request: HttpUrl.() -> Request.Builder,
+    ): Sent {
+        val delivery = Delivery()
+        return try {
+            send(through, address(), delivery, request)
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            working = null
+            if (e is ServerUnreachable || !delivery.mayRepeat) throw e
+            send(through, address(), Delivery(), request)
+        }
+    }
+
     private suspend fun send(
+        through: OkHttpClient,
         base: HttpUrl,
         delivery: Delivery,
         request: HttpUrl.() -> Request.Builder,
-    ): Pair<Call, Response> {
+    ): Sent {
         val built = base.request().tag(Delivery::class.java, delivery).build()
         delivery.reading = built.method == "GET"
         (built.body as? StreamBody)?.delivery = delivery
-        val call = client.newCall(built)
-        return call to call.watched(base, delivery) { call.executeAsync() }
+        val call = through.newCall(built)
+        return Sent(base, delivery, call, call.watched(base, delivery) { call.executeAsync() })
     }
 
     /**
@@ -411,6 +443,37 @@ private fun HttpUrl.url(vararg segments: String): Request.Builder {
     val builder = newBuilder()
     segments.forEach(builder::addPathSegment)
     return Request.Builder().url(builder.build())
+}
+
+private data class Sent(
+    val base: HttpUrl,
+    val delivery: Delivery,
+    val call: Call,
+    val response: Response,
+)
+
+/** The rest of a file as the server sends it. Reading and closing use the network, so not on the main thread. */
+class RemoteStream internal constructor(
+    private val response: Response,
+    private val onLost: () -> Unit,
+) : Closeable {
+    val length = response.body.contentLength()
+
+    private val source = response.body.byteStream()
+
+    fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int =
+        try {
+            source.read(buffer, offset, length)
+        } catch (e: IOException) {
+            onLost()
+            throw e
+        }
+
+    override fun close() = response.close()
 }
 
 private class Working(
