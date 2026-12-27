@@ -35,3 +35,6 @@ no fault in the app may destroy one.
   large videos make it matter.
 - A program on the server that creates the same name in the instant between the check and the move
   can still be overwritten; two phones cannot do that to each other.
+- On Android 8 and 9 a download that replaces a file is copied over it in place, since the system's file picker offers
+  no atomic swap. If the app dies during that copy, a partial file keeps the real name until the app is next opened.
+  The old file waits outside the cache and goes back then.
