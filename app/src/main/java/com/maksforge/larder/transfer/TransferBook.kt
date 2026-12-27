@@ -18,7 +18,10 @@ enum class TransferState { Waiting, Running, Done, Stopped }
 
 enum class StopReason { NameTaken, LostServer, Revoked, ServerFull, PhoneFull, Gone, Unreadable, Failed }
 
-/** [localUri] is the file on the phone: the source of an upload, and where a download went. */
+/**
+ * [localUri] is the file on the phone: the source of an upload, and where a download went. [unfinished] is the
+ * file a download made for itself, kept here so that it goes even when the process dies halfway.
+ */
 @Serializable
 data class Transfer(
     val id: String,
@@ -31,6 +34,7 @@ data class Transfer(
     val state: TransferState = TransferState.Waiting,
     val reason: StopReason? = null,
     val stoppedAt: Long = 0,
+    val unfinished: String? = null,
 ) {
     val name get() = path.last()
     val folder get() = path.dropLast(1)

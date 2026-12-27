@@ -14,7 +14,7 @@ import java.io.File
 class ChosenPlaceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val files = AndroidPhoneFiles(context)
-    private val chosen = File(context.filesDir, "chosen.txt").apply { writeText("cut off last ti") }
+    private val chosen = File(context.filesDir, "chosen.txt").apply { writeText("the old file") }
     private val uri = Uri.fromFile(chosen).toString()
 
     @After
@@ -27,7 +27,7 @@ class ChosenPlaceTest {
         files.write(uri).use {
             it.write("hello".toByteArray())
             it.flush()
-            assertEquals("", chosen.readText())
+            assertEquals("the old file", chosen.readText())
         }
         files.finishDownload(uri)
         assertEquals("hello", chosen.readText())
@@ -35,10 +35,21 @@ class ChosenPlaceTest {
     }
 
     @Test
-    fun aPlaceThatCannotBeDeletedIsLeftEmpty() {
+    fun aDownloadThatFailsKeepsTheFileItWasToReplace() {
         files.write(uri).use { it.write("hel".toByteArray()) }
         files.discard(uri)
-        assertEquals("", chosen.readText())
+        assertEquals("the old file", chosen.readText())
+        assertEquals(0, partsLeft())
+    }
+
+    @Test
+    fun aFileCutOffWhileItWasReplacedComesBack() {
+        files.write(uri).use { it.write("hello".toByteArray()) }
+        val part = File(context.cacheDir, "downloads").listFiles()!!.single()
+        File(part.path + ".old").writeText("the old file")
+        chosen.writeText("hel")
+        files.discard(uri)
+        assertEquals("the old file", chosen.readText())
         assertEquals(0, partsLeft())
     }
 

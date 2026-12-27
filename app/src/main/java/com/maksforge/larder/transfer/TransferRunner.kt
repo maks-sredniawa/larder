@@ -131,7 +131,7 @@ class TransferRunner(
                 kept
             }
             running?.takeIf { (id, _) -> dropped.any { it.id == id } }?.second?.cancelAndJoin()
-            dropped.mapNotNull { it.unfinishedPlace }.forEach(files::discard)
+            dropped.flatMap { listOfNotNull(it.unfinishedPlace, it.unfinished) }.forEach(files::discard)
         }
 
     suspend fun drain() =
@@ -185,7 +185,7 @@ class TransferRunner(
                 TransferKind.Upload -> upload(api, transfer)
                 TransferKind.Download -> download(api, transfer)
             }
-        book.update(transfer.id) { it.copy(state = TransferState.Done, localUri = local) }
+        book.update(transfer.id) { it.copy(state = TransferState.Done, localUri = local, unfinished = null) }
         onFinished()
         if (transfer.kind == TransferKind.Upload) _changes.tryEmit(FolderChange(transfer.serverId, transfer.folder))
     }
@@ -209,15 +209,22 @@ class TransferRunner(
         api: ServerApi,
         transfer: Transfer,
     ): String {
+        transfer.unfinished?.let(files::discard)
         val uri = transfer.localUri ?: onPhone { files.createDownload(transfer.name) }
         try {
+            if (transfer.localUri == null) book.update(transfer.id) { it.copy(unfinished = uri) }
             onPhone { PhoneOutput(files.write(uri)) }.use { out ->
                 api.download(transfer.path, out) { done, total -> report(transfer, done, total) }
             }
             onPhone { files.finishDownload(uri) }
         } catch (e: Throwable) {
             // A chosen place is needed again when the system only interrupted this; stop and drop discard it.
-            if (transfer.localUri == null) withContext(NonCancellable) { files.discard(uri) }
+            if (transfer.localUri == null) {
+                withContext(NonCancellable) {
+                    files.discard(uri)
+                    book.update(transfer.id) { it.copy(unfinished = null) }
+                }
+            }
             throw e
         }
         return uri
