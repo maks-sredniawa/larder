@@ -36,6 +36,7 @@ say when a constraint comes from Android rather than from this codebase.
 | Manual DI via `AppContainer`, **not Hilt** | Constructor injection is clearer at this size and easy to migrate later |
 | WorkManager with a `dataSync` foreground service | One worker drains the transfer queue |
 | OkHttp 5.4 | The newest that accepts `compileSdk` 36 |
+| Media3 ExoPlayer, fed by `media/ServerFileSource` | Its own network code would skip the server's key check |
 | ZXing (`zxing-android-embedded`), **not Google's scanner** | Reads the QR on the phone; ML Kit reports usage to Google |
 | Photo Picker and the system file picker | No storage permission |
 | Play Billing (`tip/`), for the tip only | Unlocks nothing — ADR-0007 |
@@ -92,6 +93,7 @@ app/src/main/java/<namespace>/
                how the app hangs together rather than any one screen
   server/      pairing link, the phone's key, the pinned connection, the book of paired servers
   transfer/    the queue, the worker that drains it, and the phone's side of a file
+  media/       what the viewer can open: the player's source, the photo decoder, what can go wrong
   data/        preferences
   theme/       generated palette, type scale, spacing, the night-mode window half
   tip/         the tip through Play Billing, held by AppContainer so a purchase finishes after its

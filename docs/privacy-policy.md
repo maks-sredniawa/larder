@@ -31,10 +31,13 @@ can keep its place.
 The names, addresses and keys of your paired servers, a list of your transfers, and your settings. A file
 you download is saved in your phone's Downloads folder, or where you choose on Android 9 and older.
 
+Looking at a photo or playing a video or a recording does not save it: it comes from the server while you
+watch, and the app keeps no copy.
+
 ## What the app can access, and why
 
 - **Network access**, to reach your paired servers. The app also checks whether you are on mobile data, to
-  tell you before a large download.
+  tell you before a large download or video.
 - **The camera**, only while you scan a pairing code. The picture is read on your phone and not kept. You
   can paste the link instead.
 - **Photos and files you choose**, through Android's own pickers. The app cannot see the rest.
