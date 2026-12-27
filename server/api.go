@@ -189,6 +189,7 @@ func fail(w http.ResponseWriter, err error) {
 	}{
 		{errNotPaired, http.StatusUnauthorized, "not-paired", errNotPaired.Error()},
 		{errBadPath, http.StatusBadRequest, "bad-path", errBadPath.Error()},
+		{errNameRefused, http.StatusBadRequest, "bad-path", errBadPath.Error()},
 		{errNotAFile, http.StatusConflict, "not-a-file", errNotAFile.Error()},
 		{errNotFolder, http.StatusConflict, "not-a-folder", errNotFolder.Error()},
 		{errDiskFull, http.StatusInsufficientStorage, "disk-full", errDiskFull.Error()},
