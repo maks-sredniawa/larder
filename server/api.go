@@ -15,6 +15,10 @@ import (
 
 const stalledAfter = time.Minute
 
+var unpairedReadLimit = 10 * time.Second
+
+var errNotPaired = errors.New("this phone is not paired with this server")
+
 type claimRequest struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
@@ -58,7 +62,11 @@ func phoneHandler(name string, devices *deviceBook, pairing *pairingDesk, files 
 		}
 		defer file.Close()
 		w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size()))
-		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+		content := struct {
+			io.Reader
+			io.Seeker
+		}{&pairedReader{file, devices, callerKey(r)}, file}
+		http.ServeContent(w, r, info.Name(), info.ModTime(), content)
 	})
 	paired.HandleFunc("PUT /v1/files/{path...}", func(w http.ResponseWriter, r *http.Request) {
 		if r.ContentLength < 0 {
@@ -75,7 +83,7 @@ func phoneHandler(name string, devices *deviceBook, pairing *pairingDesk, files 
 			modified = time.UnixMilli(millis)
 		}
 		body := &stallGuard{body: r.Body, control: http.NewResponseController(w)}
-		saved, err := files.save(r.PathValue("path"), r.ContentLength, modified, body)
+		saved, err := files.save(r.PathValue("path"), r.ContentLength, modified, &pairedReader{body, devices, callerKey(r)})
 		if err != nil {
 			fail(w, err)
 			return
@@ -109,13 +117,19 @@ func phoneHandler(name string, devices *deviceBook, pairing *pairingDesk, files 
 	})
 	all.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if !devices.isPaired(callerKey(r)) {
-			reply(w, http.StatusUnauthorized, apiError{"not-paired", "this phone is not paired with this server"})
+			fail(w, errNotPaired)
 			return
 		}
 		paired.ServeHTTP(w, r)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if !devices.isPaired(callerKey(r)) {
+			if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(unpairedReadLimit)); err != nil {
+				fail(w, err)
+				return
+			}
+		}
 		all.ServeHTTP(w, r)
 	})
 }
@@ -136,6 +150,20 @@ func (g *stallGuard) Read(p []byte) (int, error) {
 	return g.body.Read(p)
 }
 
+type pairedReader struct {
+	source  io.Reader
+	devices *deviceBook
+	keyHash string
+}
+
+func (p *pairedReader) Read(buffer []byte) (int, error) {
+	n, err := p.source.Read(buffer)
+	if !p.devices.isPaired(p.keyHash) {
+		return 0, errNotPaired
+	}
+	return n, err
+}
+
 func reply(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -149,6 +177,7 @@ func fail(w http.ResponseWriter, err error) {
 		code   string
 		text   string
 	}{
+		{errNotPaired, http.StatusUnauthorized, "not-paired", errNotPaired.Error()},
 		{errBadPath, http.StatusBadRequest, "bad-path", errBadPath.Error()},
 		{errNotAFile, http.StatusConflict, "not-a-file", errNotAFile.Error()},
 		{errNotFolder, http.StatusConflict, "not-a-folder", errNotFolder.Error()},

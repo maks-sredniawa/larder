@@ -11,8 +11,9 @@ only their Wi-Fi. Being on the network must not be enough to read the files.
 - The server has one long-lived P-256 key and a self-signed certificate. The pairing QR carries the
   SHA-256 of that key, and the phone trusts that key and nothing else.
 - The phone makes its own P-256 key in the Android Keystore and presents it as a TLS client
-  certificate. The server keeps the hash of each paired key and checks it on **every request**, so
-  revoking a phone also cuts connections that are already open.
+  certificate. The server keeps the hash of each paired key and checks it on **every request** and
+  throughout every transfer, so revoking a phone also cuts connections that are already open and stops
+  uploads and downloads in progress.
 - The QR link is `larder://pair?v=1&n=<name>&k=<key hash>&c=<code>&a=<host:port>&a=…`. The code is
   random, lasts five minutes and serves one phone.
 - Using the code is only a request. The owner approves it at the server after comparing a six-digit

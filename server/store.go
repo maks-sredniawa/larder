@@ -29,6 +29,8 @@ var (
 	errNotFolder = errors.New("this is not a folder")
 	errDiskFull  = errors.New("the server is out of space")
 	errShort     = errors.New("the upload stopped before the end")
+	errDataDir   = errors.New("the data folder is inside the shared folder, so phones could read the server's key: " +
+		"choose another one with --data")
 )
 
 type entry struct {
@@ -43,6 +45,35 @@ type store struct {
 	dir      string
 	keepFree int64
 	mu       sync.Mutex
+	pending  int64
+}
+
+func checkDataDir(dir, dataDir string) error {
+	shared, err := os.Stat(dir)
+	if err != nil {
+		return err
+	}
+	folder, err := filepath.Abs(dataDir)
+	if err != nil {
+		return err
+	}
+	if folder, err = filepath.EvalSymlinks(folder); err != nil {
+		return err
+	}
+	for {
+		info, err := os.Stat(folder)
+		if err != nil {
+			return err
+		}
+		if os.SameFile(shared, info) {
+			return errDataDir
+		}
+		parent := filepath.Dir(folder)
+		if parent == folder {
+			return nil
+		}
+		folder = parent
+	}
 }
 
 func openStore(dir, dataDir string, keepFree int64) (*store, error) {
@@ -55,14 +86,16 @@ func openStore(dir, dataDir string, keepFree int64) (*store, error) {
 		return nil, err
 	}
 	s := &store{root: root, dir: dir, keepFree: keepFree}
-	if err := errors.Join(s.checkMarker(filepath.Join(dataDir, "folders.json")), s.clearIncoming()); err != nil {
+	if err = s.checkMarker(filepath.Join(dataDir, "folders.json")); err == nil {
+		err = s.clearIncoming()
+	}
+	if err != nil {
 		root.Close()
 		return nil, err
 	}
 	return s, nil
 }
 
-// An unmounted drive leaves an empty folder behind, and uploads would fill the system disk instead.
 func (s *store) checkMarker(knownPath string) error {
 	known := map[string]string{}
 	encoded, err := os.ReadFile(knownPath)
@@ -198,6 +231,39 @@ func (s *store) makeFolder(raw string) error {
 	return s.root.Mkdir(name, 0o755)
 }
 
+type reservation struct {
+	store *store
+	left  int64
+}
+
+func (s *store) reserve(size int64) (*reservation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	free, _, err := diskSpace(s.dir)
+	if err != nil {
+		return nil, err
+	}
+	if size > free-s.keepFree-s.pending {
+		return nil, errDiskFull
+	}
+	s.pending += size
+	return &reservation{s, size}, nil
+}
+
+func (r *reservation) Write(p []byte) (int, error) {
+	r.shrink(int64(len(p)))
+	return len(p), nil
+}
+
+func (r *reservation) release() { r.shrink(r.left) }
+
+func (r *reservation) shrink(size int64) {
+	r.store.mu.Lock()
+	defer r.store.mu.Unlock()
+	r.left -= size
+	r.store.pending -= size
+}
+
 func (s *store) save(raw string, size int64, modified time.Time, body io.Reader) (entry, error) {
 	name, err := cleanPath(raw)
 	if err != nil || name == "." {
@@ -206,13 +272,11 @@ func (s *store) save(raw string, size int64, modified time.Time, body io.Reader)
 	if err := s.checkFree(name); err != nil {
 		return entry{}, err
 	}
-	free, _, err := diskSpace(s.dir)
+	space, err := s.reserve(size)
 	if err != nil {
 		return entry{}, err
 	}
-	if size > free-s.keepFree {
-		return entry{}, errDiskFull
-	}
+	defer space.release()
 
 	incoming := path.Join(incomingDir, rand.Text())
 	file, err := s.root.OpenFile(incoming, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
@@ -220,7 +284,7 @@ func (s *store) save(raw string, size int64, modified time.Time, body io.Reader)
 		return entry{}, err
 	}
 	defer s.root.Remove(incoming)
-	written, err := io.Copy(file, io.LimitReader(body, size))
+	written, err := io.Copy(io.MultiWriter(file, space), io.LimitReader(body, size))
 	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
 		return entry{}, err
 	}
