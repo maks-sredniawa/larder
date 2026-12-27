@@ -150,13 +150,16 @@ internal fun PlayerViewer(
         onBack = onBack,
         onOpenTransfers = onOpenTransfers,
         onRotate = if (picture && !state.asksFirst) ({ activity?.turn(toSide = !sideways) }) else null,
-        controls = {
-            if (!state.asksFirst && state.trouble == null) {
-                Panel(state, picture, sideways, onDragging = { dragging = it }, onSeek = viewModel::seekTo) {
-                    if (!floating) transport(Spacing.section)
+        controls =
+            if (state.asksFirst || state.trouble != null) {
+                null
+            } else {
+                {
+                    Panel(state, picture, sideways, onDragging = { dragging = it }, onSeek = viewModel::seekTo) {
+                        if (!floating) transport(Spacing.section)
+                    }
                 }
-            }
-        },
+            },
     ) { onDownload ->
         val trouble = state.trouble
         when {

@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -41,8 +41,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,10 +60,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +76,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.view.WindowCompat
@@ -100,9 +107,42 @@ private const val FADE_MS = 150
 
 internal val shade: Color @Composable get() = MaterialTheme.colorScheme.scrim.copy(alpha = SHADE)
 
-@OptIn(ExperimentalLayoutApi::class)
+private val LocalBarInsets = compositionLocalOf<WindowInsets> { error("Only inside KeepBarInsets") }
+
+/** The room of the system bars and the cutout, whether the bars are shown or not, so nothing moves when they hide. */
 internal val barInsets: WindowInsets
-    @Composable get() = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+    @Composable get() = LocalBarInsets.current
+
+/** Before Android 11 the room is reported as none from the first time the bars hide, so the largest seen is kept. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun KeepBarInsets(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val bars =
+        WindowInsets.systemBarsIgnoringVisibility
+            .union(
+                WindowInsets.systemBars,
+            ).union(WindowInsets.displayCutout)
+    val now =
+        IntRect(
+            bars.getLeft(density, direction),
+            bars.getTop(density),
+            bars.getRight(density, direction),
+            bars.getBottom(density),
+        )
+    var kept by remember(LocalConfiguration.current.orientation) { mutableStateOf(now) }
+    val largest =
+        IntRect(
+            maxOf(kept.left, now.left),
+            maxOf(kept.top, now.top),
+            maxOf(kept.right, now.right),
+            maxOf(kept.bottom, now.bottom),
+        )
+    SideEffect { kept = largest }
+    val insets = WindowInsets(largest.left, largest.top, largest.right, largest.bottom)
+    CompositionLocalProvider(LocalBarInsets provides insets, content = content)
+}
 
 /** With touch exploration nothing hides by itself: a control cannot be found once it is gone. */
 internal fun Context.exploresByTouch() = getSystemService<AccessibilityManager>()?.isTouchExplorationEnabled == true
@@ -111,7 +151,6 @@ internal fun Context.exploresByTouch() = getSystemService<AccessibilityManager>(
  * What the viewer's screens share: the bar with the file's facts and Download, over [content].
  * [content] gets the download, for the pane that offers it instead of a file this phone cannot open.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ViewerShell(
     file: OpenedFile,
@@ -121,7 +160,7 @@ internal fun ViewerShell(
     onBack: () -> Unit,
     onOpenTransfers: () -> Unit,
     onRotate: (() -> Unit)? = null,
-    controls: @Composable () -> Unit = {},
+    controls: (@Composable () -> Unit)? = null,
     content: @Composable (onDownload: () -> Unit) -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -163,8 +202,10 @@ internal fun ViewerShell(
             Controls(controlsShown, Modifier.align(Alignment.TopCenter)) { bar() }
             Column(Modifier.align(Alignment.BottomCenter)) {
                 SnackbarHost(snackbar)
-                Controls(controlsShown) { controls() }
-                if (!controlsShown) Box(Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility))
+                if (controls != null) Controls(controlsShown) { controls() }
+                if (controls == null || !controlsShown) {
+                    Box(Modifier.windowInsetsPadding(barInsets.only(WindowInsetsSides.Bottom)))
+                }
             }
         }
     }
@@ -281,7 +322,9 @@ private fun SystemBars(shown: Boolean) {
     val activity = LocalActivity.current ?: return
     val view = LocalView.current
     val controller = remember(activity, view) { WindowCompat.getInsetsController(activity.window, view) }
-    LaunchedEffect(shown) {
+    // A window that turned with the phone, or comes back from the file picker, has its bars again.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(shown, focused) {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (shown) {
             controller.show(WindowInsetsCompat.Type.systemBars())
@@ -289,7 +332,11 @@ private fun SystemBars(shown: Boolean) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
-    DisposableEffect(controller) { onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) } }
+    DisposableEffect(controller) {
+        onDispose {
+            if (!activity.isChangingConfigurations) controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
 }
 
 /** Nothing for a moment, then a ring, then a word about the connection. */
