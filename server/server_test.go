@@ -229,6 +229,33 @@ func TestACodeExpires(t *testing.T) {
 	}
 }
 
+func TestAPhoneThatGoesBackWithdrawsItsRequest(t *testing.T) {
+	b := newBench(t)
+	p := b.newPhone()
+	offer := b.desk.open()
+	p.claim(codeIn(t, offer.URI))
+	b.newPhone().expect(204, "DELETE", "/v1/pair", "")
+	if state := b.desk.status(offer.ID).State; state != pairingClaimed {
+		t.Fatal("another phone withdrew it:", state)
+	}
+	p.expect(204, "DELETE", "/v1/pair", "")
+	if state := b.desk.status(offer.ID).State; state != pairingWithdrawn {
+		t.Fatal(state)
+	}
+	if err := b.desk.decide(offer.ID, true); err == nil {
+		t.Fatal("a phone that went away was let in")
+	}
+}
+
+func TestANewerPairingSaysItReplacedTheOlder(t *testing.T) {
+	b := newBench(t)
+	old := b.desk.open()
+	b.desk.open()
+	if state := b.desk.status(old.ID).State; state != pairingReplaced {
+		t.Fatal(state)
+	}
+}
+
 func TestAnOldApprovalCannotLetInANewerPhone(t *testing.T) {
 	b := newBench(t)
 	old := b.desk.open()
@@ -369,6 +396,14 @@ func TestUploadBrowseDownload(t *testing.T) {
 	}
 }
 
+func TestAFolderPathMayEndWithASlash(t *testing.T) {
+	b := newBench(t)
+	p := b.pairedPhone()
+	p.expect(201, "POST", "/v1/folders/photos/", "")
+	p.expect(200, "GET", "/v1/folders/photos/", "")
+	p.expect(400, "PUT", "/v1/files/photos/", "x")
+}
+
 func TestAnUploadNeverReplacesAFile(t *testing.T) {
 	b := newBench(t)
 	p := b.pairedPhone()
@@ -433,6 +468,10 @@ func TestPathsStayInsideTheFolder(t *testing.T) {
 			t.Errorf("PUT %s: %d", path, status)
 		}
 	}
+	p.expect(403, "GET", "/v1/files/link.txt", "")
+	p.expect(403, "GET", "/v1/folders/linked", "")
+	p.expect(403, "POST", "/v1/folders/linked/new", "")
+	p.expect(403, "PUT", "/v1/files/linked/planted.txt", "x")
 	p.do("PUT", "/v1/files/linked/planted.txt", strings.NewReader("x"))
 	if _, err := os.Stat(filepath.Join(filepath.Dir(outside), "planted.txt")); err == nil {
 		t.Error("an upload escaped through a symlink")
@@ -527,6 +566,31 @@ func TestARefusedSecondStartLeavesUploadsAlone(t *testing.T) {
 	must(t, <-saved)
 }
 
+func TestOneFolderHasOneServer(t *testing.T) {
+	files := t.TempDir()
+	first, err := openStore(files, t.TempDir(), 0)
+	must(t, err)
+	if _, err := openStore(files, t.TempDir(), 0); err != errFolderInUse {
+		t.Fatal(err)
+	}
+	first.Close()
+	second, err := openStore(files, t.TempDir(), 0)
+	must(t, err)
+	second.Close()
+}
+
+func TestStoppingDoesNotWaitForAStuckTransfer(t *testing.T) {
+	entered := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(entered)
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	go http.Get(server.URL)
+	<-entered
+	must(t, finish(server.Config, 50*time.Millisecond))
+}
+
 func TestUploadsTogetherKeepTheReserve(t *testing.T) {
 	files := t.TempDir()
 	free, _, err := diskSpace(files)
@@ -544,6 +608,9 @@ func TestUploadsTogetherKeepTheReserve(t *testing.T) {
 	}()
 	_, err = io.WriteString(sender, "x")
 	must(t, err)
+	if left, _, err := store.space(); err != nil || left > free/4 {
+		t.Fatalf("%d of %d bytes are still offered: %v", left, free, err)
+	}
 	if _, err := store.save("second", size, time.Time{}, strings.NewReader("")); err != errDiskFull {
 		t.Fatal("while the first is running:", err)
 	}

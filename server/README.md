@@ -36,6 +36,7 @@ HTTPS with a client certificate.
 | --- | --- | --- |
 | `POST /v1/pair` `{"code", "name"}` | `202` | asks to pair; answers `{"number"}` to compare |
 | `GET /v1/pair` | `200` | `{"state"}`: `none`, `waiting` or `paired` |
+| `DELETE /v1/pair` | `204` | takes back a request that is still waiting |
 | `GET /v1/server` | `200` | `{"name", "freeBytes", "totalBytes"}` |
 | `GET /v1/folders/PATH` | `200` | `{"entries": [{"name", "folder", "size", "modified"}]}`, times in ms |
 | `POST /v1/folders/PATH` | `201` | makes a folder; the answer has no body |
@@ -51,7 +52,7 @@ Errors are `{"error": code, "message": text}`:
 | `400` | `short-upload` | the upload stopped before the end |
 | `401` | `not-paired` | this phone is not paired, or was revoked, even during an upload |
 | `403` | `bad-code` | the pairing code is wrong, used or expired |
-| `403` | `no-access` | the server may not touch this file or folder |
+| `403` | `no-access` | the server may not touch this file or folder, or it leads out of the shared folder |
 | `404` | `not-found` | the file or folder is not there |
 | `409` | `exists` | the name is taken |
 | `409` | `not-a-file`, `not-a-folder` | the path is the other kind |

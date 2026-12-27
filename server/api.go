@@ -32,12 +32,12 @@ type apiError struct {
 func phoneHandler(name string, devices *deviceBook, pairing *pairingDesk, files *store) http.Handler {
 	paired := http.NewServeMux()
 	paired.HandleFunc("GET /v1/server", func(w http.ResponseWriter, r *http.Request) {
-		free, total, err := diskSpace(files.dir)
+		free, total, err := files.space()
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		reply(w, http.StatusOK, map[string]any{"name": name, "freeBytes": max(0, free-files.keepFree), "totalBytes": total})
+		reply(w, http.StatusOK, map[string]any{"name": name, "freeBytes": free, "totalBytes": total})
 	})
 	paired.HandleFunc("GET /v1/folders/{path...}", func(w http.ResponseWriter, r *http.Request) {
 		entries, err := files.list(r.PathValue("path"))
@@ -115,6 +115,10 @@ func phoneHandler(name string, devices *deviceBook, pairing *pairingDesk, files 
 		}
 		reply(w, http.StatusOK, map[string]string{"state": state})
 	})
+	all.HandleFunc("DELETE /v1/pair", func(w http.ResponseWriter, r *http.Request) {
+		pairing.withdraw(callerKey(r))
+		w.WriteHeader(http.StatusNoContent)
+	})
 	all.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if !devices.isPaired(callerKey(r)) {
 			fail(w, errNotPaired)
@@ -170,6 +174,12 @@ func reply(w http.ResponseWriter, status int, body any) {
 	json.NewEncoder(w).Encode(body)
 }
 
+// os.Root does not export the error it gives for a symlink that points outside.
+func leavesFolder(err error) bool {
+	var problem *fs.PathError
+	return errors.As(err, &problem) && problem.Err.Error() == "path escapes from parent"
+}
+
 func fail(w http.ResponseWriter, err error) {
 	answers := []struct {
 		cause  error
@@ -194,6 +204,10 @@ func fail(w http.ResponseWriter, err error) {
 			reply(w, answer.status, apiError{answer.code, answer.text})
 			return
 		}
+	}
+	if leavesFolder(err) {
+		reply(w, http.StatusForbidden, apiError{"no-access", "this leads out of the shared folder"})
+		return
 	}
 	log.Print(err)
 	reply(w, http.StatusInternalServerError, apiError{"failed", "the server could not do this"})
