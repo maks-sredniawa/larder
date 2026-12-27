@@ -1,5 +1,6 @@
 package com.maksforge.larder.transfer
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,8 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
 import java.io.File
@@ -45,12 +48,28 @@ fun mimeTypeOf(name: String): String =
     MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
         ?: "application/octet-stream"
 
+/** Asks where to save a file by its name, with its real type: the picker adds " (1)" after the ending of any other. */
+class CreateFile : ActivityResultContract<String, Uri?>() {
+    override fun createIntent(
+        context: Context,
+        input: String,
+    ): Intent = CreateDocument(mimeTypeOf(input)).createIntent(context, input)
+
+    override fun parseResult(
+        resultCode: Int,
+        intent: Intent?,
+    ): Uri? = intent?.data.takeIf { resultCode == Activity.RESULT_OK }
+}
+
 class AndroidPhoneFiles(
     context: Context,
 ) : PhoneFiles {
     private val resolver = context.contentResolver
 
     private val parts = File(context.cacheDir, "downloads")
+
+    /** Not the cache: while a file is being replaced this holds its only whole copy, and Android may empty the cache. */
+    private val replaced = File(context.noBackupFilesDir, "replaced")
 
     /** Without this the grant dies with the process, and a resumed upload could not read its file. */
     fun keepAccess(uri: Uri) = keep(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -107,6 +126,7 @@ class AndroidPhoneFiles(
 
     override fun write(uri: String): OutputStream {
         if (isMediaStore(uri)) return overwrite(uri)
+        putBack(uri)
         parts.mkdirs()
         return partOf(uri).outputStream()
     }
@@ -151,6 +171,7 @@ class AndroidPhoneFiles(
         old: File,
     ) {
         val copy = halfOf(old)
+        replaced.mkdirs()
         try {
             open(uri).use { place -> copy.outputStream().use(place::copyTo) }
             if (!copy.renameTo(old)) throw IOException("The old file cannot be kept")
@@ -177,7 +198,7 @@ class AndroidPhoneFiles(
 
     private fun halfOf(old: File) = File(old.path + ".part")
 
-    private fun oldOf(uri: String) = File(parts, partOf(uri).name + ".old")
+    private fun oldOf(uri: String) = File(replaced, partOf(uri).name + ".old")
 
     private fun isMediaStore(uri: String) = uri.toUri().authority == MediaStore.AUTHORITY
 

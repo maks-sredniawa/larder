@@ -134,6 +134,11 @@ class TransferRunner(
             dropped.flatMap { listOfNotNull(it.unfinishedPlace, it.unfinished) }.forEach(files::discard)
         }
 
+    /** A force-stop cancels the worker for good, so opening the app is what picks its transfers up. */
+    suspend fun resume() {
+        if (!draining.isLocked && book.now().any { it.isPending }) wake()
+    }
+
     suspend fun drain() =
         draining.withLock {
             book.edit { all ->
