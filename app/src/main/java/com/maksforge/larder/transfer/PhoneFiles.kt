@@ -139,6 +139,7 @@ class AndroidPhoneFiles(
             return
         }
         partOf(uri).delete()
+        halfOf(oldOf(uri)).delete()
         putBack(uri)
         val placeholder = runCatching { open(uri).use { it.read() < 0 } }.getOrDefault(false)
         if (placeholder) runCatching { DocumentsContract.deleteDocument(resolver, uri.toUri()) }
@@ -149,7 +150,7 @@ class AndroidPhoneFiles(
         uri: String,
         old: File,
     ) {
-        val copy = File(old.path + ".part")
+        val copy = halfOf(old)
         try {
             open(uri).use { place -> copy.outputStream().use(place::copyTo) }
             if (!copy.renameTo(old)) throw IOException("The old file cannot be kept")
@@ -173,6 +174,8 @@ class AndroidPhoneFiles(
         resolver.openOutputStream(uri.toUri(), "wt") ?: throw IOException("The file cannot be written")
 
     private fun partOf(uri: String) = File(parts, UUID.nameUUIDFromBytes(uri.toByteArray()).toString())
+
+    private fun halfOf(old: File) = File(old.path + ".part")
 
     private fun oldOf(uri: String) = File(parts, partOf(uri).name + ".old")
 

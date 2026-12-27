@@ -39,6 +39,8 @@ class ChosenPlaceTest {
     @Test
     fun aDownloadThatFailsKeepsTheFileItWasToReplace() {
         files.write(uri).use { it.write("hel".toByteArray()) }
+        val part = File(context.cacheDir, "downloads").listFiles()!!.single()
+        File(part.path + ".old.part").writeText("the o")
         files.discard(uri)
         assertEquals("the old file", chosen.readText())
         assertEquals(0, partsLeft())
