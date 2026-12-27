@@ -22,8 +22,8 @@ program on a computer you, or someone you trust, control. Whoever runs it can re
 A server you pair with learns the name of your phone, as set in your phone's settings, so its owner can
 recognise it.
 
-Files are sent exactly as they are. A photo keeps its details, including the place it was taken if your
-camera records that.
+The app sends a file exactly as Android hands it over. On Android 10 and newer, Android first removes the
+place a photo was taken, and may give the photo another name.
 
 ## What the app keeps on your phone
 
