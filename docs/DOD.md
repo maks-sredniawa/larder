@@ -8,7 +8,8 @@ work by reading this file alone.
 
 - [ ] **A real phone over Tailscale, away from home Wi-Fi.** Every reading so far is an emulator on the server's own
       computer.
-- [ ] **Scan the QR with a real camera.** The emulator readings used the pairing link.
+- [x] **Scan the QR with a real camera.** Scanned and paired on 2026-12-27, from an enlarged image of the code
+      rather than the terminal's own drawing.
 
 ## Before the first upload
 
