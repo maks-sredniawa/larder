@@ -11,10 +11,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Settings : NavKey
 
-/** [link] is the whole pairing link, already checked. */
+/** [link] is the whole pairing link, already checked. [askFirst]: it came from outside the app. */
 @Serializable
 data class PairServer(
     val link: String,
+    val askFirst: Boolean = false,
 ) : NavKey
 
 @Serializable

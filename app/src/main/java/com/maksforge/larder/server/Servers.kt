@@ -1,14 +1,25 @@
 package com.maksforge.larder.server
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-/** Opens and forgets servers: the book, their keys and their connections, kept in step. */
+/** Opens and forgets servers: the book, their keys, their connections and the open folder, kept in step. */
 class Servers(
     val book: ServerBook,
     private val identities: PhoneIdentities,
+    private val scope: CoroutineScope,
+    private val onReplaced: suspend (old: List<String>, new: String) -> Unit,
 ) {
     private val connections = ConcurrentHashMap<String, ServerApi>()
+
+    /** Held here because leaving the Files tab drops that screen's ViewModel. */
+    val openFolder = MutableStateFlow<List<String>>(emptyList())
 
     fun startPairing(
         id: String,
@@ -18,19 +29,28 @@ class Servers(
     suspend fun finishPairing(
         server: PairedServer,
         api: ServerApi,
-    ) {
+    ) = withContext(NonCancellable) {
         connections[server.id] = api
+        openFolder.value = emptyList()
         val replaced = book.add(server)
-        book.choose(server.id)
-        replaced.forEach(::drop)
+        if (replaced.isNotEmpty()) onReplaced(replaced, server.id)
+        replaced.forEach { drop(it) }
     }
 
+    /** Runs in [scope]: the screen that asks is closing, and its thread may not touch the network. */
     fun abandonPairing(
         id: String,
         api: ServerApi,
     ) {
-        api.close()
-        identities.forget(id)
+        scope.launch(Dispatchers.IO) {
+            api.close()
+            identities.forget(id)
+        }
+    }
+
+    suspend fun choose(id: String) {
+        openFolder.value = emptyList()
+        book.choose(id)
     }
 
     suspend fun connect(id: String): ServerApi? {
@@ -41,12 +61,14 @@ class Servers(
     }
 
     suspend fun remove(id: String) {
+        openFolder.value = emptyList()
         book.remove(id)
         drop(id)
     }
 
-    private fun drop(id: String) {
-        connections.remove(id)?.close()
-        identities.forget(id)
-    }
+    private suspend fun drop(id: String) =
+        withContext(Dispatchers.IO) {
+            connections.remove(id)?.close()
+            identities.forget(id)
+        }
 }

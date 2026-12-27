@@ -12,9 +12,11 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.UUID
 
 data class PickedFile(
     val name: String,
@@ -28,12 +30,10 @@ interface PhoneFiles {
 
     fun open(uri: String): InputStream
 
-    /** Where a download goes: [chosen] when the user picked a place, otherwise a new file in Downloads. */
-    fun createDownload(
-        name: String,
-        chosen: String?,
-    ): String
+    /** A new file in Downloads, for when the user did not choose a place. */
+    fun createDownload(name: String): String
 
+    /** What is written shows at [uri] only after [finishDownload]. */
     fun write(uri: String): OutputStream
 
     fun finishDownload(uri: String)
@@ -50,9 +50,18 @@ class AndroidPhoneFiles(
 ) : PhoneFiles {
     private val resolver = context.contentResolver
 
+    private val parts = File(context.cacheDir, "downloads")
+
     /** Without this the grant dies with the process, and a resumed upload could not read its file. */
-    fun keepAccess(uri: Uri) {
-        runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    fun keepAccess(uri: Uri) = keep(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    fun keepPlace(uri: Uri) = keep(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+    private fun keep(
+        uri: Uri,
+        access: Int,
+    ) {
+        runCatching { resolver.takePersistableUriPermission(uri, access) }
     }
 
     override fun describe(uri: String): PickedFile {
@@ -78,11 +87,7 @@ class AndroidPhoneFiles(
     override fun open(uri: String): InputStream =
         resolver.openInputStream(uri.toUri()) ?: throw IOException("The file cannot be opened")
 
-    override fun createDownload(
-        name: String,
-        chosen: String?,
-    ): String {
-        if (chosen != null) return chosen
+    override fun createDownload(name: String): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return createInDownloads(name)
         error("Before Android 10 the user picks the place")
     }
@@ -100,23 +105,48 @@ class AndroidPhoneFiles(
         return (created ?: throw IOException("Downloads refused the file")).toString()
     }
 
-    override fun write(uri: String): OutputStream =
-        resolver.openOutputStream(uri.toUri(), "wt") ?: throw IOException("The file cannot be written")
+    override fun write(uri: String): OutputStream {
+        if (isMediaStore(uri)) return overwrite(uri)
+        empty(uri)
+        parts.mkdirs()
+        return partOf(uri).outputStream()
+    }
 
     override fun finishDownload(uri: String) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !isMediaStore(uri)) return
-        resolver.update(uri.toUri(), ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        if (isMediaStore(uri)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val shown = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                resolver.update(uri.toUri(), shown, null, null)
+            }
+            return
+        }
+        val part = partOf(uri)
+        try {
+            overwrite(uri).use { place -> part.inputStream().use { it.copyTo(place) } }
+        } catch (e: Throwable) {
+            runCatching { empty(uri) }
+            throw e
+        } finally {
+            part.delete()
+        }
     }
 
     override fun discard(uri: String) {
-        runCatching {
-            if (isMediaStore(uri)) {
-                resolver.delete(uri.toUri(), null, null)
-            } else {
-                DocumentsContract.deleteDocument(resolver, uri.toUri())
-            }
+        if (isMediaStore(uri)) {
+            runCatching { resolver.delete(uri.toUri(), null, null) }
+            return
         }
+        partOf(uri).delete()
+        val deleted = runCatching { DocumentsContract.deleteDocument(resolver, uri.toUri()) }.getOrDefault(false)
+        if (!deleted) runCatching { empty(uri) }
     }
+
+    private fun overwrite(uri: String): OutputStream =
+        resolver.openOutputStream(uri.toUri(), "wt") ?: throw IOException("The file cannot be written")
+
+    private fun partOf(uri: String) = File(parts, UUID.nameUUIDFromBytes(uri.toByteArray()).toString())
+
+    private fun empty(uri: String) = overwrite(uri).close()
 
     private fun isMediaStore(uri: String) = uri.toUri().authority == MediaStore.AUTHORITY
 

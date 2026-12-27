@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.maksforge.larder.R
 import com.maksforge.larder.theme.Spacing
@@ -242,7 +244,7 @@ fun LinkRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = Spacing.base, vertical = Spacing.snug),
         horizontalArrangement = Arrangement.spacedBy(Spacing.base),
         verticalAlignment = Alignment.CenterVertically,
@@ -295,11 +297,12 @@ fun SectionHeader(
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier =
-            modifier.padding(
-                start = Spacing.base,
-                end = Spacing.base,
-                top = Spacing.section,
-                bottom = Spacing.tight,
-            ),
+            modifier
+                .padding(
+                    start = Spacing.base,
+                    end = Spacing.base,
+                    top = Spacing.section,
+                    bottom = Spacing.tight,
+                ).semantics { heading() },
     )
 }

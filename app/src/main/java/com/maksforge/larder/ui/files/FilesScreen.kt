@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -52,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,10 +70,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -84,13 +94,21 @@ import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.EmptyState
 import com.maksforge.larder.ui.common.ProblemPane
 import com.maksforge.larder.ui.common.Tile
+import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.dateText
 import com.maksforge.larder.ui.common.fileIcon
 import com.maksforge.larder.ui.common.sizeText
 import com.maksforge.larder.work.rememberNotificationPermissionAsk
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 private const val TAILSCALE = "com.tailscale.ipn"
+
+private val openedFileSaver =
+    Saver<OpenedFile?, String>(
+        save = { file -> file?.let { Json.encodeToString(it) } },
+        restore = { Json.decodeFromString<OpenedFile>(it) },
+    )
 
 private enum class Sheet { Servers, Add }
 
@@ -111,7 +129,7 @@ fun FilesScreen(
     val resources = LocalResources.current
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var namingFolder by rememberSaveable { mutableStateOf(false) }
-    var opened by remember { mutableStateOf<RemoteEntry?>(null) }
+    var opened by rememberSaveable(stateSaver = openedFileSaver) { mutableStateOf<OpenedFile?>(null) }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.resume()
@@ -123,7 +141,9 @@ fun FilesScreen(
 
     fun say(message: String) {
         scope.launch {
-            val result = snackbar.showSnackbar(message, resources.getString(R.string.action_view))
+            snackbar.currentSnackbarData?.dismiss()
+            val view = resources.getString(R.string.action_view)
+            val result = snackbar.showSnackbar(message, view, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) onOpenTransfers()
         }
     }
@@ -154,7 +174,17 @@ fun FilesScreen(
         modifier = modifier,
         topBar = {
             if (state.current != null) {
-                TopAppBar(title = { ServerTitle(state, onClick = { sheet = Sheet.Servers }) })
+                TopAppBar(
+                    title = { ServerTitle(state, onClick = { sheet = Sheet.Servers }) },
+                    actions = {
+                        if (state.pane is Pane.Listing) {
+                            IconButton(onClick = viewModel::refresh) {
+                                Icon(Icons.Filled.Refresh, stringResource(R.string.files_refresh))
+                            }
+                        }
+                    },
+                    expandedHeight = serverTitleHeight(),
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -177,7 +207,7 @@ fun FilesScreen(
                         state = state,
                         current = current,
                         viewModel = viewModel,
-                        onOpenFile = { opened = it },
+                        onOpenFile = { opened = OpenedFile(current.id, state.folder, it) },
                         onPairAgain = entry.scan,
                         onRemove = { onOpenServer(current.id) },
                         onOpenSupport = onOpenSupport,
@@ -233,7 +263,7 @@ fun FilesScreen(
     }
     opened?.let { file ->
         FileSheet(
-            file = file,
+            file = file.entry,
             onDismiss = { opened = null },
             onDownload = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -242,7 +272,7 @@ fun FilesScreen(
                     askNotifications()
                     say(resources.getString(R.string.download_started))
                 } else {
-                    place.launch(file.name)
+                    place.launch(file.entry.name)
                 }
             },
         )
@@ -270,36 +300,59 @@ private fun ServerTitle(
         }
         val colors = MaterialTheme.colorScheme
         val free = state.status?.let { stringResource(R.string.files_free, context.sizeText(it.freeBytes)) }
-        when (state.pane) {
-            Pane.Unreachable -> StatusLine(stringResource(R.string.files_cant_reach), colors.tertiary, Mark.Ring)
-            Pane.Revoked, Pane.OtherKey -> StatusLine(stringResource(R.string.files_revoked), colors.error, Mark.Square)
-            else -> {
-                val text = free ?: stringResource(R.string.files_connecting)
-                StatusLine(text, colors.primary, Mark.Dot, colors.onSurfaceVariant)
+        val status =
+            when (state.pane) {
+                Pane.Unreachable -> Status(stringResource(R.string.files_cant_reach), colors.tertiary, Mark.Ring)
+                is Pane.Problem -> Status(stringResource(R.string.files_problem), colors.tertiary, Mark.Ring)
+                Pane.Revoked, Pane.OtherKey ->
+                    Status(stringResource(R.string.files_revoked), colors.error, Mark.Square)
+                else -> {
+                    val text = free ?: stringResource(R.string.files_connecting)
+                    Status(text, colors.primary, Mark.Dot, colors.onSurfaceVariant)
+                }
             }
-        }
+        StatusLine(status)
     }
+}
+
+/** The bar's own height is fixed, and cuts the second line off when the phone's text is large. */
+@Composable
+private fun serverTitleHeight(): Dp {
+    val type = MaterialTheme.typography
+    val lines = with(LocalDensity.current) { type.titleLarge.lineHeight.toDp() + type.bodySmall.lineHeight.toDp() }
+    return maxOf(TopAppBarDefaults.TopAppBarExpandedHeight, lines + Spacing.base)
 }
 
 private enum class Mark { Dot, Ring, Square }
 
 /** The shape says the state too, for anyone who cannot tell the colours apart. */
+private data class Status(
+    val text: String,
+    val color: Color,
+    val mark: Mark,
+    val textColor: Color = color,
+)
+
+/** Called from one place, so the node stays and TalkBack announces the new text. */
 @Composable
-private fun StatusLine(
-    text: String,
-    color: Color,
-    mark: Mark,
-    textColor: Color = color,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.hair), verticalAlignment = Alignment.CenterVertically) {
+private fun StatusLine(status: Status) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.hair),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         val shape =
-            when (mark) {
-                Mark.Dot -> Modifier.background(color, CircleShape)
-                Mark.Ring -> Modifier.border(2.dp, color, CircleShape)
-                Mark.Square -> Modifier.background(color, RectangleShape)
+            when (status.mark) {
+                Mark.Dot -> Modifier.background(status.color, CircleShape)
+                Mark.Ring -> Modifier.border(2.dp, status.color, CircleShape)
+                Mark.Square -> Modifier.background(status.color, RectangleShape)
             }
         Box(Modifier.size(8.dp).then(shape))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = textColor)
+        Text(
+            status.text,
+            style = MaterialTheme.typography.bodySmall,
+            color = status.textColor,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 
@@ -322,8 +375,13 @@ private fun Breadcrumb(
                 modifier =
                     Modifier
                         .heightIn(min = 48.dp)
-                        .clickable(enabled = !last, role = Role.Button) { onOpen(folder.take(depth)) }
-                        .padding(horizontal = Spacing.tight),
+                        .then(
+                            if (last) {
+                                Modifier.semantics { heading() }
+                            } else {
+                                Modifier.clickable(role = Role.Button) { onOpen(folder.take(depth)) }
+                            },
+                        ).padding(horizontal = Spacing.tight),
             ) {
                 Text(
                     if (depth == 0) stringResource(R.string.files_all) else folder[depth - 1],
@@ -413,7 +471,14 @@ private fun FileList(
                 detail =
                     percent?.let { stringResource(R.string.files_uploading, it) }
                         ?: stringResource(R.string.files_waiting),
-                tile = { Tile(R.drawable.ic_upload, colors.primaryContainer, colors.onPrimaryContainer) },
+                tile = {
+                    Tile(
+                        R.drawable.ic_upload,
+                        colors.primaryContainer,
+                        colors.onPrimaryContainer,
+                        stringResource(R.string.kind_upload),
+                    )
+                },
                 progress = percent,
                 trailing = {
                     IconButton(onClick = { viewModel.cancelUpload(upload.id) }) {
@@ -429,7 +494,12 @@ private fun FileList(
                 detail = if (entry.folder) date else "${context.sizeText(entry.size)} · $date",
                 tile = {
                     if (entry.folder) {
-                        Tile(R.drawable.ic_folder, colors.secondaryContainer, colors.onSecondaryContainer)
+                        Tile(
+                            R.drawable.ic_folder,
+                            colors.secondaryContainer,
+                            colors.onSecondaryContainer,
+                            stringResource(R.string.kind_folder),
+                        )
                     } else {
                         Tile(fileIcon(entry.name), colors.surfaceContainerHigh, colors.onSurfaceVariant)
                     }
@@ -456,7 +526,7 @@ fun EntryRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .padding(horizontal = Spacing.base, vertical = Spacing.snug),
     ) {
         tile()
@@ -562,7 +632,7 @@ private fun ServersSheet(
     Text(
         stringResource(R.string.servers_title),
         style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(horizontal = Spacing.base),
+        modifier = Modifier.padding(horizontal = Spacing.base).semantics { heading() },
     )
     for (server in state.servers) {
         val selected = server.id == state.current?.id
@@ -603,11 +673,20 @@ private fun ServersSheet(
 private fun SheetRow(
     text: String,
     onClick: () -> Unit,
-) = Text(
-    text,
-    style = MaterialTheme.typography.bodyLarge,
-    modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(Spacing.base),
-)
+    hint: String? = null,
+) = Column(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(Spacing.base),
+    verticalArrangement = Arrangement.spacedBy(Spacing.hair),
+) {
+    Text(text, style = MaterialTheme.typography.bodyLarge)
+    if (hint != null) {
+        Text(
+            hint,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -621,10 +700,19 @@ private fun AddSheet(
     Text(
         stringResource(R.string.add_to, folderName),
         style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(horizontal = Spacing.base, vertical = Spacing.tight),
+        modifier = Modifier.padding(horizontal = Spacing.base, vertical = Spacing.tight).semantics { heading() },
     )
-    SheetRow(stringResource(R.string.add_photos), onPhotos)
-    SheetRow(stringResource(R.string.add_files), onFiles)
+    val losesLocation = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    SheetRow(
+        stringResource(R.string.add_photos),
+        onPhotos,
+        if (losesLocation) stringResource(R.string.add_photos_hint) else null,
+    )
+    SheetRow(
+        stringResource(R.string.add_files),
+        onFiles,
+        if (losesLocation) stringResource(R.string.add_files_hint) else null,
+    )
     SheetRow(stringResource(R.string.add_folder), onFolder)
 }
 
@@ -705,6 +793,7 @@ private fun NewFolderDialog(
                             FolderProblem.NotAllowed -> stringResource(R.string.folder_bad)
                             FolderProblem.Failed -> stringResource(R.string.folder_failed)
                         },
+                        modifier = Modifier.announcedWhen(problem != null),
                     )
                 },
             )

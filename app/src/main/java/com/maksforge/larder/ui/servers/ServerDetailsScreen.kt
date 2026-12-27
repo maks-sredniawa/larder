@@ -82,7 +82,6 @@ fun ServerDetailsScreen(
                             // Outlives the screen, which leaves at once.
                             container.applicationScope.launch {
                                 container.transfers.forgetServer(serverId)
-                                container.openFolder.value = emptyList()
                                 container.servers.remove(serverId)
                             }
                             onBack()

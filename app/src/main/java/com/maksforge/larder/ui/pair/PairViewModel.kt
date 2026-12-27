@@ -27,6 +27,9 @@ import java.io.IOException
 import java.util.UUID
 
 sealed interface PairStep {
+    /** Nothing has been sent, not even to look for the server. */
+    data object Confirm : PairStep
+
     data object Finding : PairStep
 
     data class Waiting(
@@ -44,22 +47,24 @@ enum class PairFailure { BadCode, Refused, Unreachable }
 
 data class PairUiState(
     val serverName: String,
+    val addresses: List<String>,
     val phoneName: String,
-    val step: PairStep = PairStep.Finding,
+    val step: PairStep = PairStep.Confirm,
 )
 
 class PairViewModel(
     private val link: PairingLink,
     phoneName: String,
     private val servers: Servers,
+    askFirst: Boolean,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(PairUiState(link.serverName, phoneName))
+    private val _state = MutableStateFlow(PairUiState(link.serverName, link.addresses, phoneName))
     val state: StateFlow<PairUiState> = _state.asStateFlow()
 
     private var attempt: Pair<String, ServerApi>? = null
 
     init {
-        start()
+        if (!askFirst) start()
     }
 
     fun start() {
@@ -127,11 +132,15 @@ class PairViewModel(
     companion object {
         private const val POLL_MS = 1_500L
 
-        fun factory(link: String): ViewModelProvider.Factory =
+        fun factory(
+            link: String,
+            askFirst: Boolean,
+        ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
                     val app = this[APPLICATION_KEY] as MainApplication
-                    PairViewModel(checkNotNull(PairingLink.parse(link)), app.phoneName(), app.container.servers)
+                    val parsed = checkNotNull(PairingLink.parse(link))
+                    PairViewModel(parsed, app.phoneName(), app.container.servers, askFirst)
                 }
             }
 

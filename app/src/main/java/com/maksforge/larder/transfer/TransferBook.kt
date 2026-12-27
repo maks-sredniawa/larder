@@ -51,6 +51,19 @@ class TransferBook(
         change: (Transfer) -> Transfer,
     ) = edit { all -> all.map { if (it.id == id) change(it) else it } }
 
+    /** False when the transfer was cancelled in the meantime. */
+    suspend fun claim(id: String): Boolean {
+        var claimed = false
+        edit { all ->
+            all.map {
+                if (it.id != id || it.state != TransferState.Waiting) return@map it
+                claimed = true
+                it.copy(state = TransferState.Running)
+            }
+        }
+        return claimed
+    }
+
     suspend fun edit(change: (List<Transfer>) -> List<Transfer>) {
         store.edit { it[TRANSFERS] = json.encodeToString(change(decode(it[TRANSFERS]))) }
     }
