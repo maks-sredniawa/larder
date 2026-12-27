@@ -1,38 +1,34 @@
 ---
 layout: default
-title: <App name>
+title: Larder
 ---
 
-# <App name>
+# Larder
 
-<!--
-    The site root, published from `docs/` at maksforge.com/<repo>/. It exists for two reasons: Play's listing
-    asks for a Website, and the privacy policy needs a hosted URL. Both come free from a public
-    repo — no hosting, no domain, no bill.
-
-    Write it for someone who found the app in the store and wants to know what it is before
-    installing. It is not the store listing (that is `store-listing.md`, which scripts parse) and it
-    is not the README (that is for someone reading the code).
--->
-
-**<One sentence about what it does.>** <And the constraint that makes it different — "Free, ad-free,
-and entirely on your own phone: no account, no sign-up, no server.">
+**Your own cloud storage, on your own computer.** Free and ad-free, with no account and no company in
+between.
 
 ## What it does
 
-- **<Feature>** — <what it is for, in the user's words, not the schema's>.
-- **<Feature>** — <…>.
+- **Reach your files from anywhere** — browse one folder on your computer, download from it and upload to it.
+- **Pair with a QR code** — run `larder pair` on the computer, scan, and approve the phone there. A phone you
+  did not approve gets nothing, and you can revoke one at any time.
+- **Never replaces a file** — a name that is taken stops the upload instead.
 
-## <The honest limitation>
+## What you need
 
-<If the app is in a domain where people might over-trust it — health, finance, safety — say plainly
-what it does not do. This section costs nothing and is the one people remember.>
+The [Larder server](https://github.com/maks-sredniawa/larder/tree/main/server) on your computer, and a way to
+reach that computer from outside, such as [Tailscale](https://tailscale.com). At home, the same Wi-Fi is
+enough.
 
-## Your data stays on your device
+## It is not a backup
 
-There is no backend to send anything to. Everything lives in the app's private storage on your phone,
-and backups go to storage you choose. The details are in the
+Larder keeps one copy, on one computer. If that drive dies, the files are gone. Keep a second copy of
+anything you cannot lose.
 
+## Your files stay yours
+
+They travel between your phone and your computer, and nowhere else. The details are in the
 **[Privacy Policy](privacy-policy.md)**.
 
 ## Support

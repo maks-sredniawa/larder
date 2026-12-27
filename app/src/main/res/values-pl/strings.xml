@@ -8,31 +8,15 @@
     supplying only `one` and `other` here would be a red build, not a silently wrong app.
 -->
 <resources>
-    <string name="tab_items">Rzeczy</string>
     <string name="tab_settings">Ustawienia</string>
 
     <string name="action_back">Wstecz</string>
-    <string name="action_save">Zapisz</string>
-    <string name="action_edit">Edytuj</string>
-    <string name="action_delete">Usuń</string>
     <string name="action_cancel">Anuluj</string>
 
-    <string name="item_add">Dodaj rzecz</string>
-    <string name="item_detail_title">Rzecz</string>
-    <string name="item_title_label">Tytuł</string>
-    <string name="item_notes_label">Notatki</string>
-    <string name="item_pick_image">Wybierz zdjęcie</string>
-    <string name="items_empty">Nic tu jeszcze nie ma. Dotknij +, aby dodać pierwszą rzecz.</string>
-    <string name="items_tip_ask_title">Ta aplikacja jest darmowa i taka zostanie</string>
-    <string name="items_tip_ask_body">Jeśli ci się przydaje, możesz zostawić twórcy napiwek. Niczego nie odblokowuje, a na tym telefonie aplikacja więcej o to nie zapyta.</string>
-    <string name="items_tip_ask_accept">Zostaw napiwek</string>
-    <string name="items_tip_ask_decline">Nie, dziękuję</string>
-    <plurals name="items_count">
-        <item quantity="one">%d rzecz</item>
-        <item quantity="few">%d rzeczy</item>
-        <item quantity="many">%d rzeczy</item>
-        <item quantity="other">%d rzeczy</item>
-    </plurals>
+    <string name="tip_ask_title">Ta aplikacja jest darmowa i taka zostanie</string>
+    <string name="tip_ask_body">Jeśli ci się przydaje, możesz zostawić twórcy napiwek. Niczego nie odblokowuje, a na tym telefonie aplikacja więcej o to nie zapyta.</string>
+    <string name="tip_ask_accept">Zostaw napiwek</string>
+    <string name="tip_ask_decline">Nie, dziękuję</string>
 
     <string name="settings_appearance">Wygląd</string>
     <string name="settings_theme_system">Systemowy</string>
@@ -42,41 +26,15 @@
     <string name="settings_material_you_hint">Android 12 i nowsze. Domyślnie wyłączone, aby aplikacja zachowała własną paletę.</string>
     <string name="settings_language">Język</string>
     <string name="settings_language_system">Systemowy</string>
-    <string name="settings_reminders">Przypomnienia</string>
-    <string name="settings_reminders_enabled">Przypominaj mi</string>
-    <string name="settings_reminders_hint">Jedno sprawdzenie dziennie. Nic nie jest nigdzie wysyłane.</string>
-    <string name="settings_reminders_blocked_title">Przypomnienia nie dotrą</string>
-    <string name="settings_reminders_blocked_body">Android ukrywa przypomnienia tej aplikacji, więc nic nie zostanie wyświetlone, gdy nadejdzie termin.</string>
-    <string name="settings_reminders_blocked_action">Otwórz ustawienia powiadomień</string>
     <string name="settings_data">Dane</string>
-    <string name="settings_backup">Kopia zapasowa i przywracanie</string>
     <string name="settings_restore">Przywróć ustawienia domyślne</string>
-    <string name="settings_restore_hint">Motyw, kolory, przypomnienia i język</string>
+    <string name="settings_restore_hint">Motyw, kolory i język</string>
     <string name="settings_restore_confirm_title">Przywrócić ustawienia domyślne?</string>
-    <string name="settings_restore_confirm_body">Motyw, kolory, przypomnienia i język wrócą do wartości początkowych. Twoje rzeczy i kopie zapasowe zostaną bez zmian. Tego nie można cofnąć.</string>
+    <string name="settings_restore_confirm_body">Motyw, kolory i język wrócą do ustawień początkowych. Serwery i transfery zostaną bez zmian. Tego nie można cofnąć.</string>
     <string name="settings_restore_confirm">Przywróć</string>
 
-    <string name="backup_explainer">Wszystko zostaje na tym telefonie. Kopia zapasowa to pojedynczy plik, który przechowujesz, gdzie chcesz.</string>
-    <string name="backup_export_records">Eksportuj dane</string>
-    <string name="backup_export_everything">Eksportuj wszystko</string>
-    <string name="backup_restore">Przywróć z pliku…</string>
-    <string name="backup_auto_last">Android ostatnio utworzył kopię zapasową aplikacji %1$s.</string>
-    <string name="backup_auto_none">Android nie utworzył jeszcze kopii zapasowej aplikacji.</string>
-    <string name="backup_auto_over_quota">Najnowsza automatyczna kopia zapasowa Androida została odrzucona jako zbyt duża. Ostatnia, która przeszła, pochodzi z %1$s. Wyeksportuj kopię samodzielnie.</string>
-    <string name="backup_auto_over_quota_none_earlier">Najnowsza automatyczna kopia zapasowa Androida została odrzucona jako zbyt duża, a aplikacja nie ma zapisu wcześniejszej, która by przeszła. Wyeksportuj kopię samodzielnie.</string>
-    <plurals name="backup_auto_left_out">
-        <item quantity="one">%d starsza miniatura nie zmieściła się i została pominięta.</item>
-        <item quantity="few">%d starsze miniatury nie zmieściły się i zostały pominięte.</item>
-        <item quantity="many">%d starszych miniatur nie zmieściło się i zostało pominiętych.</item>
-        <item quantity="other">%d starszej miniatury nie zmieściło się i zostało pominiętych.</item>
-    </plurals>
 
-    <string name="channel_reminders_name">Przypomnienia</string>
-    <string name="channel_reminders_description">Codzienne sprawdzenie, czy coś jest do zrobienia.</string>
 
-    <string name="schema_mismatch_title">Te dane zapisała inna wersja</string>
-    <string name="schema_mismatch_body">Dane na tym telefonie zapisano w wersji %1$d, a ta kompilacja odczytuje wersję %2$d.</string>
-    <string name="schema_mismatch_copy">Kopia została zachowana jako %1$s. Nic nie zostało usunięte.</string>
 
     <!-- shared:support begin. Synced into every app by android-starter's scripts/sync-support.py:
          change it there, never in an app. -->
@@ -123,4 +81,120 @@
     <string name="support_version_hint">Dotknij, aby skopiować.</string>
     <string name="support_copied">Skopiowano.</string>
     <!-- shared:support end -->
+
+    <string name="tab_files">Pliki</string>
+    <string name="tab_transfers">Transfery</string>
+    <string name="action_close">Zamknij</string>
+    <string name="action_retry">Spróbuj ponownie</string>
+    <string name="action_create">Utwórz</string>
+    <string name="action_open">Otwórz</string>
+    <string name="action_view">Pokaż</string>
+    <string name="first_title">Sparuj z serwerem</string>
+    <string name="first_body">Larder otwiera jeden folder na twoim komputerze. Twoje pliki trafiają tam i nigdzie indziej.</string>
+    <string name="first_step_1">Na komputerze uruchom „larder pair”</string>
+    <string name="first_step_2">Zeskanuj kod QR, który się pokaże</string>
+    <string name="first_step_3">Zatwierdź tam ten telefon</string>
+    <string name="first_scan">Zeskanuj kod QR</string>
+    <string name="first_paste">Wklej link</string>
+    <string name="first_no_server">Nie masz jeszcze serwera?</string>
+    <string name="first_get_server">Pobierz go z maksforge.com/larder</string>
+    <string name="paste_title">Wklej link do parowania</string>
+    <string name="paste_label">Link</string>
+    <string name="paste_wrong">To nie jest link Lardera.</string>
+    <string name="paste_pair">Sparuj</string>
+    <string name="scan_unavailable">Brak zgody na użycie aparatu. Wklej link.</string>
+    <string name="pair_title">Parowanie</string>
+    <string name="pair_with">Parowanie z</string>
+    <string name="pair_finding">Szukanie serwera</string>
+    <string name="pair_check">Sprawdź ten numer na komputerze</string>
+    <string name="pair_check_body">Komputer też pokazuje numer. Jeśli jest taki sam, zatwierdź tam ten telefon.</string>
+    <string name="pair_waiting">Czekanie na zatwierdzenie</string>
+    <string name="pair_shows_as">Ten telefon widać jako „%1$s”</string>
+    <string name="pair_lasts">Kod działa 5 minut.</string>
+    <string name="pair_bad_code">Ten kod jest zużyty albo za stary. Uruchom ponownie „larder pair”.</string>
+    <string name="pair_refused">Nie sparowano. Komputer odmówił albo minął czas.</string>
+    <string name="pair_unreachable">Nie można połączyć się z serwerem. Sprawdź, czy Tailscale jest włączony albo czy oba urządzenia są w tej samej sieci Wi-Fi.</string>
+    <string name="files_all">Wszystkie pliki</string>
+    <string name="files_empty">Jeszcze nic tu nie ma. Stuknij +, aby przesłać plik lub utworzyć folder.</string>
+    <string name="files_free">Wolne: %1$s</string>
+    <string name="files_free_of">Wolne: %1$s z %2$s</string>
+    <string name="files_connecting">Łączenie</string>
+    <string name="files_cant_reach">Brak połączenia</string>
+    <string name="files_revoked">Dostęp cofnięty</string>
+    <string name="files_switch">Zmień serwer</string>
+    <string name="files_uploading">Przesyłanie · %1$d%%</string>
+    <string name="files_waiting">Czeka</string>
+    <string name="files_failed">Nie można otworzyć folderu: %1$s</string>
+    <string name="add_action">Dodaj</string>
+    <string name="add_to">Dodaj do: %1$s</string>
+    <string name="add_photos">Prześlij zdjęcia i filmy</string>
+    <string name="add_files">Prześlij pliki</string>
+    <string name="add_folder">Nowy folder</string>
+    <string name="folder_name">Nazwa</string>
+    <string name="folder_goes_in">Miejsce: %1$s.</string>
+    <string name="folder_taken">Ta nazwa jest zajęta.</string>
+    <string name="folder_bad">Tej nazwy nie można użyć.</string>
+    <string name="folder_failed">Nie udało się utworzyć folderu.</string>
+    <string name="file_download">Pobierz</string>
+    <string name="file_to_downloads">Zapisze się w folderze Pobrane na tym telefonie.</string>
+    <string name="file_to_chosen">Wybierzesz, gdzie zapisać.</string>
+    <string name="file_metered">Korzystasz z danych komórkowych.</string>
+    <string name="download_started">Rozpoczęto pobieranie</string>
+    <string name="reach_title">Brak połączenia z %1$s</string>
+    <string name="reach_body">Twoje pliki nadal są na komputerze. Zwykle chodzi o jedno z tych:</string>
+    <string name="reach_tailscale">Tailscale jest wyłączony na tym telefonie</string>
+    <string name="reach_asleep">Komputer jest uśpiony lub wyłączony</string>
+    <string name="reach_stopped">Serwer Larder nie działa</string>
+    <string name="reach_open_tailscale">Otwórz Tailscale</string>
+    <string name="reach_last">Ostatnie połączenie: %1$s</string>
+    <string name="revoked_title">Cofnięto dostęp temu telefonowi</string>
+    <string name="revoked_body">%1$s nie wpuszcza już tego telefonu. Aby znów z niego korzystać, sparuj ponownie przy komputerze.</string>
+    <string name="revoked_other_key">To nie jest %1$s, z którym sparowano ten telefon.</string>
+    <string name="revoked_other_body">Pod tym adresem odpowiedziało coś innego. Jeśli serwer został postawiony od nowa, sparuj ponownie przy komputerze.</string>
+    <string name="revoked_pair">Sparuj ponownie</string>
+    <string name="remove_action">Usuń z tego telefonu</string>
+    <string name="servers_title">Serwery</string>
+    <string name="servers_add">Sparuj kolejny serwer</string>
+    <string name="servers_details">Szczegóły: %1$s</string>
+    <string name="servers_current">Teraz otwarty</string>
+    <string name="server_space">Wolne miejsce</string>
+    <string name="server_phone_name">Ten telefon widać jako</string>
+    <string name="server_paired">Sparowano</string>
+    <string name="server_addresses">Adresy, w kolejności prób</string>
+    <string name="remove_title">Usunąć %1$s?</string>
+    <string name="remove_body">Telefon zapomni serwer i jego transfery. Pliki zostaną na komputerze, a telefon będzie tam na liście, dopóki nie cofniesz mu dostępu.</string>
+    <string name="remove_confirm">Usuń</string>
+    <string name="transfers_empty">Nic się nie przesyła. Tu zobaczysz przesyłane i pobierane pliki.</string>
+    <string name="transfers_cancel_all">Anuluj wszystko</string>
+    <string name="transfers_cancel">Anuluj: %1$s</string>
+    <string name="transfers_stopped">Zatrzymane</string>
+    <string name="transfers_done">Gotowe</string>
+    <string name="transfers_clear">Wyczyść</string>
+    <string name="transfers_to">Do %1$s · %2$s z %3$s</string>
+    <string name="transfers_from">Z %1$s · %2$s z %3$s</string>
+    <string name="transfers_uploaded">Przesłano · %1$s</string>
+    <string name="transfers_saved">Zapisano · %1$s</string>
+    <string name="transfers_start_again">Zacznij od nowa</string>
+    <string name="transfers_keep_both">Zachowaj oba</string>
+    <string name="stop_name_taken">Już tam jest. Nic nie zastąpiono.</string>
+    <string name="stop_lost">Utracono połączenie z serwerem</string>
+    <string name="stop_lost_at">Utracono połączenie przy %1$d%%</string>
+    <string name="stop_revoked">Cofnięto dostęp temu telefonowi</string>
+    <string name="stop_server_full">Na komputerze brakuje miejsca</string>
+    <string name="stop_phone_full">Na telefonie brakuje miejsca</string>
+    <string name="stop_gone">Tego pliku nie ma już na komputerze</string>
+    <string name="stop_unreadable">Telefon nie może już odczytać tego pliku</string>
+    <string name="stop_failed">Coś poszło nie tak</string>
+    <plurals name="transfers_left">
+        <item quantity="one">Pozostał %1$d transfer</item>
+        <item quantity="few">Pozostały %1$d transfery</item>
+        <item quantity="many">Pozostało %1$d transferów</item>
+        <item quantity="other">Pozostało %1$d transferu</item>
+    </plurals>
+    <plurals name="uploads_started">
+        <item quantity="one">Rozpoczęto przesyłanie %1$d pliku</item>
+        <item quantity="few">Rozpoczęto przesyłanie %1$d plików</item>
+        <item quantity="many">Rozpoczęto przesyłanie %1$d plików</item>
+        <item quantity="other">Rozpoczęto przesyłanie %1$d pliku</item>
+    </plurals>
 </resources>

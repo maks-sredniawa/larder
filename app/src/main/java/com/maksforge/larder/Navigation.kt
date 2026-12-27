@@ -4,16 +4,24 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -22,15 +30,17 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.maksforge.larder.ui.backup.BackupScreen
-import com.maksforge.larder.ui.items.ItemDetailScreen
-import com.maksforge.larder.ui.items.ItemEditorScreen
-import com.maksforge.larder.ui.items.ItemsScreen
+import com.maksforge.larder.transfer.TransferState
+import com.maksforge.larder.transfer.isPending
+import com.maksforge.larder.ui.files.FilesScreen
+import com.maksforge.larder.ui.pair.PairScreen
+import com.maksforge.larder.ui.servers.ServerDetailsScreen
 import com.maksforge.larder.ui.settings.SettingsScreen
 import com.maksforge.larder.ui.support.LicenceTextScreen
 import com.maksforge.larder.ui.support.LicencesScreen
 import com.maksforge.larder.ui.support.SupportScreen
 import com.maksforge.larder.ui.support.TipSection
+import com.maksforge.larder.ui.transfers.TransfersScreen
 
 /**
  * What every back-stack entry is wrapped in — above all, **one `ViewModelStore` per entry**.
@@ -63,16 +73,28 @@ internal fun appEntryDecorators(): List<NavEntryDecorator<NavKey>> =
  * Items → Settings → Items → Settings and need four Backs to leave.
  */
 @Composable
-fun MainNavigation(modifier: Modifier = Modifier) {
-    val backStack = rememberNavBackStack(Items)
+fun MainNavigation(
+    pairingLink: String?,
+    onPairingLinkOpened: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val backStack = rememberNavBackStack(Files)
     val activity = LocalActivity.current
+
+    LaunchedEffect(pairingLink) {
+        if (pairingLink != null) {
+            backStack.showTopLevel(TopLevelDestination.FilesTab)
+            backStack.add(PairServer(pairingLink))
+            onPairingLinkOpened()
+        }
+    }
 
     // Which top-level destination the bar should show as selected. Derived from the *bottom* of the
     // stack rather than the top, so a detail screen pushed on top does not deselect its own tab.
     val current =
         remember(backStack.firstOrNull()) {
             TopLevelDestination.entries.firstOrNull { it.key == backStack.firstOrNull() }
-                ?: TopLevelDestination.ItemsTab
+                ?: TopLevelDestination.FilesTab
         }
     val onDetailScreen = backStack.size > 1
 
@@ -105,38 +127,30 @@ fun MainNavigation(modifier: Modifier = Modifier) {
             // how a key carrying arguments passes them in.
             entryProvider =
                 entryProvider {
-                    entry<Items> {
-                        ItemsScreen(
-                            onOpenItem = { id -> backStack.add(ItemDetail(id)) },
-                            onAddItem = { backStack.add(ItemEditor()) },
+                    entry<Files> {
+                        FilesScreen(
+                            onPair = { link -> backStack.add(PairServer(link)) },
+                            onOpenServer = { id -> backStack.add(ServerDetails(id)) },
+                            onOpenTransfers = { backStack.showTopLevel(TopLevelDestination.TransfersTab) },
                             onOpenSupport = { backStack.add(Support) },
                         )
                     }
-                    entry<ItemDetail> { key ->
-                        ItemDetailScreen(
-                            itemId = key.itemId,
-                            onEdit = { backStack.add(ItemEditor(key.itemId)) },
-                            onBack = { backStack.removeLastOrNull() },
-                            // A deleted item's detail screen has nothing left to show, so the
-                            // screen leaves rather than rendering an empty state nobody asked for.
-                            onDeleted = { backStack.removeLastOrNull() },
+                    entry<PairServer> { key ->
+                        PairScreen(
+                            link = key.link,
+                            onPaired = { backStack.showTopLevel(TopLevelDestination.FilesTab) },
+                            onClose = { backStack.removeLastOrNull() },
                         )
                     }
-                    entry<ItemEditor> { key ->
-                        ItemEditorScreen(
-                            itemId = key.itemId,
-                            onDone = { backStack.removeLastOrNull() },
-                        )
+                    entry<ServerDetails> { key ->
+                        ServerDetailsScreen(serverId = key.serverId, onBack = { backStack.removeLastOrNull() })
                     }
+                    entry<Transfers> { TransfersScreen() }
                     entry<Settings> {
                         SettingsScreen(
-                            onOpenBackup = { backStack.add(Backup) },
                             onOpenLicences = { backStack.add(Licences) },
                             onOpenSupport = { backStack.add(Support) },
                         )
-                    }
-                    entry<Backup> {
-                        BackupScreen(onBack = { backStack.removeLastOrNull() })
                     }
                     entry<Support> {
                         SupportScreen(
@@ -176,7 +190,7 @@ private fun AppNavigationBar(
                 selected = selected,
                 onClick = { onSelect(destination) },
                 icon = {
-                    Icon(if (selected) destination.selectedIcon else destination.icon, contentDescription = null)
+                    TabIcon(destination, selected)
                 },
                 // `contentDescription = null` on the icon is correct **because** the label is
                 // present: a screen reader would otherwise announce the same word twice.
@@ -192,6 +206,33 @@ private fun AppNavigationBar(
  * Not `add`: a bottom bar is a switch between roots, not a path to walk deeper into. Pushing would
  * let a user tap between two tabs a dozen times and need a dozen Backs to leave the app.
  */
+@Composable
+private fun TabIcon(
+    destination: TopLevelDestination,
+    selected: Boolean,
+) {
+    val icon = painterResource(if (selected) destination.selectedIcon else destination.icon)
+    if (destination != TopLevelDestination.TransfersTab) {
+        Icon(icon, contentDescription = null)
+        return
+    }
+    val application = LocalContext.current.applicationContext as MainApplication
+    val transfers by application.container.transfers.transfers
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val pending = transfers.count { it.isPending }
+    val stopped = transfers.any { it.state == TransferState.Stopped }
+    BadgedBox(
+        badge = {
+            if (pending > 0 || stopped) {
+                val color = if (stopped) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                Badge(containerColor = color, contentColor = contentColorFor(color)) {
+                    if (pending > 0) Text(pending.toString())
+                }
+            }
+        },
+    ) { Icon(icon, contentDescription = null) }
+}
+
 private fun NavBackStack<NavKey>.showTopLevel(destination: TopLevelDestination) {
     clear()
     add(destination.key)

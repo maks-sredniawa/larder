@@ -1,0 +1,260 @@
+package com.maksforge.larder.ui.transfers
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maksforge.larder.MainApplication
+import com.maksforge.larder.R
+import com.maksforge.larder.theme.Spacing
+import com.maksforge.larder.transfer.Progress
+import com.maksforge.larder.transfer.StopReason
+import com.maksforge.larder.transfer.Transfer
+import com.maksforge.larder.transfer.TransferKind
+import com.maksforge.larder.transfer.TransferState
+import com.maksforge.larder.transfer.isPending
+import com.maksforge.larder.transfer.mimeTypeOf
+import com.maksforge.larder.transfer.percent
+import com.maksforge.larder.ui.common.EmptyState
+import com.maksforge.larder.ui.common.SectionHeader
+import com.maksforge.larder.ui.common.Tile
+import com.maksforge.larder.ui.common.sizeText
+import com.maksforge.larder.ui.common.startActivitySafely
+import com.maksforge.larder.ui.files.EntryRow
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TransfersScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as MainApplication).container
+    val runner = container.transfers
+    val scope = rememberCoroutineScope()
+    val all by runner.transfers.collectAsStateWithLifecycle(initialValue = null)
+    val progress by runner.progress.collectAsStateWithLifecycle()
+    val servers by container.servers.book.servers
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val names = servers.associate { it.id to it.name }
+
+    Scaffold(
+        modifier = modifier,
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_transfers)) }) },
+    ) { insets ->
+        val transfers = all ?: return@Scaffold
+        val pending = transfers.filter { it.isPending }.sortedByDescending { it.state == TransferState.Running }
+        val stopped = transfers.filter { it.state == TransferState.Stopped }
+        val done = transfers.filter { it.state == TransferState.Done }.asReversed()
+        if (transfers.isEmpty()) EmptyState(stringResource(R.string.transfers_empty), Modifier.padding(insets))
+
+        LazyColumn(Modifier.padding(insets)) {
+            if (pending.isNotEmpty()) {
+                item("summary") { Summary(pending, progress, onCancelAll = { scope.launch { runner.cancelAll() } }) }
+            }
+            items(pending, key = { it.id }) { transfer ->
+                PendingRow(transfer, progress?.takeIf { it.id == transfer.id }, names[transfer.serverId].orEmpty()) {
+                    scope.launch { runner.cancel(transfer.id) }
+                }
+            }
+            if (stopped.isNotEmpty()) item("stopped") { SectionHeader(stringResource(R.string.transfers_stopped)) }
+            items(stopped, key = { it.id }) { transfer ->
+                StoppedRow(
+                    transfer,
+                    onRetry = {
+                        scope.launch {
+                            if (transfer.reason == StopReason.NameTaken) {
+                                runner.keepBoth(transfer.id)
+                            } else {
+                                runner.startAgain(transfer.id)
+                            }
+                        }
+                    },
+                    onDrop = { scope.launch { runner.cancel(transfer.id) } },
+                )
+            }
+            if (done.isNotEmpty()) {
+                item("done") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionHeader(stringResource(R.string.transfers_done), Modifier.weight(1f))
+                        TextButton(
+                            onClick = { scope.launch { runner.clearDone() } },
+                            modifier = Modifier.padding(top = Spacing.base),
+                        ) { Text(stringResource(R.string.transfers_clear)) }
+                    }
+                }
+            }
+            items(done, key = { it.id }) { DoneRow(it, onOpen = { context.openDownload(it) }) }
+        }
+    }
+}
+
+private fun Transfer.icon() = if (kind == TransferKind.Upload) R.drawable.ic_upload else R.drawable.ic_download
+
+@Composable
+private fun Summary(
+    pending: List<Transfer>,
+    progress: Progress?,
+    onCancelAll: () -> Unit,
+) {
+    val context = LocalContext.current
+    val total = pending.sumOf { it.size }
+    val moved = progress?.done ?: 0
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(Spacing.base),
+    ) {
+        Column(Modifier.padding(Spacing.base)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    pluralStringResource(R.plurals.transfers_left, pending.size, pending.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onCancelAll) { Text(stringResource(R.string.transfers_cancel_all)) }
+            }
+            LinearProgressIndicator(
+                progress = { if (total > 0) (moved.toFloat() / total).coerceIn(0f, 1f) else 0f },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "${context.sizeText(moved)} / ${context.sizeText(total)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.tight),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PendingRow(
+    transfer: Transfer,
+    progress: Progress?,
+    serverName: String,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val direction = if (transfer.kind == TransferKind.Upload) R.string.transfers_to else R.string.transfers_from
+    EntryRow(
+        name = transfer.name,
+        detail =
+            if (progress == null) {
+                stringResource(R.string.files_waiting)
+            } else {
+                stringResource(direction, serverName, context.sizeText(progress.done), context.sizeText(progress.total))
+            },
+        tile = {
+            if (progress != null) {
+                Tile(transfer.icon(), colors.primaryContainer, colors.onPrimaryContainer)
+            } else {
+                Tile(transfer.icon(), colors.surfaceContainerHigh, colors.onSurfaceVariant)
+            }
+        },
+        progress = progress?.percent,
+    ) {
+        IconButton(
+            onClick = onCancel,
+        ) { Icon(Icons.Filled.Close, stringResource(R.string.transfers_cancel, transfer.name)) }
+    }
+}
+
+@Composable
+private fun StoppedRow(
+    transfer: Transfer,
+    onRetry: () -> Unit,
+    onDrop: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val percent = Progress(transfer.id, transfer.stoppedAt, transfer.size).percent
+    val reason =
+        when (transfer.reason) {
+            StopReason.NameTaken -> stringResource(R.string.stop_name_taken)
+            StopReason.LostServer ->
+                if (percent > 0) stringResource(R.string.stop_lost_at, percent) else stringResource(R.string.stop_lost)
+            StopReason.Revoked -> stringResource(R.string.stop_revoked)
+            StopReason.ServerFull -> stringResource(R.string.stop_server_full)
+            StopReason.PhoneFull -> stringResource(R.string.stop_phone_full)
+            StopReason.Gone -> stringResource(R.string.stop_gone)
+            StopReason.Unreadable -> stringResource(R.string.stop_unreadable)
+            StopReason.Failed, null -> stringResource(R.string.stop_failed)
+        }
+    val canRetry = transfer.reason != StopReason.Gone && transfer.reason != StopReason.Unreadable
+    EntryRow(
+        name = transfer.name,
+        detail = reason,
+        detailColor = colors.error,
+        tile = { Tile(transfer.icon(), colors.errorContainer, colors.onErrorContainer) },
+    ) {
+        if (canRetry) {
+            val label =
+                if (transfer.reason ==
+                    StopReason.NameTaken
+                ) {
+                    R.string.transfers_keep_both
+                } else {
+                    R.string.transfers_start_again
+                }
+            TextButton(onClick = onRetry) { Text(stringResource(label)) }
+        }
+        IconButton(
+            onClick = onDrop,
+        ) { Icon(Icons.Filled.Close, stringResource(R.string.transfers_cancel, transfer.name)) }
+    }
+}
+
+@Composable
+private fun DoneRow(
+    transfer: Transfer,
+    onOpen: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val download = transfer.kind == TransferKind.Download
+    EntryRow(
+        name = transfer.name,
+        detail =
+            stringResource(
+                if (download) R.string.transfers_saved else R.string.transfers_uploaded,
+                context.sizeText(transfer.size),
+            ),
+        tile = { Tile(transfer.icon(), colors.surfaceContainerHigh, colors.onSurfaceVariant) },
+    ) {
+        if (download) TextButton(onClick = onOpen) { Text(stringResource(R.string.action_open)) }
+    }
+}
+
+private fun Context.openDownload(transfer: Transfer) {
+    val uri = transfer.localUri?.toUri() ?: return
+    startActivitySafely(
+        Intent(
+            Intent.ACTION_VIEW,
+        ).setDataAndType(uri, mimeTypeOf(transfer.name)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+    )
+}
