@@ -318,9 +318,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 
-    // Scheduling. Initialised on demand rather than by androidx.startup — see MainApplication,
-    // where the schema wipe guard also lives and the ordering between the two has to be a decision
-    // rather than a merged-manifest accident.
     implementation(libs.androidx.work.runtime)
 
     implementation(libs.androidx.navigation3.ui)
