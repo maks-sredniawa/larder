@@ -39,8 +39,7 @@ class ChosenPlaceTest {
     @Test
     fun aDownloadThatFailsKeepsTheFileItWasToReplace() {
         files.write(uri).use { it.write("hel".toByteArray()) }
-        val part = File(context.cacheDir, "downloads").listFiles()!!.single()
-        File(part.path + ".old.part").writeText("the o")
+        setAside(".old.part").writeText("the o")
         files.discard(uri)
         assertEquals("the old file", chosen.readText())
         assertEquals(0, partsLeft())
@@ -49,8 +48,7 @@ class ChosenPlaceTest {
     @Test
     fun aFileCutOffWhileItWasReplacedComesBack() {
         files.write(uri).use { it.write("hello".toByteArray()) }
-        val part = File(context.cacheDir, "downloads").listFiles()!!.single()
-        File(part.path + ".old").writeText("the old file")
+        setAside(".old").writeText("the old file")
         chosen.writeText("hel")
         files.discard(uri)
         assertEquals("the old file", chosen.readText())
@@ -60,8 +58,7 @@ class ChosenPlaceTest {
     @Test
     fun aHalfMadeCopyOfTheOldFileIsNeverPutBack() {
         files.write(uri).use { it.write("hello".toByteArray()) }
-        val part = File(context.cacheDir, "downloads").listFiles()!!.single()
-        File(part.path + ".old.part").writeText("the o")
+        setAside(".old.part").writeText("the o")
         files.finishDownload(uri)
         assertEquals("hello", chosen.readText())
         assertEquals(0, partsLeft())
@@ -77,5 +74,24 @@ class ChosenPlaceTest {
         assertEquals(0, partsLeft())
     }
 
-    private fun partsLeft() = File(context.cacheDir, "downloads").list().orEmpty().size
+    @Test
+    fun startingAgainPutsTheOldFileBackAtOnce() {
+        files.write(uri).use { it.write("hello".toByteArray()) }
+        setAside(".old").writeText("the old file")
+        chosen.writeText("hel")
+        files.write(uri).use { assertEquals("the old file", chosen.readText()) }
+        files.finishDownload(uri)
+        assertEquals("hello", chosen.readText())
+        assertEquals(0, partsLeft())
+    }
+
+    private val parts = File(context.cacheDir, "downloads")
+    private val replaced = File(context.noBackupFilesDir, "replaced")
+
+    private fun setAside(ending: String): File {
+        replaced.mkdirs()
+        return File(replaced, parts.listFiles()!!.single().name + ending)
+    }
+
+    private fun partsLeft() = parts.list().orEmpty().size + replaced.list().orEmpty().size
 }

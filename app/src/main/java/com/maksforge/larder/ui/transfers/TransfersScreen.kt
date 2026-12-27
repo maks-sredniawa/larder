@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
 import com.maksforge.larder.theme.Spacing
+import com.maksforge.larder.transfer.CreateFile
 import com.maksforge.larder.transfer.Progress
 import com.maksforge.larder.transfer.StopReason
 import com.maksforge.larder.transfer.Transfer
@@ -73,7 +73,7 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
     val names = servers.associate { it.id to it.name }
     var placing by rememberSaveable { mutableStateOf<String?>(null) }
     val place =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        rememberLauncherForActivityResult(CreateFile()) { uri ->
             val id = placing
             placing = null
             if (uri != null && id != null) {

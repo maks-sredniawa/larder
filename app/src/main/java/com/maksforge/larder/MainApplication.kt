@@ -41,15 +41,16 @@ class MainApplication :
         preferences = AppPreferences(preferencesStore)
         startupThemeMode = runBlocking { preferences.themeModeNow() }
         applyThemeMode(startupThemeMode)
-        settleTipsOnEveryForeground()
+        catchUpOnEveryForeground()
     }
 
     /** A tip paid while the app was away is acknowledged here, or Play refunds it (ADR-0007). */
-    private fun settleTipsOnEveryForeground() {
+    private fun catchUpOnEveryForeground() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
                     applicationScope.launch { container.tipJar.settlePending() }
+                    applicationScope.launch { container.transfers.resume() }
                 }
             },
         )

@@ -87,6 +87,7 @@ import com.maksforge.larder.R
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.theme.Spacing
+import com.maksforge.larder.transfer.CreateFile
 import com.maksforge.larder.transfer.percent
 import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.EmptyState
@@ -159,7 +160,7 @@ fun FilesScreen(
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), ::upload)
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::upload)
     val place =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        rememberLauncherForActivityResult(CreateFile()) { uri ->
             val file = opened
             opened = null
             if (uri != null && file != null) {

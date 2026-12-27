@@ -49,6 +49,7 @@ class TransferRunnerTest {
     private lateinit var book: TransferBook
     private lateinit var runner: TransferRunner
     private var finished = 0
+    private var woken = 0
 
     @Before
     fun start() {
@@ -72,7 +73,13 @@ class TransferRunnerTest {
         val identity = PhoneIdentity(phoneKey.keyPair.private, phoneKey.certificate)
         val api = ServerApi(listOf("127.0.0.1:${server.port}"), serverKey.certificate.keyHash(), identity)
         runner =
-            TransferRunner(book, phone, { id -> api.also { check(id != "broken") } }, { finished++ }, wake = {})
+            TransferRunner(
+                book,
+                phone,
+                { id -> api.also { check(id != "broken") } },
+                { finished++ },
+                wake = { woken++ },
+            )
     }
 
     @After
@@ -101,6 +108,24 @@ class TransferRunnerTest {
             runner.drain()
             assertEquals(TransferState.Done, book.now().single().state)
             assertEquals(1, finished)
+        }
+
+    @Test
+    fun `opening the app picks up a transfer that a force-stop left behind`() =
+        runBlocking {
+            runner.resume()
+            assertEquals(0, woken)
+            answer = { response(201, saved) }
+            phone.sources["a"] = "hello"
+            runner.upload("s", emptyList(), listOf("a"))
+            book.edit { all -> all.map { it.copy(state = TransferState.Running) } }
+            woken = 0
+            runner.resume()
+            assertEquals(1, woken)
+            runner.drain()
+            runner.resume()
+            assertEquals(1, woken)
+            assertEquals(TransferState.Done, book.now().single().state)
         }
 
     @Test
