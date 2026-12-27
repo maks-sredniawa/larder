@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -255,12 +256,20 @@ func (s *store) open(raw string) (*os.File, fs.FileInfo, error) {
 	return file, info, err
 }
 
+// Linux answers EINVAL to a name that an NTFS or exFAT drive cannot store.
+func refusedName(err error) error {
+	if errors.Is(err, syscall.EINVAL) {
+		return errBadPath
+	}
+	return err
+}
+
 func (s *store) makeFolder(raw string) error {
 	name, err := cleanFolderPath(raw)
 	if err != nil {
 		return err
 	}
-	return s.root.Mkdir(name, 0o755)
+	return refusedName(s.root.Mkdir(name, 0o755))
 }
 
 type reservation struct {
@@ -335,7 +344,7 @@ func (s *store) save(raw string, size int64, modified time.Time, body io.Reader)
 		return entry{}, err
 	}
 	if err := s.root.Rename(incoming, name); err != nil {
-		return entry{}, err
+		return entry{}, refusedName(err)
 	}
 	info, err := s.root.Stat(name)
 	if err != nil {
