@@ -27,7 +27,7 @@ Read at **versionCode _, versionName _** by `publish-play.yml`'s verify step on 
 | `CAMERA` | ours | scanning the pairing QR | none; the privacy policy names it |
 | `POST_NOTIFICATIONS` | ours | the progress of a transfer | none |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ours, through WorkManager | uploads and downloads that outlive the screen | **a declaration with a video**, below |
-| `ACCESS_NETWORK_STATE` | ours, WorkManager, billing | warns before a large download on mobile data | none |
+| `ACCESS_NETWORK_STATE` | ours, WorkManager, billing | warns before a large download or video on mobile data | none |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager | picks up a transfer after a restart | none |
 | `com.android.vending.BILLING` | Play Billing Library | the tip (ADR-0007) | the listing shows *Contains in-app purchases* |
 | `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | its own non-exported receivers | none |

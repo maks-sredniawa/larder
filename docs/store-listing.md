@@ -125,22 +125,24 @@ The first release.
 Pierwsze wydanie.
 ```
 
-### 0.2.0 — pairing, browsing and transfers
+### 0.2.0 — pairing, browsing, viewing and transfers
 
-**English** — 319/500:
+**English** — 387/500:
 
 ```
 Your files stay on your own computer, and your phone reaches them from anywhere.
 • Pair with your Larder server by scanning a QR code or pasting a link
 • Browse folders, make new ones, upload photos and files, download what you need
+• Look at photos and play videos and music without downloading them
 • Transfers continue off screen, and move over by themselves when you leave home Wi-Fi
 ```
 
-**Polish** — 321/500:
+**Polish** — 388/500:
 
 ```
 Pliki zostają na Twoim komputerze, a telefon ma do nich dostęp z każdego miejsca.
 • Sparuj telefon z serwerem Larder: zeskanuj kod QR albo wklej link
 • Przeglądaj i twórz foldery, wysyłaj zdjęcia i pliki, pobieraj to, czego potrzebujesz
+• Oglądaj zdjęcia i filmy, słuchaj muzyki, wszystko bez pobierania
 • Przesyłanie trwa także w tle i samo przechodzi na inną sieć, gdy wychodzisz z domu
 ```
