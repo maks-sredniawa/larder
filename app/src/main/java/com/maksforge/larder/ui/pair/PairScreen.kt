@@ -83,7 +83,7 @@ fun PairScreen(
             )
             when (val step = state.step) {
                 PairStep.Confirm -> Confirm(state.addresses, onPair = viewModel::start, onClose = onClose)
-                PairStep.Finding, PairStep.Paired -> Progress(stringResource(R.string.pair_finding), null)
+                PairStep.Finding, PairStep.Paired -> Progress(news, null)
                 is PairStep.Waiting -> Waiting(step.number, state.phoneName)
                 is PairStep.Failed -> Failed(step.why, onRetry = viewModel::start, onClose = onClose)
             }
@@ -96,7 +96,8 @@ fun PairScreen(
 private fun PairStep.news(): String =
     when (this) {
         PairStep.Confirm -> stringResource(R.string.pair_title)
-        PairStep.Finding, PairStep.Paired -> stringResource(R.string.pair_finding)
+        PairStep.Finding -> stringResource(R.string.pair_finding)
+        PairStep.Paired -> stringResource(R.string.pair_done)
         is PairStep.Waiting -> stringResource(R.string.pair_check) + " " + number
         is PairStep.Failed -> stringResource(why.message)
     }

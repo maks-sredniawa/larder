@@ -109,6 +109,7 @@
     <string name="pair_link_warning">Kontynuuj tylko wtedy, gdy „larder pair” uruchomiono przed chwilą na twoim komputerze. Taki link może zrobić każdy, a przesłane pliki trafiłyby na jego komputer.</string>
     <string name="pair_link_addresses">Prowadzi do</string>
     <string name="pair_finding">Szukanie serwera</string>
+    <string name="pair_done">Sparowano</string>
     <string name="pair_check">Sprawdź ten numer na komputerze</string>
     <string name="pair_check_body">Komputer też pokazuje numer. Jeśli jest taki sam, zatwierdź tam ten telefon.</string>
     <string name="pair_waiting">Czekanie na zatwierdzenie</string>
