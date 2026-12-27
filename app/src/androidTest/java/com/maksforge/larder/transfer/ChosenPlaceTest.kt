@@ -79,7 +79,10 @@ class ChosenPlaceTest {
         files.write(uri).use { it.write("hello".toByteArray()) }
         setAside(".old").writeText("the old file")
         chosen.writeText("hel")
-        files.write(uri).use { assertEquals("the old file", chosen.readText()) }
+        files.write(uri).use {
+            assertEquals("the old file", chosen.readText())
+            it.write("hello".toByteArray())
+        }
         files.finishDownload(uri)
         assertEquals("hello", chosen.readText())
         assertEquals(0, partsLeft())

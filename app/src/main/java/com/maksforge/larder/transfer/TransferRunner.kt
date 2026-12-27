@@ -38,13 +38,14 @@ data class FolderChange(
     val folder: List<String>,
 )
 
-/** Moves files one at a time. [wake] starts the worker that calls [drain]. */
+/** Moves files one at a time. [wake] starts the worker that calls [drain], [wakeAfresh] in place of any before it. */
 class TransferRunner(
     private val book: TransferBook,
     private val files: PhoneFiles,
     private val connect: suspend (serverId: String) -> ServerApi?,
     private val onFinished: suspend () -> Unit,
     private val wake: () -> Unit,
+    private val wakeAfresh: () -> Unit,
 ) {
     val transfers = book.transfers
 
@@ -136,7 +137,7 @@ class TransferRunner(
 
     /** A force-stop cancels the worker for good, so opening the app is what picks its transfers up. */
     suspend fun resume() {
-        if (!draining.isLocked && book.now().any { it.isPending }) wake()
+        if (!draining.isLocked && book.now().any { it.isPending }) wakeAfresh()
     }
 
     suspend fun drain() =

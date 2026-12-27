@@ -88,14 +88,22 @@ class TransferWorker(
         private const val NOTIFICATION_ID = 1
         private const val NOTIFY_EVERY_MS = 1_000L
 
-        fun start(context: Context) {
+        fun start(context: Context) = enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
+
+        /** Appended work would wait out the retry delay Android gives a worker it interrupted. */
+        fun startAfresh(context: Context) = enqueue(context, ExistingWorkPolicy.REPLACE)
+
+        private fun enqueue(
+            context: Context,
+            policy: ExistingWorkPolicy,
+        ) {
             val request =
                 OneTimeWorkRequestBuilder<TransferWorker>()
                     .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                     .build()
             WorkManager
                 .getInstance(context)
-                .enqueueUniqueWork("transfers", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                .enqueueUniqueWork("transfers", policy, request)
         }
     }
 }
