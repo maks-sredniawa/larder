@@ -1,6 +1,8 @@
 package com.maksforge.larder
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -17,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -68,6 +71,29 @@ internal fun appEntryDecorators(): List<NavEntryDecorator<NavKey>> =
         rememberViewModelStoreNavEntryDecorator(),
     )
 
+private const val EDGE_TO_EDGE = "edge-to-edge"
+
+/** Keeps every screen off the bars and the keyboard, except one that is marked [EDGE_TO_EDGE] and does so itself. */
+@Composable
+private fun rememberInsetsDecorator(insets: PaddingValues): NavEntryDecorator<NavKey> {
+    val current by rememberUpdatedState(insets)
+    return remember {
+        NavEntryDecorator { entry ->
+            // `consumeWindowInsets` before `imePadding` is what stops it double-counting: the
+            // keyboard's inset is measured from the bottom of the *screen*, so it already contains
+            // the navigation-bar height that `padding(insets)` just applied. Consuming says "that
+            // part is handled", leaving `imePadding` to add only the rest.
+            val modifier =
+                if (entry.metadata[EDGE_TO_EDGE] == true) {
+                    Modifier
+                } else {
+                    Modifier.padding(current).consumeWindowInsets(current).imePadding()
+                }
+            Box(modifier) { entry.Content() }
+        }
+    }
+}
+
 /**
  * The app shell: a bottom bar over a [NavDisplay].
  *
@@ -117,18 +143,7 @@ fun MainNavigation(
     ) { insets ->
         NavDisplay(
             backStack = backStack,
-            // `consumeWindowInsets` before `imePadding` is what stops it double-counting: the
-            // keyboard's inset is measured from the bottom of the *screen*, so it already contains
-            // the navigation-bar height that `padding(insets)` just applied. Consuming says "that
-            // part is handled", leaving `imePadding` to add only the rest.
-            modifier =
-                if (backStack.lastOrNull() is Viewer) {
-                    // The viewer is black to the edges and keeps its controls off the bars itself.
-                    Modifier
-                } else {
-                    Modifier.padding(insets).consumeWindowInsets(insets).imePadding()
-                },
-            entryDecorators = appEntryDecorators(),
+            entryDecorators = appEntryDecorators() + rememberInsetsDecorator(insets),
             onBack = {
                 if (backStack.size > 1) backStack.removeLastOrNull() else activity?.finish()
             },
@@ -157,7 +172,7 @@ fun MainNavigation(
                     entry<ServerDetails> { key ->
                         ServerDetailsScreen(serverId = key.serverId, onBack = { backStack.removeLastOrNull() })
                     }
-                    entry<Viewer> { key ->
+                    entry<Viewer>(metadata = mapOf(EDGE_TO_EDGE to true)) { key ->
                         ViewerScreen(
                             file = key.file,
                             onBack = { backStack.remove(key) },
