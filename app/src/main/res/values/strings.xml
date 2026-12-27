@@ -167,7 +167,7 @@
     <string name="add_action">Add</string>
     <string name="add_to">Add to %1$s</string>
     <string name="add_photos">Upload photos and videos</string>
-    <string name="add_photos_hint">Android first removes the location saved in them.</string>
+    <string name="add_photos_hint">Android usually removes the location saved in them.</string>
     <string name="add_files">Upload files</string>
     <string name="add_files_hint">Android can remove the location from photos picked here too.</string>
     <string name="add_folder">New folder</string>
