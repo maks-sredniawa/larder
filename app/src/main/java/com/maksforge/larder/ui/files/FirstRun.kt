@@ -33,11 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.google.zxing.client.android.Intents
 import com.journeyapps.barcodescanner.ScanContract
@@ -47,6 +49,7 @@ import com.maksforge.larder.server.PairingLink
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.common.LinkRow
 import com.maksforge.larder.ui.common.LinkTarget
+import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.startActivitySafely
 import com.maksforge.larder.ui.support.SupportConfig
 
@@ -129,7 +132,12 @@ private fun PasteDialog(
                 label = { Text(stringResource(R.string.paste_label)) },
                 maxLines = 4,
                 isError = problem != null,
-                supportingText = problem?.let { { Text(stringResource(it)) } },
+                supportingText = {
+                    Text(
+                        problem?.let { stringResource(it) }.orEmpty(),
+                        modifier = Modifier.announcedWhen(problem != null),
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
@@ -223,7 +231,7 @@ private fun Step(
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
             shape = CircleShape,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(with(LocalDensity.current) { 24.sp.toDp() }),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(number.toString(), style = MaterialTheme.typography.labelMedium)

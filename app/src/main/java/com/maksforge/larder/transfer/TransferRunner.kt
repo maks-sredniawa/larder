@@ -6,9 +6,14 @@ import com.maksforge.larder.server.ServerApi
 import com.maksforge.larder.server.ServerRefusal
 import com.maksforge.larder.server.ServerUnreachable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,7 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.UUID
 
@@ -82,8 +86,19 @@ class TransferRunner(
         chosen: String?,
     ) = start(listOf(Transfer(newId(), serverId, TransferKind.Download, path, chosen, size)))
 
-    suspend fun startAgain(id: String) {
-        book.update(id) { it.copy(state = TransferState.Waiting, reason = null, stoppedAt = 0) }
+    /** [chosen] is a new place for a download: the one picked before went away when it stopped. */
+    suspend fun startAgain(
+        id: String,
+        chosen: String? = null,
+    ) {
+        book.update(id) {
+            it.copy(
+                state = TransferState.Waiting,
+                reason = null,
+                stoppedAt = 0,
+                localUri = chosen ?: it.localUri,
+            )
+        }
         wake()
     }
 
@@ -92,24 +107,32 @@ class TransferRunner(
         wake()
     }
 
-    suspend fun cancel(id: String) {
-        book.edit { all -> all.filterNot { it.id == id } }
-        running?.takeIf { it.first == id }?.second?.cancel()
-    }
+    suspend fun cancel(id: String) = drop { it.id == id }
 
-    suspend fun cancelAll() {
-        book.edit { all -> all.filterNot { it.isPending } }
-        running?.second?.cancel()
-    }
+    suspend fun cancelAll() = drop { it.isPending }
 
     suspend fun clearDone() = book.edit { all -> all.filterNot { it.state == TransferState.Done } }
 
-    suspend fun forgetServer(serverId: String) {
-        val current = running
-        val wasRunning = book.now().any { it.serverId == serverId && it.id == current?.first }
-        book.edit { all -> all.filterNot { it.serverId == serverId } }
-        if (wasRunning) current?.second?.cancel()
-    }
+    suspend fun forgetServer(serverId: String) = drop { it.serverId == serverId }
+
+    /** Pairing again gave the server a new id, and its transfers follow it. */
+    suspend fun moveToServer(
+        old: List<String>,
+        new: String,
+    ) = book.edit { all -> all.map { if (it.serverId in old) it.copy(serverId = new) else it } }
+
+    /** The screen that cancels may close at once, and the files it leaves behind must still go. */
+    private suspend fun drop(which: (Transfer) -> Boolean) =
+        withContext(NonCancellable + Dispatchers.IO) {
+            var dropped = emptyList<Transfer>()
+            book.edit { all ->
+                val (gone, kept) = all.partition(which)
+                dropped = gone
+                kept
+            }
+            running?.takeIf { (id, _) -> dropped.any { it.id == id } }?.second?.cancelAndJoin()
+            dropped.mapNotNull { it.unfinishedPlace }.forEach(files::discard)
+        }
 
     suspend fun drain() =
         draining.withLock {
@@ -129,24 +152,30 @@ class TransferRunner(
 
     private suspend fun runOne(transfer: Transfer) =
         coroutineScope {
-            book.update(transfer.id) { it.copy(state = TransferState.Running) }
-            _progress.value = Progress(transfer.id, 0, transfer.size)
             val job =
-                launch {
+                launch(start = CoroutineStart.LAZY) {
                     try {
                         move(transfer)
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (e: IOException) {
-                        stop(transfer, reasonFor(e))
-                    } catch (e: SecurityException) {
-                        stop(transfer, StopReason.Unreadable)
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        stop(transfer, reasonFor(e, transfer.kind))
                     }
                 }
+            // Before the claim, so a cancel finds either the transfer still in the book or its job here.
             running = transfer.id to job
-            job.join()
-            running = null
-            _progress.value = null
+            try {
+                if (book.claim(transfer.id)) {
+                    _progress.value = Progress(transfer.id, 0, transfer.size)
+                    job.join()
+                } else {
+                    job.cancel()
+                }
+            } finally {
+                running = null
+                _progress.value = null
+            }
         }
 
     private suspend fun move(transfer: Transfer) {
@@ -166,12 +195,12 @@ class TransferRunner(
         transfer: Transfer,
     ): String {
         val uri = checkNotNull(transfer.localUri)
-        files.open(uri).close()
+        onPhone { files.open(uri).close() }
         api.upload(
             transfer.path,
             transfer.size,
             transfer.modified,
-            { files.open(uri) },
+            { onPhone { PhoneInput(files.open(uri), transfer.size) } },
         ) { report(transfer, it, transfer.size) }
         return uri
     }
@@ -180,14 +209,14 @@ class TransferRunner(
         api: ServerApi,
         transfer: Transfer,
     ): String {
-        val uri = files.createDownload(transfer.name, transfer.localUri)
+        val uri = transfer.localUri ?: onPhone { files.createDownload(transfer.name) }
         try {
-            files.write(uri).use { out ->
+            onPhone { PhoneOutput(files.write(uri)) }.use { out ->
                 api.download(transfer.path, out) { done, total -> report(transfer, done, total) }
             }
-            files.finishDownload(uri)
+            onPhone { files.finishDownload(uri) }
         } catch (e: Throwable) {
-            // A place the user picked is kept, so "Start again" can write to it.
+            // A chosen place is needed again when the system only interrupted this; stop and drop discard it.
             if (transfer.localUri == null) withContext(NonCancellable) { files.discard(uri) }
             throw e
         }
@@ -208,16 +237,22 @@ class TransferRunner(
     ) {
         val reached = _progress.value?.takeIf { it.id == transfer.id }?.done ?: 0
         val hopeless = reason == StopReason.LostServer || reason == StopReason.Revoked
+        val places = mutableListOf<String>()
         book.edit { all ->
             all.map {
-                when {
-                    it.id == transfer.id -> it.copy(state = TransferState.Stopped, reason = reason, stoppedAt = reached)
-                    hopeless && it.serverId == transfer.serverId && it.state == TransferState.Waiting ->
-                        it.copy(state = TransferState.Stopped, reason = reason)
-                    else -> it
-                }
+                val waitsInVain =
+                    hopeless && it.serverId == transfer.serverId && it.state == TransferState.Waiting
+                if (it.id != transfer.id && !waitsInVain) return@map it
+                it.unfinishedPlace?.let(places::add)
+                it.copy(
+                    state = TransferState.Stopped,
+                    reason = reason,
+                    stoppedAt = if (it.id == transfer.id) reached else 0,
+                    localUri = it.localUri.takeIf { _ -> it.kind == TransferKind.Upload },
+                )
             }
         }
+        withContext(NonCancellable) { places.forEach(files::discard) }
     }
 
     companion object {
@@ -231,8 +266,17 @@ class TransferRunner(
             return "$base (${number + 1})${name.drop(dot)}"
         }
 
-        internal fun reasonFor(e: IOException): StopReason =
+        internal fun reasonFor(
+            e: Exception,
+            kind: TransferKind,
+        ): StopReason =
             when (e) {
+                is PhoneFileException ->
+                    when {
+                        e.isPhoneFull() -> StopReason.PhoneFull
+                        kind == TransferKind.Upload -> StopReason.Unreadable
+                        else -> StopReason.Failed
+                    }
                 is ServerUnreachable -> StopReason.LostServer
                 is ServerRefusal ->
                     when (e.code) {
@@ -242,12 +286,18 @@ class TransferRunner(
                         "not-found" -> StopReason.Gone
                         else -> StopReason.Failed
                     }
-                is FileNotFoundException -> StopReason.Unreadable
-                else -> if (e.isPhoneFull()) StopReason.PhoneFull else StopReason.LostServer
+                is IOException -> StopReason.LostServer
+                else -> StopReason.Failed
             }
 
-        private fun IOException.isPhoneFull() = (cause as? ErrnoException)?.errno == OsConstants.ENOSPC
+        private fun Exception.isPhoneFull() =
+            generateSequence<Throwable>(this) { it.cause }
+                .any { (it as? ErrnoException)?.errno == OsConstants.ENOSPC }
     }
 }
+
+/** The place the user chose for a download that did not get there, where at most a placeholder is. */
+private val Transfer.unfinishedPlace
+    get() = localUri.takeIf { kind == TransferKind.Download && state != TransferState.Done }
 
 val Transfer.isPending get() = state == TransferState.Waiting || state == TransferState.Running

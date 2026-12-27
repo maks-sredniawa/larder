@@ -134,6 +134,9 @@
     <string name="scan_unavailable">The camera is not allowed. Paste the link instead.</string>
     <string name="pair_title">Pair</string>
     <string name="pair_with">Pairing with</string>
+    <string name="pair_link_asks">A link asks to pair this phone with</string>
+    <string name="pair_link_warning">Continue only if you ran “larder pair” yourself, just now. Anyone can make a link like this, and files you upload would go to their computer.</string>
+    <string name="pair_link_addresses">It leads to</string>
     <string name="pair_finding">Finding the server</string>
     <string name="pair_check">Check this number at the computer</string>
     <string name="pair_check_body">The computer shows a number too. If it is the same, approve this phone there.</string>
@@ -151,13 +154,20 @@
     <string name="files_cant_reach">Can’t reach</string>
     <string name="files_revoked">Revoked</string>
     <string name="files_switch">Switch server</string>
+    <string name="files_refresh">Refresh</string>
     <string name="files_uploading">Uploading · %1$d%%</string>
     <string name="files_waiting">Waiting</string>
+    <string name="kind_folder">Folder</string>
+    <string name="kind_upload">Upload</string>
+    <string name="kind_download">Download</string>
     <string name="files_failed">This folder can’t be opened: %1$s</string>
+    <string name="files_problem">Can’t open this folder</string>
     <string name="add_action">Add</string>
     <string name="add_to">Add to %1$s</string>
     <string name="add_photos">Upload photos and videos</string>
+    <string name="add_photos_hint">Android first removes the location saved in them.</string>
     <string name="add_files">Upload files</string>
+    <string name="add_files_hint">Android can remove the location from photos picked here too.</string>
     <string name="add_folder">New folder</string>
     <string name="folder_name">Name</string>
     <string name="folder_goes_in">It goes in %1$s.</string>
@@ -198,6 +208,10 @@
     <string name="transfers_cancel">Cancel %1$s</string>
     <string name="transfers_stopped">Stopped</string>
     <string name="transfers_done">Done</string>
+    <string name="transfers_all_done">All done</string>
+    <string name="transfers_some_stopped">Some transfers stopped</string>
+    <!-- %1$s is transfers_left, e.g. "2 transfers left". -->
+    <string name="transfers_left_some_stopped">%1$s, some stopped</string>
     <string name="transfers_clear">Clear</string>
     <string name="transfers_to">To %1$s · %2$s of %3$s</string>
     <string name="transfers_from">From %1$s · %2$s of %3$s</string>

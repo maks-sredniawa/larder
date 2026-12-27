@@ -1,17 +1,27 @@
 package com.maksforge.larder.server
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.net.InetAddress
 import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
@@ -39,6 +49,27 @@ class KeystoreIdentityTest {
     }
 
     @Test
+    fun aPairingWithAnOpenConnectionIsAbandonedFromTheMainThread() {
+        val serverKey = HeldCertificate.Builder().build()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "abandoned-${System.nanoTime()}.preferences_pb")
+        val book = ServerBook(PreferenceDataStoreFactory.create(scope = scope) { file })
+        val servers = Servers(book, identities, scope) { _, _ -> }
+        PlainServer(serverKey, keepOpen = true).use { server ->
+            val link =
+                PairingLink("PC", serverKey.certificate.keyHash(), "code", listOf("127.0.0.1:${server.port}"))
+            val api = servers.startPairing("test", link)
+            runBlocking { api.pairingState() }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { servers.abandonPairing("test", api) }
+            runBlocking {
+                withTimeout(5_000) { while (identities.find("test") != null || server.connected.get()) delay(20) }
+            }
+        }
+        scope.cancel()
+    }
+
+    @Test
     fun aForgottenKeyIsGone() {
         identities.create("test")
         identities.forget("test")
@@ -48,7 +79,9 @@ class KeystoreIdentityTest {
     /** MockWebServer cannot do client certificates on Android 8, where its own handshake code fails. */
     private class PlainServer(
         key: HeldCertificate,
+        private val keepOpen: Boolean = false,
     ) : AutoCloseable {
+        val connected = AtomicBoolean()
         val shownKeys = CopyOnWriteArrayList<String>()
         private val socket =
             acceptAnyPhone(
@@ -66,13 +99,21 @@ class KeystoreIdentityTest {
         private fun answer(connection: SSLSocket) =
             connection.use {
                 shownKeys += (it.session.peerCertificates.first() as X509Certificate).keyHash()
+                connected.set(true)
                 val request = it.inputStream.bufferedReader()
-                while (request.readLine().orEmpty().isNotEmpty()) Unit
                 val body = """{"state":"waiting"}"""
-                it.outputStream.write(
-                    "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray(),
-                )
-                it.outputStream.flush()
+                val ending = if (keepOpen) "" else "Connection: close\r\n"
+                runCatching {
+                    do {
+                        if (request.readLine() == null) break
+                        while (request.readLine().orEmpty().isNotEmpty()) Unit
+                        it.outputStream.write(
+                            "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n$ending\r\n$body".toByteArray(),
+                        )
+                        it.outputStream.flush()
+                    } while (keepOpen)
+                }
+                connected.set(false)
             }
 
         override fun close() = socket.close()

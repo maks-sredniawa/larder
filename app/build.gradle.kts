@@ -299,9 +299,7 @@ dependencies {
     // Consumes a cleared tip whenever the app comes to the foreground — see MainApplication.
     implementation(libs.androidx.lifecycle.process)
 
-    // The export manifest inside a backup zip. JSON rather than a hand-rolled format, because the
-    // manifest is what a restore's promise is sourced from. Enums serialise by *name*, which is the
-    // same rule the database's converters follow.
+    // The paired servers and the transfers. Enums serialise by *name*.
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.okhttp)

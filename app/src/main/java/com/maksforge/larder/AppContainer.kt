@@ -16,7 +16,6 @@ import com.maksforge.larder.transfer.TransferBook
 import com.maksforge.larder.transfer.TransferRunner
 import com.maksforge.larder.transfer.TransferWorker
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
 
 internal val Context.preferencesStore: DataStore<Preferences> by preferencesDataStore(name = "app_preferences")
@@ -33,11 +32,18 @@ class AppContainer(
 ) {
     private val appContext = context.applicationContext
 
-    val servers by lazy { Servers(ServerBook(appContext.serversStore), KeystoreIdentities()) }
+    val servers by lazy {
+        Servers(
+            book = ServerBook(appContext.serversStore),
+            identities = KeystoreIdentities(),
+            scope = applicationScope,
+            onReplaced = { old, new -> transfers.moveToServer(old, new) },
+        )
+    }
 
     val phoneFiles = AndroidPhoneFiles(appContext)
 
-    val transfers by lazy {
+    val transfers: TransferRunner by lazy {
         TransferRunner(
             book = TransferBook(appContext.transfersStore),
             files = phoneFiles,
@@ -46,9 +52,6 @@ class AppContainer(
             wake = { TransferWorker.start(appContext) },
         )
     }
-
-    /** The open folder. Held here because leaving the Files tab drops that screen's ViewModel. */
-    val openFolder = MutableStateFlow<List<String>>(emptyList())
 
     val tipJar = TipJar(appContext, applicationScope)
 

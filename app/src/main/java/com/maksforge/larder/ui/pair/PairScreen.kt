@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,8 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,9 +43,11 @@ import com.maksforge.larder.ui.appViewModelExtras
 @Composable
 fun PairScreen(
     link: String,
+    askFirst: Boolean,
     onPaired: () -> Unit,
     onClose: () -> Unit,
-    viewModel: PairViewModel = viewModel(factory = PairViewModel.factory(link), extras = appViewModelExtras()),
+    viewModel: PairViewModel =
+        viewModel(factory = PairViewModel.factory(link, askFirst), extras = appViewModelExtras()),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.step) { if (state.step == PairStep.Paired) onPaired() }
@@ -61,17 +66,50 @@ fun PairScreen(
             Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(Spacing.base),
         ) {
             Text(
-                stringResource(R.string.pair_with),
+                stringResource(if (state.step == PairStep.Confirm) R.string.pair_link_asks else R.string.pair_with),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(state.serverName, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                state.serverName,
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
             when (val step = state.step) {
+                PairStep.Confirm -> Confirm(state.addresses, onPair = viewModel::start, onClose = onClose)
                 PairStep.Finding, PairStep.Paired -> Progress(stringResource(R.string.pair_finding), null)
                 is PairStep.Waiting -> Waiting(step.number, state.phoneName)
                 is PairStep.Failed -> Failed(step.why, onRetry = viewModel::start, onClose = onClose)
             }
         }
+    }
+}
+
+@Composable
+private fun Confirm(
+    addresses: List<String>,
+    onPair: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Text(
+        stringResource(R.string.pair_link_warning),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(top = Spacing.section),
+    )
+    Text(
+        stringResource(R.string.pair_link_addresses),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = Spacing.section),
+    )
+    Text(addresses.joinToString("\n"), style = MaterialTheme.typography.bodyLarge)
+    Button(onClick = onPair, modifier = Modifier.fillMaxWidth().padding(top = Spacing.section)) {
+        Text(stringResource(R.string.paste_pair))
+    }
+    TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = Spacing.tight)) {
+        Text(stringResource(R.string.action_cancel))
     }
 }
 

@@ -32,13 +32,17 @@ class ServerBook(
 ) {
     val servers: Flow<List<PairedServer>> = store.data.map { decode(it[SERVERS]) }
 
-    /** Pairing again with a known server replaces its entry, and returns the ids whose keys are now unused. */
+    /**
+     * Adds [server] as the one on the Files tab. Pairing again with a known server replaces its entry, and
+     * returns the ids whose keys are now unused.
+     */
     suspend fun add(server: PairedServer): List<String> {
         var replaced = emptyList<String>()
         store.edit { preferences ->
             val (same, others) = decode(preferences[SERVERS]).partition { it.keyHash == server.keyHash }
             replaced = same.map { it.id } - server.id
             preferences[SERVERS] = json.encodeToString(others + server)
+            preferences[CURRENT] = server.id
         }
         return replaced
     }

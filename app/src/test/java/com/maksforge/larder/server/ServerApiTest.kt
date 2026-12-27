@@ -1,8 +1,12 @@
 package com.maksforge.larder.server
 
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
+import okhttp3.Protocol
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
@@ -11,6 +15,13 @@ import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 class ServerApiTest {
     private val serverKey = HeldCertificate.Builder().commonName("larder-server").build()
@@ -122,5 +133,103 @@ class ServerApiTest {
             val fetched = ByteArrayOutputStream()
             api.download(listOf("a.txt"), fetched) { _, _ -> }
             assertEquals("hello", fetched.toString())
+        }
+
+    /** One address in front of the server that can be switched off, as home Wi-Fi is on the way out. */
+    private inner class Doorway : AutoCloseable {
+        private val door = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
+        private val open = CopyOnWriteArrayList<Socket>()
+        val address = "127.0.0.1:${door.localPort}"
+
+        init {
+            thread(isDaemon = true) {
+                runCatching {
+                    while (true) {
+                        val phone = door.accept()
+                        val inside = Socket("127.0.0.1", server.port)
+                        open += listOf(phone, inside)
+                        thread(isDaemon = true) { runCatching { phone.inputStream.copyTo(inside.outputStream) } }
+                        thread(isDaemon = true) { runCatching { inside.inputStream.copyTo(phone.outputStream) } }
+                    }
+                }
+            }
+        }
+
+        override fun close() {
+            door.close()
+            open.forEach { it.close() }
+        }
+    }
+
+    private val status = """{"name":"Home PC","freeBytes":1,"totalBytes":2}"""
+    private val saved = """{"name":"a","folder":false,"size":1,"modified":1}"""
+
+    @Test
+    fun `a dead remembered address does not fail the request when another works`() {
+        val doorway = Doorway()
+        val api = api(listOf(doorway.address, address))
+        server.dispatcher = onlyThrough(doorway)
+        assertEquals("Home PC", runBlocking { api.status() }.name)
+        doorway.close()
+        server.dispatcher = everyWay
+        assertEquals("Home PC", runBlocking { api.status() }.name)
+        assertEquals("a", runBlocking { api.upload(listOf("a"), 1, null, { "x".byteInputStream() }) { } }.name)
+    }
+
+    @Test
+    fun `an upload whose address died before it began goes to the one that works`() {
+        val doorway = Doorway()
+        val api = api(listOf(doorway.address, address))
+        server.dispatcher = onlyThrough(doorway)
+        runBlocking { api.status() }
+        doorway.close()
+        server.dispatcher = everyWay
+        runBlocking { api.upload(listOf("a"), 1, null, { "x".byteInputStream() }) { } }
+        assertEquals(1, uploads.get())
+    }
+
+    @Test
+    fun `an upload that may have arrived is not sent again`() {
+        server.protocols = listOf(Protocol.HTTP_1_1)
+        val api = api()
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.method != "PUT") return reply(status)
+                    uploads.incrementAndGet()
+                    return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+                }
+            }
+        runBlocking { api.status() }
+        assertThrows(IOException::class.java) {
+            runBlocking { api.upload(listOf("a"), 1, null, { "x".byteInputStream() }) { } }
+        }
+        assertEquals(1, uploads.get())
+    }
+
+    private val uploads = AtomicInteger()
+
+    private fun reply(body: String) =
+        MockResponse
+            .Builder()
+            .code(200)
+            .body(body)
+            .build()
+
+    private val everyWay =
+        object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.method == "PUT") uploads.incrementAndGet()
+                return reply(if (request.method == "PUT") saved else status)
+            }
+        }
+
+    /** Holds back the direct address, so the first answer comes through [doorway] and is remembered. */
+    private fun onlyThrough(doorway: Doorway) =
+        object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if ("${request.url.host}:${request.url.port}" != doorway.address) Thread.sleep(500)
+                return reply(status)
+            }
         }
 }

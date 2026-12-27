@@ -1,6 +1,8 @@
 package com.maksforge.larder.transfer
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import com.maksforge.larder.server.PhoneIdentity
 import com.maksforge.larder.server.ServerApi
 import com.maksforge.larder.server.keyHash
@@ -9,12 +11,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
@@ -28,6 +34,7 @@ import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 
 class TransferRunnerTest {
     @get:Rule val temporary = TemporaryFolder()
@@ -38,6 +45,7 @@ class TransferRunnerTest {
     private val server = MockWebServer()
     private val phone = FakePhone()
     private var answer: (RecordedRequest) -> MockResponse = { response(200) }
+    private lateinit var store: HookedStore
     private lateinit var book: TransferBook
     private lateinit var runner: TransferRunner
     private var finished = 0
@@ -59,10 +67,12 @@ class TransferRunnerTest {
             }
         server.start()
         val file = temporary.newFile("transfers.preferences_pb").also { it.delete() }
-        book = TransferBook(PreferenceDataStoreFactory.create(scope = scope) { file })
+        store = HookedStore(PreferenceDataStoreFactory.create(scope = scope) { file })
+        book = TransferBook(store)
         val identity = PhoneIdentity(phoneKey.keyPair.private, phoneKey.certificate)
         val api = ServerApi(listOf("127.0.0.1:${server.port}"), serverKey.certificate.keyHash(), identity)
-        runner = TransferRunner(book, phone, { api }, { finished++ }, wake = {})
+        runner =
+            TransferRunner(book, phone, { id -> api.also { check(id != "broken") } }, { finished++ }, wake = {})
     }
 
     @After
@@ -168,7 +178,7 @@ class TransferRunnerTest {
             runner.download("s", listOf("a.txt"), 5, null)
             runner.drain()
             assertEquals(StopReason.Gone, book.now().single().reason)
-            assertTrue(phone.written.isEmpty())
+            assertTrue(phone.shown.isEmpty())
         }
 
     @Test
@@ -176,7 +186,7 @@ class TransferRunnerTest {
         runBlocking {
             answer = {
                 if (it.url.encodedPath.endsWith("/slow")) {
-                    response(201, saved).newBuilder().headersDelay(30, java.util.concurrent.TimeUnit.SECONDS).build()
+                    response(201, saved).newBuilder().headersDelay(30, TimeUnit.SECONDS).build()
                 } else {
                     response(201, saved)
                 }
@@ -192,6 +202,141 @@ class TransferRunnerTest {
         }
 
     @Test
+    fun `a transfer cancelled just before it starts never runs`() =
+        runBlocking {
+            answer = { response(201, saved) }
+            phone.sources["a"] = "hello"
+            runner.upload("s", emptyList(), listOf("a"))
+            val id = book.now().single().id
+            store.afterNextRead = { runner.cancel(id) }
+            runner.drain()
+            assertTrue(book.now().isEmpty())
+            assertEquals(0, server.requestCount)
+        }
+
+    @Test
+    fun `an unexpected error stops only that file`() =
+        runBlocking {
+            answer = { response(201, saved) }
+            phone.sources += mapOf("bad" to "1", "good" to "2")
+            runner.upload("s", emptyList(), listOf("bad", "good"))
+            phone.broken["bad"] = IllegalStateException("provider died")
+            runner.drain()
+            assertEquals(listOf(StopReason.Unreadable, null), book.now().map { it.reason })
+            assertEquals(TransferState.Done, book.now().last().state)
+        }
+
+    @Test
+    fun `an unexpected error outside the file stops only that transfer`() =
+        runBlocking {
+            answer = { response(201, saved) }
+            phone.sources += mapOf("a" to "1", "b" to "2")
+            runner.upload("broken", emptyList(), listOf("a"))
+            runner.upload("s", emptyList(), listOf("b"))
+            runner.drain()
+            assertEquals(StopReason.Failed, book.now().first().reason)
+            assertEquals(TransferState.Done, book.now().last().state)
+        }
+
+    @Test
+    fun `a file that changed since it was picked does not count as a lost server`() =
+        runBlocking {
+            answer = { response(201, saved) }
+            phone.sources += mapOf("a" to "hello", "b" to "1")
+            runner.upload("s", emptyList(), listOf("a", "b"))
+            phone.sources["a"] = "hell"
+            runner.drain()
+            assertEquals(StopReason.Unreadable, book.now().first().reason)
+            assertEquals(TransferState.Done, book.now().last().state)
+        }
+
+    private val cutOff
+        get() =
+            response(200, "hello world")
+                .newBuilder()
+                .onResponseBody(SocketEffect.CloseSocket())
+                .build()
+
+    @Test
+    fun `a download cut off gives up the chosen place and asks for another`() =
+        runBlocking {
+            answer = { cutOff }
+            runner.download("s", listOf("a.txt"), 11, "chosen")
+            runner.download("s", listOf("b.txt"), 11, "waiting")
+            runner.drain()
+            assertEquals(listOf(StopReason.LostServer, StopReason.LostServer), book.now().map { it.reason })
+            assertEquals(listOf(null, null), book.now().map { it.localUri })
+            assertEquals(setOf("chosen", "waiting"), phone.discarded)
+            assertTrue(phone.shown.isEmpty())
+            answer = { response(200, "hello world") }
+            runner.startAgain(book.now().first().id, "elsewhere")
+            runner.drain()
+            assertEquals(mapOf("elsewhere" to "hello world"), phone.shown)
+        }
+
+    @Test
+    fun `cancelling a download in progress leaves nothing at the chosen place`() =
+        runBlocking {
+            answer = {
+                response(200, "hello world")
+                    .newBuilder()
+                    .throttleBody(5, 30, TimeUnit.SECONDS)
+                    .build()
+            }
+            runner.download("s", listOf("a.txt"), 11, "chosen")
+            val draining = async(Dispatchers.IO) { runner.drain() }
+            runner.progress.first { it?.done == 5L }
+            withTimeout(5_000) {
+                runner.cancel(book.now().single().id)
+                draining.await()
+            }
+            assertEquals(setOf("chosen"), phone.discarded)
+            assertTrue(phone.shown.isEmpty() && book.now().isEmpty())
+        }
+
+    @Test
+    fun `cancelling a waiting download removes its chosen place`() =
+        runBlocking {
+            runner.download("s", listOf("a.txt"), 11, "chosen")
+            runner.cancelAll()
+            assertEquals(setOf("chosen"), phone.discarded)
+        }
+
+    @Test
+    fun `the system stopping the worker keeps the chosen place for the next run`() =
+        runBlocking {
+            answer = { response(200, "hello").newBuilder().headersDelay(30, TimeUnit.SECONDS).build() }
+            runner.download("s", listOf("a.txt"), 5, "chosen")
+            val draining = async(Dispatchers.IO) { runner.drain() }
+            book.transfers.first { it.first().state == TransferState.Running }
+            draining.cancelAndJoin()
+            assertTrue(phone.discarded.isEmpty())
+            answer = { response(200, "hello") }
+            runner.drain()
+            assertEquals(mapOf("chosen" to "hello"), phone.shown)
+        }
+
+    @Test
+    fun `forgetting a server keeps what was already downloaded`() =
+        runBlocking {
+            answer = { response(200, "hello") }
+            runner.download("s", listOf("a.txt"), 5, "chosen")
+            runner.drain()
+            runner.forgetServer("s")
+            assertEquals(mapOf("chosen" to "hello"), phone.shown)
+        }
+
+    @Test
+    fun `transfers follow a server that was paired again`() =
+        runBlocking {
+            phone.sources["a"] = "1"
+            runner.upload("old", emptyList(), listOf("a"))
+            runner.upload("other", emptyList(), listOf("a"))
+            runner.moveToServer(listOf("old"), "new")
+            assertEquals(listOf("new", "other"), book.now().map { it.serverId })
+        }
+
+    @Test
     fun `numbers the second copy before the extension`() {
         assertEquals("a (2).txt", TransferRunner.nextName("a.txt"))
         assertEquals("a (3).txt", TransferRunner.nextName("a (2).txt"))
@@ -199,26 +344,45 @@ class TransferRunnerTest {
         assertEquals(".env (2)", TransferRunner.nextName(".env"))
     }
 
+    /** Lets a test act right after the queue was read, where a cancel from the screen can land. */
+    private class HookedStore(
+        private val real: DataStore<Preferences>,
+    ) : DataStore<Preferences> by real {
+        var afterNextRead: (suspend () -> Unit)? = null
+
+        override val data =
+            real.data.onEach {
+                val action = afterNextRead
+                afterNextRead = null
+                action?.invoke()
+            }
+    }
+
     private class FakePhone : PhoneFiles {
         val sources = mutableMapOf<String, String>()
-        val written = mutableMapOf<String, ByteArrayOutputStream>()
+        val broken = mutableMapOf<String, Exception>()
+        val shown = mutableMapOf<String, String>()
+        val discarded = mutableSetOf<String>()
+        private var part = ByteArrayOutputStream()
 
         override fun describe(uri: String) = PickedFile(uri, open(uri).readBytes().size.toLong(), 1)
 
-        override fun open(uri: String): InputStream =
-            sources[uri]?.byteInputStream() ?: throw FileNotFoundException(uri)
+        override fun open(uri: String): InputStream {
+            broken[uri]?.let { throw it }
+            return sources[uri]?.byteInputStream() ?: throw FileNotFoundException(uri)
+        }
 
-        override fun createDownload(
-            name: String,
-            chosen: String?,
-        ) = chosen ?: name
+        override fun createDownload(name: String) = name
 
-        override fun write(uri: String): OutputStream = ByteArrayOutputStream().also { written[uri] = it }
+        override fun write(uri: String): OutputStream = ByteArrayOutputStream().also { part = it }
 
-        override fun finishDownload(uri: String) = Unit
+        override fun finishDownload(uri: String) {
+            shown[uri] = part.toString()
+        }
 
         override fun discard(uri: String) {
-            written.remove(uri)
+            shown.remove(uri)
+            discarded += uri
         }
     }
 }

@@ -2,6 +2,9 @@ package com.maksforge.larder.ui.transfers
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,12 +25,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksforge.larder.MainApplication
@@ -61,10 +71,32 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
     val servers by container.servers.book.servers
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val names = servers.associate { it.id to it.name }
+    var placing by rememberSaveable { mutableStateOf<String?>(null) }
+    val place =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            val id = placing
+            placing = null
+            if (uri != null && id != null) {
+                container.phoneFiles.keepPlace(uri)
+                container.applicationScope.launch { runner.startAgain(id, uri.toString()) }
+            }
+        }
+
+    fun retry(transfer: Transfer) {
+        val needsPlace = transfer.kind == TransferKind.Download && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+        when {
+            transfer.reason == StopReason.NameTaken -> scope.launch { runner.keepBoth(transfer.id) }
+            needsPlace -> {
+                placing = transfer.id
+                place.launch(transfer.name)
+            }
+            else -> scope.launch { runner.startAgain(transfer.id) }
+        }
+    }
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_transfers)) }) },
+        topBar = { TopAppBar(title = { Title(all.orEmpty()) }) },
     ) { insets ->
         val transfers = all ?: return@Scaffold
         val pending = transfers.filter { it.isPending }.sortedByDescending { it.state == TransferState.Running }
@@ -85,15 +117,7 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
             items(stopped, key = { it.id }) { transfer ->
                 StoppedRow(
                     transfer,
-                    onRetry = {
-                        scope.launch {
-                            if (transfer.reason == StopReason.NameTaken) {
-                                runner.keepBoth(transfer.id)
-                            } else {
-                                runner.startAgain(transfer.id)
-                            }
-                        }
-                    },
+                    onRetry = { retry(transfer) },
                     onDrop = { scope.launch { runner.cancel(transfer.id) } },
                 )
             }
@@ -113,7 +137,42 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
     }
 }
 
+/** The rows come and go, so the title, which stays, is what tells TalkBack that one stopped or finished. */
+@Composable
+private fun Title(transfers: List<Transfer>) {
+    val title = stringResource(R.string.tab_transfers)
+    val news =
+        transfersNews(transfers.count { it.isPending }, transfers.any { it.state == TransferState.Stopped })
+            ?: stringResource(R.string.transfers_all_done).takeIf { transfers.isNotEmpty() }
+    Text(
+        title,
+        modifier =
+            Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = listOfNotNull(title, news).joinToString(". ")
+            },
+    )
+}
+
+/** The state of the queue in words, or null when nothing is left to say. */
+@Composable
+fun transfersNews(
+    pending: Int,
+    stopped: Boolean,
+): String? {
+    val left = if (pending > 0) pluralStringResource(R.plurals.transfers_left, pending, pending) else null
+    return when {
+        !stopped -> left
+        left == null -> stringResource(R.string.transfers_some_stopped)
+        else -> stringResource(R.string.transfers_left_some_stopped, left)
+    }
+}
+
 private fun Transfer.icon() = if (kind == TransferKind.Upload) R.drawable.ic_upload else R.drawable.ic_download
+
+@Composable
+private fun Transfer.direction() =
+    stringResource(if (kind == TransferKind.Upload) R.string.kind_upload else R.string.kind_download)
 
 @Composable
 private fun Summary(
@@ -172,9 +231,9 @@ private fun PendingRow(
             },
         tile = {
             if (progress != null) {
-                Tile(transfer.icon(), colors.primaryContainer, colors.onPrimaryContainer)
+                Tile(transfer.icon(), colors.primaryContainer, colors.onPrimaryContainer, transfer.direction())
             } else {
-                Tile(transfer.icon(), colors.surfaceContainerHigh, colors.onSurfaceVariant)
+                Tile(transfer.icon(), colors.surfaceContainerHigh, colors.onSurfaceVariant, transfer.direction())
             }
         },
         progress = progress?.percent,
@@ -210,7 +269,7 @@ private fun StoppedRow(
         name = transfer.name,
         detail = reason,
         detailColor = colors.error,
-        tile = { Tile(transfer.icon(), colors.errorContainer, colors.onErrorContainer) },
+        tile = { Tile(transfer.icon(), colors.errorContainer, colors.onErrorContainer, transfer.direction()) },
     ) {
         if (canRetry) {
             val label =

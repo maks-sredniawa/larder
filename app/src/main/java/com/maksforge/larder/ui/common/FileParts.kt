@@ -25,7 +25,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,17 +66,21 @@ fun Tile(
     @DrawableRes icon: Int,
     container: Color,
     content: Color,
-    modifier: Modifier = Modifier,
+    description: String? = null,
 ) {
     Surface(
         color = container,
         contentColor = content,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.size(40.dp),
+        modifier = Modifier.size(40.dp),
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), contentDescription = null) }
+        Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), description) }
     }
 }
+
+/** For a text that stays on screen while what it says changes: TalkBack skips one that just appeared. */
+fun Modifier.announcedWhen(news: Boolean): Modifier =
+    if (news) semantics { liveRegion = LiveRegionMode.Polite } else this
 
 /** One thing is wrong with the whole screen: what, why, and what to do about it. */
 @Composable

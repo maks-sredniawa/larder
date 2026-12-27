@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.time.Instant
 
@@ -50,6 +51,14 @@ sealed interface Pane {
         val message: String,
     ) : Pane
 }
+
+/** Says where the file is by itself, because the open folder is forgotten if Android ends the app meanwhile. */
+@Serializable
+data class OpenedFile(
+    val serverId: String,
+    val folder: List<String>,
+    val entry: RemoteEntry,
+)
 
 enum class FolderProblem { Taken, NotAllowed, Failed }
 
@@ -80,7 +89,7 @@ class FilesViewModel(
 ) : ViewModel() {
     private val servers = container.servers
     private val transfers = container.transfers
-    private val folder = container.openFolder
+    private val folder = container.servers.openFolder
     private val view = MutableStateFlow(View())
     private var loading: Job? = null
 
@@ -153,10 +162,7 @@ class FilesViewModel(
     }
 
     fun choose(server: PairedServer) {
-        viewModelScope.launch {
-            folder.value = emptyList()
-            servers.book.choose(server.id)
-        }
+        viewModelScope.launch { servers.choose(server.id) }
     }
 
     fun refresh() {
@@ -178,13 +184,12 @@ class FilesViewModel(
     }
 
     fun download(
-        entry: RemoteEntry,
+        file: OpenedFile,
         chosen: Uri?,
     ) {
-        val path = folder.value + entry.name
+        chosen?.let(container.phoneFiles::keepPlace)
         container.applicationScope.launch {
-            val server = servers.book.current.first() ?: return@launch
-            transfers.download(server.id, path, entry.size, chosen?.toString())
+            transfers.download(file.serverId, file.folder + file.entry.name, file.entry.size, chosen?.toString())
         }
     }
 

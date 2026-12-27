@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -41,6 +43,7 @@ import com.maksforge.larder.ui.support.LicencesScreen
 import com.maksforge.larder.ui.support.SupportScreen
 import com.maksforge.larder.ui.support.TipSection
 import com.maksforge.larder.ui.transfers.TransfersScreen
+import com.maksforge.larder.ui.transfers.transfersNews
 
 /**
  * What every back-stack entry is wrapped in — above all, **one `ViewModelStore` per entry**.
@@ -67,10 +70,10 @@ internal fun appEntryDecorators(): List<NavEntryDecorator<NavKey>> =
 /**
  * The app shell: a bottom bar over a [NavDisplay].
  *
- * The back stack is rooted at [Items], so Back from any top-level destination returns there and
+ * The back stack is rooted at [Files], so Back from any top-level destination returns there and
  * Back from there exits. That is one rule rather than per-screen behaviour, and it is why
  * [showTopLevel] rewrites the stack instead of pushing onto it — pushing would let a user walk
- * Items → Settings → Items → Settings and need four Backs to leave.
+ * Files → Settings → Files → Settings and need four Backs to leave.
  */
 @Composable
 fun MainNavigation(
@@ -84,7 +87,7 @@ fun MainNavigation(
     LaunchedEffect(pairingLink) {
         if (pairingLink != null) {
             backStack.showTopLevel(TopLevelDestination.FilesTab)
-            backStack.add(PairServer(pairingLink))
+            backStack.add(PairServer(pairingLink, askFirst = true))
             onPairingLinkOpened()
         }
     }
@@ -122,7 +125,7 @@ fun MainNavigation(
             onBack = {
                 if (backStack.size > 1) backStack.removeLastOrNull() else activity?.finish()
             },
-            // Kotlin note: this is a builder DSL, not a map literal — `entry<Items> { … }` registers
+            // Kotlin note: this is a builder DSL, not a map literal — `entry<Files> { … }` registers
             // the composable that renders that key, and the lambda receives the key itself, which is
             // how a key carrying arguments passes them in.
             entryProvider =
@@ -138,6 +141,7 @@ fun MainNavigation(
                     entry<PairServer> { key ->
                         PairScreen(
                             link = key.link,
+                            askFirst = key.askFirst,
                             onPaired = { backStack.showTopLevel(TopLevelDestination.FilesTab) },
                             onClose = { backStack.removeLastOrNull() },
                         )
@@ -182,6 +186,12 @@ private fun AppNavigationBar(
     current: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
+    val application = LocalContext.current.applicationContext as MainApplication
+    val transfers by application.container.transfers.transfers
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val pending = transfers.count { it.isPending }
+    val stopped = transfers.any { it.state == TransferState.Stopped }
+    val news = transfersNews(pending, stopped)
     NavigationBar {
         for (destination in TopLevelDestination.entries) {
             val label = stringResource(destination.label)
@@ -189,9 +199,14 @@ private fun AppNavigationBar(
             NavigationBarItem(
                 selected = selected,
                 onClick = { onSelect(destination) },
-                icon = {
-                    TabIcon(destination, selected)
-                },
+                icon = { TabIcon(destination, selected, pending, stopped) },
+                // On the item, because it clears the semantics of an icon that has a label.
+                modifier =
+                    if (destination == TopLevelDestination.TransfersTab && news != null) {
+                        Modifier.semantics { stateDescription = news }
+                    } else {
+                        Modifier
+                    },
                 // `contentDescription = null` on the icon is correct **because** the label is
                 // present: a screen reader would otherwise announce the same word twice.
                 label = { Text(label) },
@@ -200,39 +215,36 @@ private fun AppNavigationBar(
     }
 }
 
-/**
- * Replace the stack with just this destination.
- *
- * Not `add`: a bottom bar is a switch between roots, not a path to walk deeper into. Pushing would
- * let a user tap between two tabs a dozen times and need a dozen Backs to leave the app.
- */
 @Composable
 private fun TabIcon(
     destination: TopLevelDestination,
     selected: Boolean,
+    pending: Int,
+    stopped: Boolean,
 ) {
     val icon = painterResource(if (selected) destination.selectedIcon else destination.icon)
     if (destination != TopLevelDestination.TransfersTab) {
         Icon(icon, contentDescription = null)
         return
     }
-    val application = LocalContext.current.applicationContext as MainApplication
-    val transfers by application.container.transfers.transfers
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val pending = transfers.count { it.isPending }
-    val stopped = transfers.any { it.state == TransferState.Stopped }
     BadgedBox(
         badge = {
             if (pending > 0 || stopped) {
                 val color = if (stopped) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 Badge(containerColor = color, contentColor = contentColorFor(color)) {
-                    if (pending > 0) Text(pending.toString())
+                    Text(listOfNotNull(pending.takeIf { it > 0 }, "!".takeIf { stopped }).joinToString(" "))
                 }
             }
         },
     ) { Icon(icon, contentDescription = null) }
 }
 
+/**
+ * Replace the stack with just this destination.
+ *
+ * Not `add`: a bottom bar is a switch between roots, not a path to walk deeper into. Pushing would
+ * let a user tap between two tabs a dozen times and need a dozen Backs to leave the app.
+ */
 private fun NavBackStack<NavKey>.showTopLevel(destination: TopLevelDestination) {
     clear()
     add(destination.key)
