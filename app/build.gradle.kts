@@ -303,6 +303,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.okhttp)
+    implementation(libs.androidx.media3.exoplayer)
     implementation(libs.zxing.android.embedded)
     implementation(libs.okhttp.coroutines)
     testImplementation(libs.okhttp.tls)
