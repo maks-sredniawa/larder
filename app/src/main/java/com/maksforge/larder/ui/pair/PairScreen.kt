@@ -27,9 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +51,7 @@ fun PairScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.step) { if (state.step == PairStep.Paired) onPaired() }
 
+    val news = state.step.news()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -63,7 +63,11 @@ fun PairScreen(
         },
     ) { insets ->
         Column(
-            Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(Spacing.base),
+            Modifier
+                .padding(insets)
+                .verticalScroll(rememberScrollState())
+                .padding(Spacing.base)
+                .semantics { paneTitle = news },
         ) {
             Text(
                 stringResource(if (state.step == PairStep.Confirm) R.string.pair_link_asks else R.string.pair_with),
@@ -86,6 +90,24 @@ fun PairScreen(
         }
     }
 }
+
+/** TalkBack reads a pane's title each time it changes, and skips a live region that has only just appeared. */
+@Composable
+private fun PairStep.news(): String =
+    when (this) {
+        PairStep.Confirm -> stringResource(R.string.pair_title)
+        PairStep.Finding, PairStep.Paired -> stringResource(R.string.pair_finding)
+        is PairStep.Waiting -> stringResource(R.string.pair_check) + " " + number
+        is PairStep.Failed -> stringResource(why.message)
+    }
+
+private val PairFailure.message
+    get() =
+        when (this) {
+            PairFailure.BadCode -> R.string.pair_bad_code
+            PairFailure.Refused -> R.string.pair_refused
+            PairFailure.Unreachable -> R.string.pair_unreachable
+        }
 
 @Composable
 private fun Confirm(
@@ -156,7 +178,7 @@ private fun Progress(
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.base),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(top = Spacing.section).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier.padding(top = Spacing.section),
     ) {
         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
         Column {
@@ -178,17 +200,11 @@ private fun Failed(
     onRetry: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val message =
-        when (why) {
-            PairFailure.BadCode -> R.string.pair_bad_code
-            PairFailure.Refused -> R.string.pair_refused
-            PairFailure.Unreachable -> R.string.pair_unreachable
-        }
     Text(
-        stringResource(message),
+        stringResource(why.message),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(vertical = Spacing.section).semantics { liveRegion = LiveRegionMode.Assertive },
+        modifier = Modifier.padding(vertical = Spacing.section),
     )
     if (why == PairFailure.Unreachable) {
         Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_retry)) }

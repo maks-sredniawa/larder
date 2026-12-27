@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +39,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -95,7 +98,8 @@ fun rememberPairingEntry(onLink: (String) -> Unit): PairingEntry {
                     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                     .setPrompt(prompt)
                     .setBeepEnabled(false)
-                    .setOrientationLocked(false),
+                    .setOrientationLocked(false)
+                    .addExtra(Intents.Scan.SHOW_MISSING_CAMERA_PERMISSION_DIALOG, false),
             )
         },
         paste = {
@@ -131,6 +135,12 @@ private fun PasteDialog(
                 },
                 label = { Text(stringResource(R.string.paste_label)) },
                 maxLines = 4,
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Uri,
+                    ),
                 isError = problem != null,
                 supportingText = {
                     Text(

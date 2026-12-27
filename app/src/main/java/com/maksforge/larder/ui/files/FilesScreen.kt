@@ -304,8 +304,8 @@ private fun ServerTitle(
             when (state.pane) {
                 Pane.Unreachable -> Status(stringResource(R.string.files_cant_reach), colors.tertiary, Mark.Ring)
                 is Pane.Problem -> Status(stringResource(R.string.files_problem), colors.tertiary, Mark.Ring)
-                Pane.Revoked, Pane.OtherKey ->
-                    Status(stringResource(R.string.files_revoked), colors.error, Mark.Square)
+                Pane.Revoked -> Status(stringResource(R.string.files_revoked), colors.error, Mark.Square)
+                Pane.OtherKey -> Status(stringResource(R.string.files_other_key), colors.error, Mark.Square)
                 else -> {
                     val text = free ?: stringResource(R.string.files_connecting)
                     Status(text, colors.primary, Mark.Dot, colors.onSurfaceVariant)
@@ -377,7 +377,7 @@ private fun Breadcrumb(
                         .heightIn(min = 48.dp)
                         .then(
                             if (last) {
-                                Modifier.semantics { heading() }
+                                Modifier.semantics(mergeDescendants = true) { heading() }
                             } else {
                                 Modifier.clickable(role = Role.Button) { onOpen(folder.take(depth)) }
                             },
