@@ -48,6 +48,28 @@ jobs:
             GOOS=$system CGO_ENABLED=0 go build -o "$RUNNER_TEMP/larder-$system" .
           done
 
+  server-elsewhere:
+    name: Server on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.system }}
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Tests
+        run: go test -count=1 ./...
+
   build:
     name: Build, unit tests, lint
     runs-on: ubuntu-latest

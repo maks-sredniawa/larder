@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -17,9 +18,11 @@ import (
 const pairingWindow = 5 * time.Minute
 
 const (
-	pairingOpen    = "open"
-	pairingClaimed = "claimed"
-	pairingExpired = "expired"
+	pairingOpen      = "open"
+	pairingClaimed   = "claimed"
+	pairingExpired   = "expired"
+	pairingReplaced  = "replaced"
+	pairingWithdrawn = "withdrawn"
 )
 
 var (
@@ -62,6 +65,7 @@ type pairingDesk struct {
 	now     func() time.Time
 	invite  invitation
 	current *pairingAttempt
+	ended   map[string]string
 }
 
 func (p *pairingDesk) live() *pairingAttempt {
@@ -71,9 +75,20 @@ func (p *pairingDesk) live() *pairingAttempt {
 	return p.current
 }
 
+func (p *pairingDesk) end(how string) {
+	if p.ended == nil {
+		p.ended = map[string]string{}
+	}
+	p.ended[p.current.id] = how
+	p.current = nil
+}
+
 func (p *pairingDesk) open() pairingOffer {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.live() != nil {
+		p.end(pairingReplaced)
+	}
 	p.current = &pairingAttempt{id: rand.Text(), code: rand.Text(), expiresAt: p.now().Add(pairingWindow)}
 	query := url.Values{
 		"v": {"1"}, "n": {p.invite.Name}, "k": {p.invite.KeyHash},
@@ -105,7 +120,7 @@ func (p *pairingDesk) status(id string) pairingStatus {
 	attempt := p.live()
 	switch {
 	case attempt == nil || attempt.id != id:
-		return pairingStatus{State: pairingExpired}
+		return pairingStatus{State: cmp.Or(p.ended[id], pairingExpired)}
 	case attempt.keyHash == "":
 		return pairingStatus{State: pairingOpen}
 	}
@@ -129,6 +144,14 @@ func (p *pairingDesk) decide(id string, approve bool) error {
 	}
 	p.current = nil
 	return nil
+}
+
+func (p *pairingDesk) withdraw(keyHash string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if attempt := p.live(); attempt != nil && attempt.keyHash == keyHash {
+		p.end(pairingWithdrawn)
+	}
 }
 
 func (p *pairingDesk) isWaiting(keyHash string) bool {

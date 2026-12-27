@@ -18,6 +18,8 @@ import (
 	"time"
 )
 
+const stopGrace = 5 * time.Second
+
 const usage = `Larder keeps your files on your own computer and lets paired phones reach them.
 
   larder serve --files DIR   run the server
@@ -139,10 +141,20 @@ func serve(args []string) error {
 	select {
 	case err = <-failed:
 	case <-stop.Done():
+		cancel()
+		fmt.Printf("Stopping: transfers have %s to finish. Press Ctrl+C again to stop now\n", stopGrace)
 	}
-	deadline, done := context.WithTimeout(context.Background(), 10*time.Second)
+	return errors.Join(err, adminServer.Close(), finish(phoneServer, stopGrace))
+}
+
+func finish(server *http.Server, grace time.Duration) error {
+	deadline, done := context.WithTimeout(context.Background(), grace)
 	defer done()
-	return errors.Join(err, adminServer.Shutdown(deadline), phoneServer.Shutdown(deadline))
+	err := server.Shutdown(deadline)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return server.Close()
+	}
+	return err
 }
 
 func pair(args []string) error {
@@ -161,30 +173,50 @@ func pair(args []string) error {
 	fmt.Printf("%s\nScan this in the Larder app, or paste this link there:\n%s\n\nWaiting for a phone, until %s\n",
 		code, offer.URI, offer.ExpiresAt.Local().Format("15:04"))
 
+	var answers chan string
 	for {
 		var status pairingStatus
 		if err := client.call("GET", "/pairing/"+offer.ID, nil, &status); err != nil {
 			return err
 		}
+		if status.State != pairingOpen && status.State != pairingClaimed && answers != nil {
+			fmt.Println()
+		}
 		switch status.State {
 		case pairingExpired:
 			return errors.New("the code expired, run \"larder pair\" again")
+		case pairingReplaced:
+			return errors.New("another \"larder pair\" took over, use the code it shows")
+		case pairingWithdrawn:
+			return errors.New("the phone stopped pairing, run \"larder pair\" again")
 		case pairingClaimed:
-			fmt.Printf("\n%q wants to pair. Its screen must show %s\nLet it in? [y/N] ", status.DeviceName, status.Number)
-			answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-			approve := strings.EqualFold(strings.TrimSpace(answer), "y")
-			if err := client.call("POST", "/pairing/"+offer.ID, pairingDecision{Approve: approve}, nil); err != nil {
-				return err
+			if answers == nil {
+				fmt.Printf("\n%q wants to pair. Its screen must show %s\nLet it in? [y/N] ", status.DeviceName, status.Number)
+				answers = make(chan string, 1)
+				go func() {
+					answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+					answers <- answer
+				}()
 			}
-			if approve {
-				fmt.Println("Paired")
-			} else {
-				fmt.Println("Refused")
-			}
-			return nil
 		}
-		time.Sleep(time.Second)
+		select {
+		case answer := <-answers:
+			return decide(client, offer.ID, strings.EqualFold(strings.TrimSpace(answer), "y"))
+		case <-time.After(time.Second):
+		}
 	}
+}
+
+func decide(client *adminCaller, id string, approve bool) error {
+	if err := client.call("POST", "/pairing/"+id, pairingDecision{Approve: approve}, nil); err != nil {
+		return err
+	}
+	if approve {
+		fmt.Println("Paired")
+	} else {
+		fmt.Println("Refused")
+	}
+	return nil
 }
 
 func listDevices(args []string) error {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
@@ -21,15 +22,17 @@ const (
 	reservedPrefix = ".larder-"
 	markerFile     = ".larder-root"
 	incomingDir    = ".larder-incoming"
+	lockName       = ".larder-lock"
 )
 
 var (
-	errBadPath   = errors.New("this path is not allowed")
-	errNotAFile  = errors.New("this is not a file")
-	errNotFolder = errors.New("this is not a folder")
-	errDiskFull  = errors.New("the server is out of space")
-	errShort     = errors.New("the upload stopped before the end")
-	errDataDir   = errors.New("the data folder is inside the shared folder, so phones could read the server's key: " +
+	errBadPath     = errors.New("this path is not allowed")
+	errNotAFile    = errors.New("this is not a file")
+	errNotFolder   = errors.New("this is not a folder")
+	errDiskFull    = errors.New("the server is out of space")
+	errShort       = errors.New("the upload stopped before the end")
+	errFolderInUse = errors.New("another Larder server is already sharing this folder")
+	errDataDir     = errors.New("the data folder is inside the shared folder, so phones could read the server's key: " +
 		"choose another one with --data")
 )
 
@@ -42,6 +45,7 @@ type entry struct {
 
 type store struct {
 	root     *os.Root
+	lock     *os.File
 	dir      string
 	keepFree int64
 	mu       sync.Mutex
@@ -87,10 +91,13 @@ func openStore(dir, dataDir string, keepFree int64) (*store, error) {
 	}
 	s := &store{root: root, dir: dir, keepFree: keepFree}
 	if err = s.checkMarker(filepath.Join(dataDir, "folders.json")); err == nil {
+		err = s.takeLock()
+	}
+	if err == nil {
 		err = s.clearIncoming()
 	}
 	if err != nil {
-		root.Close()
+		s.Close()
 		return nil, err
 	}
 	return s, nil
@@ -136,7 +143,32 @@ func (s *store) clearIncoming() error {
 	return s.root.Mkdir(incomingDir, 0o700)
 }
 
-func (s *store) Close() error { return s.root.Close() }
+func (s *store) takeLock() (err error) {
+	if s.lock, err = s.root.OpenFile(lockName, os.O_RDWR|os.O_CREATE, 0o600); err != nil {
+		return err
+	}
+	if err = lockFile(s.lock); err != nil && !errors.Is(err, errFolderInUse) {
+		log.Printf("this drive cannot lock files, so make sure only one server shares it: %v", err)
+		return nil
+	}
+	return err
+}
+
+func (s *store) Close() error {
+	if s.lock != nil {
+		s.lock.Close()
+	}
+	return s.root.Close()
+}
+
+func (s *store) space() (free, total int64, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	free, total, err = diskSpace(s.dir)
+	return max(0, free-s.keepFree-s.pending), total, err
+}
+
+func cleanFolderPath(raw string) (string, error) { return cleanPath(strings.TrimSuffix(raw, "/")) }
 
 func cleanPath(raw string) (string, error) {
 	if raw == "" {
@@ -162,7 +194,7 @@ func describe(info fs.FileInfo) entry {
 }
 
 func (s *store) list(raw string) ([]entry, error) {
-	name, err := cleanPath(raw)
+	name, err := cleanFolderPath(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +256,7 @@ func (s *store) open(raw string) (*os.File, fs.FileInfo, error) {
 }
 
 func (s *store) makeFolder(raw string) error {
-	name, err := cleanPath(raw)
+	name, err := cleanFolderPath(raw)
 	if err != nil {
 		return err
 	}
