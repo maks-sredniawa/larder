@@ -20,33 +20,19 @@
     <string name="app_name" translatable="false">Larder</string>
 
     <!-- Navigation -->
-    <string name="tab_items">Items</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Common actions -->
     <string name="action_back">Back</string>
-    <string name="action_save">Save</string>
-    <string name="action_edit">Edit</string>
-    <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
 
     <!-- Items -->
-    <string name="item_add">Add an item</string>
-    <string name="item_detail_title">Item</string>
-    <string name="item_title_label">Title</string>
-    <string name="item_notes_label">Notes</string>
-    <string name="item_pick_image">Choose a picture</string>
     <!-- Says what to do, not that there is nothing. -->
-    <string name="items_empty">Nothing here yet. Tap + to add your first item.</string>
     <!-- The tip's one ask (ADR-0007): once per install, so a moved install asks again -->
-    <string name="items_tip_ask_title">This app is free, and stays free</string>
-    <string name="items_tip_ask_body">If it is useful to you, you can leave the developer a tip. It unlocks nothing, and the app will not ask again on this phone.</string>
-    <string name="items_tip_ask_accept">Leave a tip</string>
-    <string name="items_tip_ask_decline">No thanks</string>
-    <plurals name="items_count">
-        <item quantity="one">%d item</item>
-        <item quantity="other">%d items</item>
-    </plurals>
+    <string name="tip_ask_title">This app is free, and stays free</string>
+    <string name="tip_ask_body">If it is useful to you, you can leave the developer a tip. It unlocks nothing, and the app will not ask again on this phone.</string>
+    <string name="tip_ask_accept">Leave a tip</string>
+    <string name="tip_ask_decline">No thanks</string>
 
     <!-- Settings -->
     <string name="settings_appearance">Appearance</string>
@@ -59,49 +45,20 @@
     <string name="settings_language_system">System</string>
     <string name="settings_language_english" translatable="false">English</string>
     <string name="settings_language_polish" translatable="false">Polski</string>
-    <string name="settings_reminders">Reminders</string>
-    <string name="settings_reminders_enabled">Remind me</string>
-    <string name="settings_reminders_hint">A single daily check. Nothing is sent anywhere.</string>
     <!-- The banner, not the switch: said as what is lost, because a user who has just refused a
          permission can already see that it is off. PLAN.md rule 4's third clause. -->
-    <string name="settings_reminders_blocked_title">Reminders will not arrive</string>
-    <string name="settings_reminders_blocked_body">Android is set to hide reminders from this app, so nothing will be shown when something is due.</string>
-    <string name="settings_reminders_blocked_action">Open notification settings</string>
     <string name="settings_data">Data</string>
-    <string name="settings_backup">Backup and restore</string>
-    <!-- Settings → Data: every setting, the app language included, back to how the app came, after a confirmation. Items and backups are untouched. -->
+    <!-- Settings → Data: every setting, the app language included, back to how the app came, after a confirmation. Servers and transfers are untouched. -->
     <string name="settings_restore">Restore default settings</string>
-    <string name="settings_restore_hint">Theme, colours, reminders and language</string>
+    <string name="settings_restore_hint">Theme, colours and language</string>
     <string name="settings_restore_confirm_title">Restore default settings?</string>
-    <string name="settings_restore_confirm_body">The theme, colours, reminders and language go back to how the app came. Your items and backups stay as they are. This cannot be undone.</string>
+    <string name="settings_restore_confirm_body">The theme, colours and language go back to how the app came. Your servers and transfers stay as they are. This cannot be undone.</string>
     <string name="settings_restore_confirm">Restore</string>
 
     <!-- Backup -->
-    <string name="backup_explainer">Everything stays on this phone. A backup is a single file you keep wherever you like.</string>
-    <string name="backup_export_records">Export records</string>
-    <string name="backup_export_everything">Export everything</string>
-    <string name="backup_restore">Restore from a file…</string>
-    <!-- Android's own automatic backup to the user's Google account, as the app last saw it run. %1$s is a localised date and time. -->
-    <string name="backup_auto_last">Android last backed up the app on %1$s.</string>
-    <string name="backup_auto_none">Android has not backed up the app yet.</string>
-    <!-- %1$s is a localised date and time: when the last automatic backup before the refused one ran. -->
-    <string name="backup_auto_over_quota">Android\'s latest automatic backup was refused as too large. The one from %1$s is the last that went through. Export a backup yourself.</string>
-    <string name="backup_auto_over_quota_none_earlier">Android\'s latest automatic backup was refused as too large, and the app has no record of an earlier one that went through. Export a backup yourself.</string>
-    <!-- Follows backup_auto_last in the same paragraph. Thumbnails are the small copies of photos. -->
-    <plurals name="backup_auto_left_out">
-        <item quantity="one">%d older thumbnail did not fit and was left out.</item>
-        <item quantity="other">%d older thumbnails did not fit and were left out.</item>
-    </plurals>
 
-    <!-- Notification channels. The convention `channel_<id>_name` / `channel_<id>_description` is
-         asserted by ReminderChannelsTest, so a new channel cannot ship with no name. -->
-    <string name="channel_reminders_name">Reminders</string>
-    <string name="channel_reminders_description">The daily check for anything due.</string>
 
     <!-- The schema gate's screen. Deliberately plain: someone reading it is already worried. -->
-    <string name="schema_mismatch_title">This data was saved by a different version</string>
-    <string name="schema_mismatch_body">The data on this phone was saved at version %1$d, and this build reads version %2$d.</string>
-    <string name="schema_mismatch_copy">A copy has been kept as %1$s. Nothing has been deleted.</string>
 
     <!-- shared:support begin. Synced into every app by android-starter's scripts/sync-support.py:
          change it there, never in an app. -->
@@ -153,4 +110,116 @@
     <string name="support_version_hint">Tap to copy.</string>
     <string name="support_copied">Copied.</string>
     <!-- shared:support end -->
+
+    <string name="tab_files">Files</string>
+    <string name="tab_transfers">Transfers</string>
+    <string name="action_close">Close</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_create">Create</string>
+    <string name="action_open">Open</string>
+    <string name="action_view">View</string>
+    <string name="first_title">Pair with your server</string>
+    <string name="first_body">Larder opens one folder on your own computer. Your files go there and nowhere else.</string>
+    <string name="first_step_1">On the computer, run “larder pair”</string>
+    <string name="first_step_2">Scan the QR code it shows</string>
+    <string name="first_step_3">Approve this phone there</string>
+    <string name="first_scan">Scan QR code</string>
+    <string name="first_paste">Paste the link instead</string>
+    <string name="first_no_server">No server yet?</string>
+    <string name="first_get_server">Get it at maksforge.com/larder</string>
+    <string name="paste_title">Paste the pairing link</string>
+    <string name="paste_label">Link</string>
+    <string name="paste_wrong">That is not a Larder link.</string>
+    <string name="paste_pair">Pair</string>
+    <string name="scan_unavailable">The camera is not allowed. Paste the link instead.</string>
+    <string name="pair_title">Pair</string>
+    <string name="pair_with">Pairing with</string>
+    <string name="pair_finding">Finding the server</string>
+    <string name="pair_check">Check this number at the computer</string>
+    <string name="pair_check_body">The computer shows a number too. If it is the same, approve this phone there.</string>
+    <string name="pair_waiting">Waiting for approval</string>
+    <string name="pair_shows_as">This phone shows as “%1$s”</string>
+    <string name="pair_lasts">The code lasts 5 minutes.</string>
+    <string name="pair_bad_code">This code is used or too old. Run “larder pair” again.</string>
+    <string name="pair_refused">Not paired. It was refused at the computer, or time ran out.</string>
+    <string name="pair_unreachable">Can’t reach the server. Check that Tailscale is on, or that both are on the same Wi-Fi.</string>
+    <string name="files_all">All files</string>
+    <string name="files_empty">Nothing here yet. Tap + to upload or make a folder.</string>
+    <string name="files_free">%1$s free</string>
+    <string name="files_free_of">%1$s free of %2$s</string>
+    <string name="files_connecting">Connecting</string>
+    <string name="files_cant_reach">Can’t reach</string>
+    <string name="files_revoked">Revoked</string>
+    <string name="files_switch">Switch server</string>
+    <string name="files_uploading">Uploading · %1$d%%</string>
+    <string name="files_waiting">Waiting</string>
+    <string name="files_failed">This folder can’t be opened: %1$s</string>
+    <string name="add_action">Add</string>
+    <string name="add_to">Add to %1$s</string>
+    <string name="add_photos">Upload photos and videos</string>
+    <string name="add_files">Upload files</string>
+    <string name="add_folder">New folder</string>
+    <string name="folder_name">Name</string>
+    <string name="folder_goes_in">It goes in %1$s.</string>
+    <string name="folder_taken">That name is taken.</string>
+    <string name="folder_bad">That name can’t be used.</string>
+    <string name="folder_failed">The folder could not be made.</string>
+    <string name="file_download">Download</string>
+    <string name="file_to_downloads">Saves to Downloads on this phone.</string>
+    <string name="file_to_chosen">You choose where it goes.</string>
+    <string name="file_metered">You are on mobile data.</string>
+    <string name="download_started">Download started</string>
+    <string name="reach_title">Can’t reach %1$s</string>
+    <string name="reach_body">Your files are still on the computer. It is usually one of these:</string>
+    <string name="reach_tailscale">Tailscale is off on this phone</string>
+    <string name="reach_asleep">The computer is asleep or off</string>
+    <string name="reach_stopped">The Larder server is not running</string>
+    <string name="reach_open_tailscale">Open Tailscale</string>
+    <string name="reach_last">Last reached %1$s</string>
+    <string name="revoked_title">This phone was revoked</string>
+    <string name="revoked_body">%1$s no longer lets this phone in. To use it again, pair again at the computer.</string>
+    <string name="revoked_other_key">This is not the %1$s this phone paired with.</string>
+    <string name="revoked_other_body">Something else answered at its address. If you set the server up again, pair again at the computer.</string>
+    <string name="revoked_pair">Pair again</string>
+    <string name="remove_action">Remove from this phone</string>
+    <string name="servers_title">Servers</string>
+    <string name="servers_add">Pair another server</string>
+    <string name="servers_details">Details of %1$s</string>
+    <string name="servers_current">Open now</string>
+    <string name="server_space">Free space</string>
+    <string name="server_phone_name">This phone shows as</string>
+    <string name="server_paired">Paired</string>
+    <string name="server_addresses">Addresses, in the order tried</string>
+    <string name="remove_title">Remove %1$s?</string>
+    <string name="remove_body">This phone forgets the server and its transfers. Your files stay on the computer, and it keeps this phone listed until you revoke it there.</string>
+    <string name="remove_confirm">Remove</string>
+    <string name="transfers_empty">Nothing moving. Uploads and downloads show here.</string>
+    <string name="transfers_cancel_all">Cancel all</string>
+    <string name="transfers_cancel">Cancel %1$s</string>
+    <string name="transfers_stopped">Stopped</string>
+    <string name="transfers_done">Done</string>
+    <string name="transfers_clear">Clear</string>
+    <string name="transfers_to">To %1$s · %2$s of %3$s</string>
+    <string name="transfers_from">From %1$s · %2$s of %3$s</string>
+    <string name="transfers_uploaded">Uploaded · %1$s</string>
+    <string name="transfers_saved">Saved · %1$s</string>
+    <string name="transfers_start_again">Start again</string>
+    <string name="transfers_keep_both">Keep both</string>
+    <string name="stop_name_taken">Already there. Nothing was replaced.</string>
+    <string name="stop_lost">Lost the server</string>
+    <string name="stop_lost_at">Lost the server at %1$d%%</string>
+    <string name="stop_revoked">This phone was revoked</string>
+    <string name="stop_server_full">The computer is out of space</string>
+    <string name="stop_phone_full">This phone is out of space</string>
+    <string name="stop_gone">It is no longer on the computer</string>
+    <string name="stop_unreadable">This phone can’t read the file any more</string>
+    <string name="stop_failed">Something went wrong</string>
+    <plurals name="transfers_left">
+        <item quantity="one">%1$d transfer left</item>
+        <item quantity="other">%1$d transfers left</item>
+    </plurals>
+    <plurals name="uploads_started">
+        <item quantity="one">%1$d upload started</item>
+        <item quantity="other">%1$d uploads started</item>
+    </plurals>
 </resources>

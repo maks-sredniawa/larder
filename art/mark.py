@@ -32,8 +32,8 @@ from dataclasses import dataclass
 # `primary` darkened for contrast as the ground and it read as mud; then a gradient, whose middle is
 # the same mud at 44dp. What survived was a flat mid-tone role (`surfaceVariant`) under a light-ish
 # ink (`primary`). Judge the ground at launcher size on a real home screen, light and dark.
-GROUND = (0x2B, 0x4C, 0x7E)  # the icon's flat field — `primary`, darkened for contrast at icon sizes
-MARK_INK = (0xFF, 0xFB, 0xFF)  # the mark on that field — the light scheme's `surface`
+GROUND = (0x10, 0x51, 0x3A)  # the icon's flat field: primary tone 30
+MARK_INK = (0xF8, 0xFA, 0xF6)  # the mark on that field: the light scheme's `surface`
 
 
 @dataclass(frozen=True)
@@ -52,25 +52,49 @@ class Subpath:
 
 
 # A rounded triangle pointing right. One outer contour.
-MARK = (
-    "M-27.48,-73.6"
-        "C-39.92,-80.78 -50,-74.96 -50,-60.6C-50,-20.2 -50,20.2 -50,60.6"
-        "C-50,74.96 -39.92,80.78 -27.48,73.6C7.51,53.4 42.49,33.2 77.48,13"
-        "C89.92,5.82 89.92,-5.82 77.48,-13C42.49,-33.2 7.51,-53.4 -27.48,-73.6"
-        "Z"
+LID = (
+    "M-33,-75"
+    "C-11,-75 11,-75 33,-75"
+    "C37.97,-75 42,-70.97 42,-66"
+    "C42,-64.33 42,-62.67 42,-61"
+    "C42,-56.03 37.97,-52 33,-52"
+    "C11,-52 -11,-52 -33,-52"
+    "C-37.97,-52 -42,-56.03 -42,-61"
+    "C-42,-62.67 -42,-64.33 -42,-66"
+    "C-42,-70.97 -37.97,-75 -33,-75"
+    "Z"
 )
 
-# The hole punched through it.
-HOLE = (
-    "M20,0"
-        "C20,14.36 8.36,26 -6,26C-20.36,26 -32,14.36 -32,0"
-        "C-32,-14.36 -20.36,-26 -6,-26C8.36,-26 20,-14.36 20,0"
-        "Z"
+BODY = (
+    "M-12,-44"
+    "C-4,-44 4,-44 12,-44"
+    "C38.51,-44 60,-22.51 60,4"
+    "C60,19 60,34 60,49"
+    "C60,63.36 48.36,75 34,75"
+    "C11.33,75 -11.33,75 -34,75"
+    "C-48.36,75 -60,63.36 -60,49"
+    "C-60,34 -60,19 -60,4"
+    "C-60,-22.51 -38.51,-44 -12,-44"
+    "Z"
+)
+
+# The hole punched through the body.
+KEYHOLE = (
+    "M-7.5,24.13"
+    "C-13.99,20.69 -17.3,13.27 -15.53,6.14"
+    "C-13.75,-0.99 -7.35,-6 -0,-6"
+    "C7.35,-6 13.75,-0.99 15.53,6.14"
+    "C17.3,13.27 13.99,20.69 7.5,24.13"
+    "C9.5,32.42 11.5,40.71 13.5,49"
+    "C4.5,49 -4.5,49 -13.5,49"
+    "C-11.5,40.71 -9.5,32.42 -7.5,24.13"
+    "Z"
 )
 
 PARTS = (
-    Subpath(MARK),
-    Subpath(HOLE, hole=True),
+    Subpath(LID),
+    Subpath(BODY),
+    Subpath(KEYHOLE, hole=True),
 )
 
 _NUM = re.compile(r"-?\d*\.?\d+(?:e-?\d+)?")

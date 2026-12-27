@@ -1,0 +1,132 @@
+package com.maksforge.larder.transfer
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
+import androidx.core.net.toUri
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+data class PickedFile(
+    val name: String,
+    val size: Long,
+    val modified: Long?,
+)
+
+/** The phone's side of a transfer. */
+interface PhoneFiles {
+    fun describe(uri: String): PickedFile
+
+    fun open(uri: String): InputStream
+
+    /** Where a download goes: [chosen] when the user picked a place, otherwise a new file in Downloads. */
+    fun createDownload(
+        name: String,
+        chosen: String?,
+    ): String
+
+    fun write(uri: String): OutputStream
+
+    fun finishDownload(uri: String)
+
+    fun discard(uri: String)
+}
+
+fun mimeTypeOf(name: String): String =
+    MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+        ?: "application/octet-stream"
+
+class AndroidPhoneFiles(
+    context: Context,
+) : PhoneFiles {
+    private val resolver = context.contentResolver
+
+    /** Without this the grant dies with the process, and a resumed upload could not read its file. */
+    fun keepAccess(uri: Uri) {
+        runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    override fun describe(uri: String): PickedFile {
+        var name: String? = null
+        var size = -1L
+        var modified: Long? = null
+        resolver.query(uri.toUri(), null, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use
+
+            fun <T> read(
+                column: String,
+                get: (Int) -> T,
+            ): T? = cursor.getColumnIndex(column).takeIf { it >= 0 && !cursor.isNull(it) }?.let(get)
+            name = read(OpenableColumns.DISPLAY_NAME, cursor::getString)
+            size = read(OpenableColumns.SIZE, cursor::getLong) ?: -1
+            modified = read(MediaStore.MediaColumns.DATE_TAKEN, cursor::getLong)
+                ?: read(DocumentsContract.Document.COLUMN_LAST_MODIFIED, cursor::getLong)
+        }
+        if (size < 0) size = open(uri).use(::count)
+        return PickedFile(name?.replace('/', '_')?.ifBlank { null } ?: "file", size, modified)
+    }
+
+    override fun open(uri: String): InputStream =
+        resolver.openInputStream(uri.toUri()) ?: throw IOException("The file cannot be opened")
+
+    override fun createDownload(
+        name: String,
+        chosen: String?,
+    ): String {
+        if (chosen != null) return chosen
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return createInDownloads(name)
+        error("Before Android 10 the user picks the place")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun createInDownloads(name: String): String {
+        val values =
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeTypeOf(name))
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        val created = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        return (created ?: throw IOException("Downloads refused the file")).toString()
+    }
+
+    override fun write(uri: String): OutputStream =
+        resolver.openOutputStream(uri.toUri(), "wt") ?: throw IOException("The file cannot be written")
+
+    override fun finishDownload(uri: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !isMediaStore(uri)) return
+        resolver.update(uri.toUri(), ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    }
+
+    override fun discard(uri: String) {
+        runCatching {
+            if (isMediaStore(uri)) {
+                resolver.delete(uri.toUri(), null, null)
+            } else {
+                DocumentsContract.deleteDocument(resolver, uri.toUri())
+            }
+        }
+    }
+
+    private fun isMediaStore(uri: String) = uri.toUri().authority == MediaStore.AUTHORITY
+
+    private fun count(stream: InputStream): Long {
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) return total
+            total += read
+        }
+    }
+}

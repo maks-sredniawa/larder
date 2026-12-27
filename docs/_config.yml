@@ -1,7 +1,6 @@
 # Site config for the docs/ folder, which the maksforge.com deploy publishes at maksforge.com/<repo>/.
 #
-# It exists for two reasons: Google Play requires a *hosted* privacy policy URL and the app has no server
-# by design (CLAUDE.md, *On-device storage only*), and Play's listing needs a Website to point at. That
+# It exists for two reasons: Google Play requires a *hosted* privacy policy URL, and Play's listing needs a Website to point at. That
 # deploy serves both off the already-public repo for nothing — privacy-policy.md and index.md, the site root.
 #
 # Front matter does NOT decide what is published. The build runs GitHub Pages' Jekyll plugins, which inject
@@ -15,7 +14,7 @@ remote_theme: maks-sredniawa/pages-theme
 plugins:
   - jekyll-remote-theme
 title: Larder
-description: <One line about the app>
+description: Your own cloud storage, on your own computer
 maksforge:
   icon: /assets/icons/larder.webp
   status: building

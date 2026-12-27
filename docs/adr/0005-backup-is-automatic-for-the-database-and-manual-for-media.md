@@ -77,3 +77,8 @@ system — for a feature the platform already provides.
   the format.
 - Media is merged rather than replaced on restore: filenames are UUIDs, so a collision means the same
   file, and keeping files the archive does not mention costs disk where deleting them costs photos.
+
+## Amendment, 2026-12-27
+
+There is nothing to export: the files are on the server. Android's own backup carries `app_preferences`
+only. Paired servers and transfers are left out, because their keys cannot leave the phone's Keystore.

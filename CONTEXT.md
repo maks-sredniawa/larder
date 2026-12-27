@@ -16,7 +16,8 @@ user-facing word genuinely differ, both are written here with the difference sta
 | **Owner** | the person at the server, who approves phones | admin, user |
 | **Pair** | make a server and a phone know each other's keys, by QR and the owner's approval (ADR-0008) | log in, connect, register |
 | **Revoke** | make the server forget a phone | unpair, block |
-| **Item** | *the template's placeholder, gone with its screens* | |
+| **Transfer** | one file on its way, up or down, or stopped or done | job, sync |
+| **Remove** | make the phone forget a server; the server still lists the phone | delete, unpair, log out |
 | **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The home screen mentions it once per install; Help and feedback offers it for good | donation, support the project, premium, supporter |
 
 ## Words we deliberately avoid

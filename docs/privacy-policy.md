@@ -5,60 +5,49 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: <date>_
+_Last updated: 27 December 2026_
 
-<!--
-    **This is a template with real structure, not boilerplate to paste unread.** Play requires a
-    *hosted* privacy policy URL and an offline app has no server of its own, which is why this repo
-    carries a `docs/_config.yml` — maksforge.com serves this file for nothing.
+Larder is an Android app that opens a folder on a computer you own, through the Larder server you run
+there. This policy describes what the app does with your files and information.
 
-    The part people get wrong is the last section. An app that stores everything locally still has
-    things happening around it that a policy has to be honest about, and Play's Data safety form
-    asks about them separately. Go through each and delete what does not apply.
--->
+## The developer receives nothing
 
-<App name> is an Android app for <one line>. This policy describes what the app does with the
-information you put into it. It is short because the app does very little.
+Larder has no account and no sign-in, and the developer runs no server that it talks to. There is no
+analytics, no crash reporting and no advertising.
 
-## The app collects nothing
+**Your files travel between your phone and the servers you paired it with, and nowhere else.** The
+connection is encrypted, and the app accepts only the exact server it was paired with. That server is a
+program on a computer you, or someone you trust, control. Whoever runs it can read the files on it.
 
-<App name> has no account, no sign-in, and no server. Nothing you enter is transmitted anywhere.
+A server you pair with learns the name of your phone, as set in your phone's settings, so its owner can
+recognise it.
 
-Everything you record is stored **only in the app's private storage on your own device**, and is
-readable only by the app.
+Files are sent exactly as they are. A photo keeps its details, including the place it was taken if your
+camera records that.
 
-There is no analytics, no crash reporting, no advertising, and no third-party SDK that phones home.
-The Google Play Billing library, which handles tips, carries usage logging of its own; without the
-`INTERNET` permission it has no way to send it.
+## What the app keeps on your phone
+
+The names, addresses and keys of your paired servers, a list of your transfers, and your settings. A file
+you download is saved in your phone's Downloads folder, or where you choose on Android 9 and older.
 
 ## What the app can access, and why
 
-- **Photos you choose.** The app uses Android's Photo Picker, which hands it the single file you
-  picked and nothing else — it never has access to your gallery. A picture you attach is copied into
-  the app's own storage, **re-encoded so that the original's metadata does not travel with it**;
-  the location a camera stamps on a photo is removed in the process.
-- **The camera**, only when you tap to take a picture, through the system camera app. The app
-  declares no camera permission.
-- **Notifications**, only if you turn reminders on.
+- **Network access**, to reach your paired servers. The app also checks whether you are on mobile data, to
+  tell you before a large download.
+- **The camera**, only while you scan a pairing code. The picture is read on your phone and not kept. You
+  can paste the link instead.
+- **Photos and files you choose**, through Android's own pickers. The app cannot see the rest.
+- **Notifications**, to show the progress of a transfer.
 - **Google Play billing.** Lets the app ask the Google Play app for the price of a tip and open its
-  payment sheet. It gives the app nothing about you.
+  payment sheet. It gives the app nothing about you. The billing library is Google's, and it sends usage
+  logs of its own to Google.
 
-## The three things that happen outside the app
+## What happens outside the app
 
-These are done by the operating system or by Google, not by <app name>, but they are the honest
-answer to "where could my data be":
-
-1. **Android's automatic backup.** If it is enabled on your phone, Android backs up the app's data
-   to your own Google Drive, in a space that does not count against your storage quota and that
-   Google states apps cannot read. You can turn this off in your phone's settings; the app has a
-   link to that screen.
-2. **Backups you export yourself.** A backup is a file, and once you have shared or saved it, where
-   it goes is up to you and to whatever app you sent it to. Some phones' share screens only hand a
-   file over if every app that can receive one may read it before you choose, so the app allows
-   that when you share a backup. Once you pick an app, the others lose that access, and if you close
-   the share screen without picking, all of them lose it as soon as you are back in the app (or, if
-   the phone closed the app meanwhile, when you next share a backup). The one
-   you picked keeps it until you next share a backup or restart the phone.
+1. **Android's automatic backup.** If it is on, Android backs up the app's settings to your own Google
+   Drive. Paired servers, keys and transfers are never part of it.
+2. **Your way to the server.** If you use a service such as Tailscale to reach your computer, it has its own
+   privacy policy.
 3. **Google Play.** Installing and updating an app is a transaction between your phone and Google,
    with its own privacy policy. About installs, the developer of this app receives aggregate,
    anonymous statistics — install counts, crash rates, country-level breakdowns — and no information
@@ -74,12 +63,12 @@ answer to "where could my data be":
 
 ## Children
 
-The app is not directed at children and collects nothing from anyone.
+The app is not directed at children, and the developer receives nothing from anyone.
 
 ## Deleting your data
 
-Uninstalling the app removes everything it stored. There is nowhere else to delete it from, because
-there is nowhere else it went.
+Uninstalling the app removes everything it kept on your phone, except files you downloaded. Files you
+uploaded stay on the server's computer, where you delete them as any other file.
 
 ## Changes
 

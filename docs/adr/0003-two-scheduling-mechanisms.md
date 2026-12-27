@@ -61,3 +61,7 @@ the user's patience on nudges that do not need any of it. If everything is urgen
   user**. Creating a channel quiet is a decision with no second attempt.
 - Testing any of this on a vendor ROM requires reading the autostart state first. A run against an
   unknown one proves nothing either way — `scripts/device-gate.py` reads it.
+
+## Amendment, 2026-12-27
+
+Reminders and exact alarms are deleted. WorkManager stays, for transfers alone.

@@ -1,7 +1,9 @@
-# <app name>
+# Larder
 
-<One paragraph: what this app does, for whom, and the one constraint that shapes everything —
-"free, ad-free, no server, all data on the device", or whatever replaces it.>
+Private cloud storage on the owner's own computer: a small Go server (`server/`) that shares one folder,
+and an Android app that reaches it from anywhere once the two are paired by QR. The constraint that
+shapes everything: **the files go to the owner's computer and nowhere else**. No account, no company
+server, no analytics.
 
 - **Vocabulary:** [`CONTEXT.md`](CONTEXT.md) — use these terms in code and UI.
 - **Decisions and why:** [`docs/adr/`](docs/adr/) — read before changing anything they cover.
@@ -21,17 +23,8 @@ Don't restate ADR reasoning here; link to it. This file is loaded every session 
 
 ## Working with the person who owns this repo
 
-<Their background, and what to explain rather than assume. For example: "Fluent in
-JavaScript/TypeScript, new to Kotlin. Comment code where a Kotlin/Compose idiom has no direct JS
-analogue — `Flow` vs promises/observables, `suspend` vs `async`, `remember`/`derivedStateOf` vs
-`useMemo`, data class `copy()` vs object spread, sealed classes vs discriminated unions. Explain the
-*why*, don't restate the line. Prefer explicit and readable over clever.
-
-The Android **platform** is the other half of the gap and has no JS analogue at all: the manifest as
-a declaration the OS reads before any code runs, permission models that differ per API level, process
-death, and vendor ROMs overriding documented behaviour. Say when a constraint comes from the platform
-rather than from this codebase — that is the difference between "we chose this" and "Android will not
-let us do otherwise".">
+Fluent in JavaScript and TypeScript, new to Kotlin and Go. Prefer explicit and readable over clever, and
+say when a constraint comes from Android rather than from this codebase.
 
 ## Stack
 
@@ -39,49 +32,35 @@ let us do otherwise".">
 | --- | --- |
 | Kotlin, Jetpack Compose, Material 3 | Android only, `minSdk` 26 |
 | **Navigation 3** (`androidx.navigation3`) | Replaces Navigation Compose 2.x — don't reintroduce the old one |
-| Room via KSP | DAOs return `Flow`; schema evolution per ADR-0001 |
+| DataStore, **no database** | Paired servers and transfers are JSON under one key each — `docs/optional-modules.md`, *How to decide* |
 | Manual DI via `AppContainer`, **not Hilt** | Constructor injection is clearer at this size and easy to migrate later |
-| WorkManager + exact alarms | Two mechanisms on purpose — ADR-0003 |
-| Photo Picker + `TakePicture` intent, **not CameraX** | Far less code; the system camera is fine here |
-| Coil 3 images | Compose-native, local files only |
-| Play Billing (`tip/`), for the tip only | Unlocks nothing; adds `BILLING`, and its merged `INTERNET` is removed — ADR-0007 |
-| On-device storage only | No backend. Backup per ADR-0005 |
+| WorkManager with a `dataSync` foreground service | One worker drains the transfer queue |
+| OkHttp 5.4 | The newest that accepts `compileSdk` 36 |
+| ZXing (`zxing-android-embedded`), **not Google's scanner** | Reads the QR on the phone; ML Kit reports usage to Google |
+| Photo Picker and the system file picker | No storage permission |
+| Play Billing (`tip/`), for the tip only | Unlocks nothing — ADR-0007 |
+| Go 1.26 for the server | One file to run, on Linux, macOS and Windows. Not installed here: use Docker (`server/README.md`) |
 
 ## House rules
 
-- **An update never loses a user's data.** Any change to `APP_SCHEMA_VERSION` ships with its
-  `MIGRATION_x_y` *registered in* `APP_MIGRATIONS`, the exported `app/schemas/*/N.json` committed, a
-  `SchemaGateTest` assertion that the launch gate lets the upgrade through, and a migration test that
-  proves the rows survive. `scripts/schema-gate.py` enforces the mechanical half in CI.
-  **Every migration test opens the database directly and so walks past the launch gate** — that is
-  how an app ships a refusal screen to every existing install with a green test run behind it.
-  Verify an upgrade on the phone, not only in a test.
+- **No fault may destroy a file.** An upload never replaces one, and nothing partial appears under its real
+  name, on either side (ADR-0009).
+- **The app talks only to paired servers**, through `server/ServerApi.kt`, which trusts one key per server
+  (ADR-0008). A library that opens its own connection makes the privacy policy false.
+- **Servers and transfers stay out of backups** (`res/xml/data_extraction_rules.xml`): the keys live in
+  this phone's Keystore.
 - **A branch merges with every shipped language complete.** Adding an English string does *not*
   redden your build — completeness is a merge gate (`scripts/translation-gate.py`), not a test, so
   copy is translated **once** rather than against draft wording and again after review. Everything
   else about a translation — format arguments, plural categories per CLDR, orphans,
   `translatable="false"` — is `TranslationTest` and holds continuously. Translate from **English
   only**, per [`docs/translator-brief.md`](docs/translator-brief.md).
-- **Media paths in the DB are relative** and split by kind — `thumbnails/<uuid>.jpg`,
-  `photos/<uuid>.jpg`, `documents/<uuid>.jpg` — resolved against `filesDir` at read time. Absolute
-  paths change across installs and break restored backups; the split makes the backup export scopes a
-  list of directories.
-- **All image writes go through `media/MediaFiles.kt`** — it downsamples and re-encodes per kind,
-  bakes in EXIF rotation, strips metadata (GPS included), and writes the file before the row.
-  Bypassing it puts full-resolution bitmaps in memory and blows up any image grid.
-- **Missing media renders as a placeholder, never a crash.** A restore may legitimately lack files.
-- **DAOs return `Flow`**, screens collect it. Don't hand-roll refresh calls.
 - **Enums with `TypeConverter`s, not loose strings**, for closed vocabularies. Store enums by
   **name, never ordinal**, so adding a value can't rewrite history.
 - **A new preference follows *Adding a preference* in `data/AppPreferences.kt`.** A list the user
   makes is JSON under one key, not a table — [`docs/optional-modules.md`](docs/optional-modules.md),
   *How to decide*.
 - One `ViewModel` per screen, UI state as a single immutable data class.
-- **Developer-only surface lives in `app/src/debug/`, never in `main/` behind `BuildConfig.DEBUG`.**
-  With `isMinifyEnabled = false` a statically-false branch is still compiled into the release AAB —
-  a hide, not a strip — and its strings are still inside the translation gate. Each seam is one
-  file per variant with a no-op in `src/release/`: `ui/settings/DebugSettings.kt` and
-  `ui/wipe/SchemaMismatchContinue.kt`.
 - **Colours come from `MaterialTheme`, never literals.** The palette is generated from four seeds by
   `scripts/gen_scheme.py`; edit the seeds and regenerate, never a single role.
 - **Spacing comes from `theme/Spacing.kt`.** Six steps on a 4dp grid; no screen invents a seventh.
@@ -92,7 +71,7 @@ let us do otherwise".">
 ./gradlew assembleDebug          # build
 ./gradlew installDebug           # build + install on the connected phone
 ./gradlew test                   # JVM unit tests
-./gradlew connectedAndroidTest   # instrumented Room/DAO tests — needs a device
+./gradlew connectedAndroidTest   # instrumented tests — needs a device
 ./gradlew lint
 ./gradlew spotlessApply          # format (the CI gate is spotlessCheck)
 ./gradlew assembleDebug -PreleaseShapedDebug   # debug id, R8 on — find minification bugs early
@@ -100,7 +79,6 @@ let us do otherwise".">
 python3 scripts/project.py                      # what the toolchain thinks this app is called
 python3 scripts/translation-gate.py --report    # what translations does this branch still owe?
 python3 scripts/translation-gate.py origin/main # the gate itself — would this merge?
-python3 scripts/schema-gate.py origin/main
 python3 scripts/notes-gate.py
 adb devices                                     # confirm the phone is attached
 ```
@@ -112,10 +90,9 @@ app/src/main/java/<namespace>/
   MainActivity.kt, MainApplication.kt, AppContainer.kt, Navigation.kt, NavigationKeys.kt
                the app shell and Nav3 wiring stay at the package root, not under ui/ — they describe
                how the app hangs together rather than any one screen
-  AppBackupAgent.kt   Android Auto Backup, taking control of its own file set (ADR-0005)
-  data/        Room entities, DAOs, database, converters, migrations, the schema gate, preferences
-  data/backup/ export, restore, the manifest, the WAL checkpoint
-  media/       MediaFiles.kt — the single path for persisting images, kind-aware
+  server/      pairing link, the phone's key, the pinned connection, the book of paired servers
+  transfer/    the queue, the worker that drains it, and the phone's side of a file
+  data/        preferences
   theme/       generated palette, type scale, spacing, the night-mode window half
   tip/         the tip through Play Billing, held by AppContainer so a purchase finishes after its
                screen is gone, and the rule for its one ask on the home screen (ADR-0007)
@@ -123,12 +100,9 @@ app/src/main/java/<namespace>/
   ui/support/  Help and feedback, Credits and Settings' About rows — shared by every app. Only
                SupportConfig.kt is this app's; the rest, and each strings.xml's shared:support block,
                arrive from android-starter's scripts/sync-support.py, so change them there
-  work/        WorkManager, receivers, notification channels, permission asks
+  work/        the notification permission ask
 
-app/src/debug/    the developer-only build: the sample-data seeder, Settings' debug section and its
-                  strings, the schema-mismatch screen's continue button, and SeedReceiver for the
-                  capture driver
-app/src/release/  only the no-op half of each seam, so main/ can call it unconditionally
+server/           the Go server, its CLI and its tests (server/README.md)
 scripts/          the Python toolchain. project.py is the one place the app's identity lives
 art/             mark.py is the identity; both generators derive from it
 ```

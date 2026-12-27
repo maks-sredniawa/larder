@@ -62,3 +62,7 @@ A completely green migration suite says nothing about whether a real upgrade is 
   one file per variant, so a release binary carries neither it nor its string; the flag is still
   needed because `-PreleaseShapedDebug` compiles the debug half without the destructive fallback.
 - `preserved/` is never pruned. It is small and it is the last copy.
+
+## Amendment, 2026-12-27
+
+Larder has no database, so this decision is parked. It comes back the day a feature adds a table.

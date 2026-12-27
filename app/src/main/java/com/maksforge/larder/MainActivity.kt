@@ -1,5 +1,6 @@
 package com.maksforge.larder
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -9,12 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maksforge.larder.server.PairingLink
 import com.maksforge.larder.theme.AppTheme
-import com.maksforge.larder.ui.common.revokeUnpickedShare
-import com.maksforge.larder.ui.wipe.SchemaMismatchScreen
 
 /**
  * AppCompatActivity rather than ComponentActivity, and for one reason only: it is where
@@ -25,13 +27,21 @@ import com.maksforge.larder.ui.wipe.SchemaMismatchScreen
  * all still work unchanged.
  */
 class MainActivity : AppCompatActivity() {
-    override fun onResume() {
-        super.onResume()
-        revokeUnpickedShare()
+    private var pairingLink by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takePairingLink(intent)
+    }
+
+    private fun takePairingLink(intent: Intent) {
+        val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
+        if (PairingLink.parse(link) != null) pairingLink = link
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) takePairingLink(intent)
 
         val app = application as MainApplication
 
@@ -74,19 +84,7 @@ class MainActivity : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    val schemaMismatch by app.schemaMismatch.collectAsStateWithLifecycle()
-
-                    // Kotlin note: assigned to a local first because smart-casting a `var` read from
-                    // another object is not allowed — the compiler cannot prove it has not changed
-                    // between the null check and the use. A local `val` it can.
-                    val mismatch = schemaMismatch
-                    if (mismatch != null) {
-                        // The guard is structural: `MainNavigation` is what first reads
-                        // `AppContainer`, so not composing it is what keeps Room out of existence.
-                        SchemaMismatchScreen(mismatch = mismatch, onContinue = app::consentToWipe)
-                    } else {
-                        MainNavigation()
-                    }
+                    MainNavigation(pairingLink = pairingLink, onPairingLinkOpened = { pairingLink = null })
                 }
             }
         }

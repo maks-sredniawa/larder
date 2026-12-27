@@ -7,9 +7,8 @@ Your files go to your computer and nowhere else. No account, no ads, no company 
 
 ## Status
 
-In development. The [server](server/README.md) works; the app's screens are still the
-[android-starter](https://github.com/maks-sredniawa/android-starter) placeholders. Nothing is on Play
-yet.
+In development. The [server](server/README.md) and the app work together: pair, browse, upload, download.
+Not yet: automatic photo backup, delete and rename. Nothing is on Play yet.
 
 ## Contributing
 

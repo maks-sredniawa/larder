@@ -16,7 +16,7 @@ that merges a new one **fails** rather than passing quietly. When it does fail, 
 fix is to decide what the new permission means for the Play Console, write that into
 `docs/play-app-content.md`, and only then add it below.
 
-⚠ **EXPECTED describes the template as shipped, and it is yours to rewrite.** The
+⚠ **Delete a feature, delete its row in the same commit.** The
 first app built from this template failed its first release upload here, because the
 table still listed the first app's permissions. Every row below names the file that
 declares or merges it: delete a feature, delete its row in the same commit, and the
@@ -80,28 +80,14 @@ PRIM_INT_HEX = 7
 # being true the day you remove a module docs/optional-modules.md lists, and that
 # is the day to edit it.
 EXPECTED = {
-    # Declared in AndroidManifest.xml. Runtime on API 33+, asked for from a screen
-    # that explains it first (work/NotificationPermission.kt, ADR-0003).
-    "android.permission.POST_NOTIFICATIONS": "ours — reminder notifications, ADR-0003",
-    # Declared. Install-time and invisible; BootReceiver re-arms the sweep after a restart.
-    "android.permission.RECEIVE_BOOT_COMPLETED": "ours — work/BootReceiver.kt, ADR-0003",
-    # Declared, and deliberately not USE_EXACT_ALARM (the manifest comment says why).
-    # Delete the manifest line and this row together if nothing needs a precise moment.
-    "android.permission.SCHEDULE_EXACT_ALARM": "ours — work/ExactAlarms.kt, ADR-0003",
-    # The three WorkManager merges, none of them in our source. They leave with
-    # WorkManager — and an artifact that carries one again without it has a new
-    # dependency that wants a wake lock or network state, which is a Data safety
-    # question before it is a build one.
+    "android.permission.INTERNET": "ours — server/ServerApi.kt, to the paired servers and nowhere else, ADR-0008",
+    "android.permission.CAMERA": "ours — scanning the pairing QR, on the phone; pasting the link works without it",
+    "android.permission.POST_NOTIFICATIONS": "ours — the progress notification of a transfer",
+    "android.permission.FOREGROUND_SERVICE": "transfer/TransferWorker.kt, through WorkManager",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC": "transfer/TransferWorker.kt — the type Play asks about",
+    "android.permission.ACCESS_NETWORK_STATE": "ours — warns before a large download on mobile data",
     "android.permission.WAKE_LOCK": "WorkManager",
-    # The Play Billing Library's datatransport (the tip) merges it too, so it leaves
-    # only once both are gone.
-    "android.permission.ACCESS_NETWORK_STATE": (
-        "WorkManager and Play Billing's datatransport — read connectivity state, open nothing"
-    ),
-    "android.permission.FOREGROUND_SERVICE": "WorkManager — its SystemForegroundService, never started here",
-    # The tip (ADR-0007), merged from the Play Billing Library. It lets the app talk to
-    # the Play Store app's billing service; no dialog, and no data of the user's. Its
-    # datatransport dependency also merges INTERNET, which the manifest removes.
+    "android.permission.RECEIVE_BOOT_COMPLETED": "WorkManager — picks up a transfer a restart cut off",
     "com.android.vending.BILLING": "the Play Billing Library — the tip, ADR-0007",
     # AndroidX defines and uses this itself, signature-level. The prefix is the
     # applicationId, which differs between the debug and release builds, so it is
@@ -113,32 +99,23 @@ EXPECTED = {
 # rest on, so it is asserted rather than assumed.
 FORBIDDEN = {
     "com.google.android.gms.permission.AD_ID": "Data safety says no advertising ID",
-    "android.permission.QUERY_ALL_PACKAGES": "the <queries> element names one package instead",
-    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": "Play restricts it; work/BatteryExemption.kt deep-links instead",
-    # "No backend, no account" is a claim the Data safety form and the privacy policy
-    # both make, and this is the only thing that checks it against the artifact: a
-    # dependency that merges INTERNET makes the claim false without touching a line of
-    # our source. An app that genuinely needs the network moves it to EXPECTED — and
-    # rewrites both of those documents in the same commit.
-    "android.permission.INTERNET": "no network: a merged one makes the privacy policy and Data safety wrong",
-    # The TakePicture intent needs no permission. Declaring CAMERA would make the
-    # intent *require* it to be granted, and changes the listing.
-    "android.permission.CAMERA": "the camera intent needs none; declaring it changes the listing",
+    "android.permission.QUERY_ALL_PACKAGES": "the <queries> element names Tailscale instead",
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": "Play restricts it",
     # Play permits USE_EXACT_ALARM only for alarm clocks and calendars.
-    "android.permission.USE_EXACT_ALARM": "Play policy: alarm-clock and calendar apps only; SCHEDULE_EXACT_ALARM instead",
+    "android.permission.USE_EXACT_ALARM": "Play policy: alarm-clock and calendar apps only",
 }
 
-# Every <uses-feature> the artifact is allowed to carry, with the required= value
-# each is allowed to carry it at. Empty on purpose: the template declares none, and
-# nothing it depends on merges one — asserted here rather than assumed.
-#
-# A feature at required="true" is a *distribution* rule — Play hides the app from
-# every device without it — which is why an unlisted one fails here rather than
-# being printed as a curiosity. If one ever arrives, the fix is to decide whether
-# the feature is worth the devices it costs, write that into play-app-content.md,
-# and set it to False here (`android:required="false"`) unless it genuinely is
-# required.
-EXPECTED_FEATURES: dict[str, bool] = {}
+# Every <uses-feature> the artifact is allowed to carry, at its required= value. A feature at True
+# is a distribution rule: Play hides the app from every device without it. The scanner library
+# merges all but the first, and none is required, because a phone without a camera pastes the link.
+EXPECTED_FEATURES: dict[str, bool] = {
+    "android.hardware.camera": False,
+    "android.hardware.camera.autofocus": False,
+    "android.hardware.camera.flash": False,
+    "android.hardware.camera.front": False,
+    "android.hardware.screen.landscape": False,
+    "android.hardware.wifi": False,
+}
 
 # Every android:screenOrientation the release artifact is allowed to carry, and the
 # value it is allowed to carry it at, keyed by fully-qualified class name. Empty:
