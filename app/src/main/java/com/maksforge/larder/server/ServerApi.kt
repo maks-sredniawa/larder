@@ -178,10 +178,6 @@ class ServerApi(
         }
     }
 
-    /**
-     * When the connection dies with the upload under way, the file may or may not have arrived. The server is
-     * asked before anything is sent again, so one that did arrive is not reported as a taken name.
-     */
     suspend fun upload(
         path: List<String>,
         size: Long,
@@ -211,7 +207,6 @@ class ServerApi(
         }
     }
 
-    /** Takes back a request to pair that the owner has not answered. */
     suspend fun withdraw(): Unit = call({ url("v1", "pair").delete() }) { }
 
     fun close() {
@@ -336,7 +331,6 @@ class ServerApi(
         return ServerRefusal(problem?.error ?: "http-${response.code}", problem?.message ?: "HTTP ${response.code}")
     }
 
-    /** The remembered address while it is known to work, or a new look at all of them. */
     private suspend fun address(): HttpUrl {
         val known = working ?: return findWorkingAddress()
         if (sinceMs(known.at) < patience.trustedMs) return known.base

@@ -138,7 +138,7 @@
     <string name="add_action">Dodaj</string>
     <string name="add_to">Dodaj do: %1$s</string>
     <string name="add_photos">Prześlij zdjęcia i filmy</string>
-    <string name="add_photos_hint">Android najpierw usuwa zapisaną w nich lokalizację.</string>
+    <string name="add_photos_hint">Android zwykle usuwa zapisaną w nich lokalizację.</string>
     <string name="add_files">Prześlij pliki</string>
     <string name="add_files_hint">Ze zdjęć wybranych tutaj Android też może usunąć lokalizację.</string>
     <string name="add_folder">Nowy folder</string>
