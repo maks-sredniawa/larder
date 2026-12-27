@@ -20,10 +20,12 @@ fun ViewerScreen(
     val preferences = (LocalContext.current.applicationContext as MainApplication).preferences
     val materialYou by preferences.materialYou.collectAsStateWithLifecycle(initialValue = false)
     ViewerTheme(dynamicColor = materialYou) {
-        if (mediaKind(file.entry.name) == MediaKind.Photo) {
-            PhotoViewer(file, onBack, onOpenTransfers)
-        } else {
-            PlayerViewer(file, onBack, onOpenTransfers)
+        KeepBarInsets {
+            if (mediaKind(file.entry.name) == MediaKind.Photo) {
+                PhotoViewer(file, onBack, onOpenTransfers)
+            } else {
+                PlayerViewer(file, onBack, onOpenTransfers)
+            }
         }
     }
 }

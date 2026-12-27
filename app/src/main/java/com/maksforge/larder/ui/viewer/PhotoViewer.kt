@@ -120,7 +120,8 @@ private fun Photos(
         controlsShown = barsShown || trouble != null || context.exploresByTouch(),
         onBack = onBack,
         onOpenTransfers = onOpenTransfers,
-        controls = { if (entries.size > 1) Position(pager.currentPage + 1, entries.size, current.name) },
+        controls =
+            if (entries.size > 1) ({ Position(pager.currentPage + 1, entries.size, current.name) }) else null,
     ) { onDownload ->
         val next = stringResource(R.string.viewer_next_photo)
         val previous = stringResource(R.string.viewer_previous_photo)

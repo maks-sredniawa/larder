@@ -70,6 +70,10 @@ class PhotosViewModel(
         }.stateIn(viewModelScope, SharingStarted.Eagerly, PhotosUiState(entries = entries.value))
 
     init {
+        findNeighbours()
+    }
+
+    private fun findNeighbours() {
         viewModelScope.launch {
             val listed =
                 try {
@@ -105,6 +109,7 @@ class PhotosViewModel(
     fun retry(entry: RemoteEntry) {
         jobs.remove(entry.name)?.cancel()
         jobs[entry.name] = viewModelScope.launch { load(entry) }
+        if (entries.value.size == 1) findNeighbours()
     }
 
     private suspend fun load(entry: RemoteEntry) {

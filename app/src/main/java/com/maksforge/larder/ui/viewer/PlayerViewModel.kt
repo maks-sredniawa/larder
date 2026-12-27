@@ -146,7 +146,7 @@ class PlayerViewModel(
         _player.value?.seekTo(positionMs)
     }
 
-    /** Carries on from the second it stopped at. */
+    /** Carries on from the second it stopped at, paused if it was paused. */
     fun retry() {
         val player = _player.value
         _state.update { it.copy(trouble = null) }
@@ -154,7 +154,6 @@ class PlayerViewModel(
             open()
         } else {
             player.prepare()
-            player.play()
         }
     }
 
