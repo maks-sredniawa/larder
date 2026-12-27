@@ -56,5 +56,7 @@ else — and "missing media renders as a placeholder" already covers the other d
 
 ## Amendment, 2026-12-27
 
-Larder stores no pictures of its own: a photo is uploaded byte for byte, metadata included, because it is
-the owner's file going to the owner's computer. The media pipeline is deleted.
+Larder stores no pictures of its own, so the media pipeline is deleted. Larder changes nothing in a photo it
+uploads, but Android does: from Android 10 on, both system pickers blank the location before the app reads the file. The original
+needs `ACCESS_MEDIA_LOCATION` and access to the photo library, which the app does not ask for. The Add sheet
+says so.

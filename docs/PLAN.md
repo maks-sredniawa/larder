@@ -111,6 +111,11 @@ introduces the behaviour owns saying so.
 
 *(one paragraph)*
 
+## Phase 2 — Sharing in and photo backup
+
+Automatic photo backup must upload true originals. The system pickers blank a photo's location, so backup
+needs `ACCESS_MEDIA_LOCATION` and access to the photo library (ADR-0002, the amendment).
+
 ## Phase P — The pipeline
 
 *(one paragraph — `DOD.md`'s "Before the first upload" is most of it)*
