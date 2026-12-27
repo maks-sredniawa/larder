@@ -6,12 +6,14 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -66,10 +68,21 @@ fun baseUrl(address: String): HttpUrl? =
             it.username.isEmpty()
     }
 
+/**
+ * How long an address may be silent before it is checked, how long a check may take, and how long an address
+ * that answered is used without a new look.
+ */
+class Patience(
+    val quietMs: Long = 5_000,
+    val probeMs: Long = 8_000,
+    val trustedMs: Long = 5_000,
+)
+
 class ServerApi(
     private val addresses: List<String>,
     serverKeyHash: String,
     identity: PhoneIdentity,
+    private val patience: Patience = Patience(),
 ) {
     private val client =
         OkHttpClient
@@ -83,9 +96,12 @@ class ServerApi(
                 chain.request().tag(Delivery::class.java)?.started = true
                 chain.proceed(chain.request())
             }.build()
-    private val prober = client.newBuilder().callTimeout(PROBE_SECONDS, TimeUnit.SECONDS).build()
+    private val prober = client.newBuilder().callTimeout(patience.probeMs, TimeUnit.MILLISECONDS).build()
 
-    @Volatile private var working: HttpUrl? = null
+    /** Shares no connection with the requests it checks on. */
+    private val stranger = prober.newBuilder().connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
+
+    @Volatile private var working: Working? = null
 
     suspend fun askToPair(
         code: String,
@@ -114,17 +130,58 @@ class ServerApi(
     suspend fun makeFolder(path: List<String>): Unit =
         call({ url("v1", "folders", *path.toTypedArray()).post(ByteArray(0).toRequestBody()) }) { }
 
+    /** Carries on where it stopped when the address goes away and the server answers at another. */
     suspend fun download(
         path: List<String>,
         destination: OutputStream,
         onProgress: (done: Long, total: Long) -> Unit,
-    ): Unit =
-        call({ url("v1", "files", *path.toTypedArray()).header("Accept-Encoding", "identity") }) { response ->
-            val total = response.body.contentLength()
-            val copied = copy(response.body.byteStream(), destination) { onProgress(it, total) }
-            if (total >= 0 && copied != total) throw IOException("The download stopped before the end")
+    ) {
+        var done = 0L
+        var total = -1L
+        var version: String? = null
+        var writing = false
+        while (true) {
+            val before = done
+            try {
+                return call({
+                    url("v1", "files", *path.toTypedArray()).header("Accept-Encoding", "identity").apply {
+                        version?.let { if (done > 0) header("Range", "bytes=$done-").header("If-Range", it) }
+                    }
+                }) { response ->
+                    if (done == 0L) {
+                        total = response.body.contentLength()
+                        version = response.header("ETag")
+                    } else if (response.code != HTTP_PARTIAL) {
+                        throw IOException("The file changed during the download")
+                    }
+                    val buffer = ByteArray(BUFFER)
+                    val source = response.body.byteStream()
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = source.read(buffer)
+                        if (read < 0) break
+                        writing = true
+                        destination.write(buffer, 0, read)
+                        writing = false
+                        done += read
+                        response.request.tag(Delivery::class.java)?.moved()
+                        onProgress(done, total)
+                    }
+                    if (total >= 0 && done != total) throw IOException("The download stopped before the end")
+                }
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (done > 0 && done == total && !writing) return
+                val stuck = version == null || done == before
+                if (stuck || writing || e is ServerRefusal || e is ServerUnreachable) throw e
+            }
         }
+    }
 
+    /**
+     * When the connection dies with the upload under way, the file may or may not have arrived. The server is
+     * asked before anything is sent again, so one that did arrive is not reported as a taken name.
+     */
     suspend fun upload(
         path: List<String>,
         size: Long,
@@ -132,13 +189,30 @@ class ServerApi(
         open: () -> InputStream,
         onProgress: (done: Long) -> Unit,
     ): RemoteEntry {
+        suspend fun send(body: StreamBody): RemoteEntry =
+            call({
+                url("v1", "files", *path.toTypedArray())
+                    .put(body)
+                    .apply { modified?.let { header("Larder-Modified", it.toString()) } }
+            }) { json.decodeFromString(it.body.string()) }
+
         val body = StreamBody(size, open, onProgress)
-        return call({
-            url("v1", "files", *path.toTypedArray())
-                .put(body)
-                .apply { modified?.let { header("Larder-Modified", it.toString()) } }
-        }) { json.decodeFromString(it.body.string()) }
+        try {
+            return send(body)
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (e is ServerRefusal || e is ServerUnreachable || body.onPhone) throw e
+        }
+        val there = list(path.dropLast(1)).firstOrNull { it.name == path.last() }
+        return when {
+            there == null -> send(StreamBody(size, open, onProgress))
+            !there.folder && there.size == size && there.modified == modified -> there
+            else -> throw ServerRefusal("exists", "Something with this name is already there")
+        }
     }
+
+    /** Takes back a request to pair that the owner has not answered. */
+    suspend fun withdraw(): Unit = call({ url("v1", "pair").delete() }) { }
 
     fun close() {
         client.dispatcher.executorService.shutdown()
@@ -149,23 +223,31 @@ class ServerApi(
         request: HttpUrl.() -> Request.Builder,
         read: suspend (Response) -> T,
     ): T {
-        val remembered = working
-        val delivery = Delivery()
+        var base = address()
+        var delivery = Delivery()
         try {
             val (call, response) =
                 try {
-                    send(remembered ?: findWorkingAddress(), delivery, request)
+                    send(base, delivery, request)
                 } catch (e: IOException) {
                     currentCoroutineContext().ensureActive()
-                    if (remembered == null || !delivery.mayRepeat) throw e
-                    send(findWorkingAddress(), Delivery(), request)
+                    working = null
+                    if (!delivery.mayRepeat) throw e
+                    base = address()
+                    delivery = Delivery()
+                    send(base, delivery, request)
                 }
-            return response.use {
-                call.whileReading {
-                    if (!response.isSuccessful) throw refusal(response)
-                    read(response)
+            val answer =
+                response.use {
+                    call.whileReading {
+                        call.watched(base, delivery) {
+                            if (!response.isSuccessful) throw refusal(response)
+                            read(response)
+                        }
+                    }
                 }
-            }
+            working = Working(base)
+            return answer
         } catch (e: ServerRefusal) {
             throw e
         } catch (e: IOException) {
@@ -182,9 +264,46 @@ class ServerApi(
     ): Pair<Call, Response> {
         val built = base.request().tag(Delivery::class.java, delivery).build()
         delivery.reading = built.method == "GET"
+        (built.body as? StreamBody)?.delivery = delivery
         val call = client.newCall(built)
-        return call to call.executeAsync()
+        return call to call.watched(base, delivery) { call.executeAsync() }
     }
+
+    /**
+     * Gives up on a request whose address has stopped answering. The server may be busy and the network slow,
+     * so silence is not enough: two new connections must fail as well.
+     */
+    private suspend fun <T> Call.watched(
+        base: HttpUrl,
+        delivery: Delivery,
+        action: suspend () -> T,
+    ): T =
+        coroutineScope {
+            val watch =
+                launch {
+                    while (true) {
+                        delay(patience.quietMs)
+                        val movedAt = delivery.movedAt
+                        if (sinceMs(movedAt) < patience.quietMs || answers(base) || answers(base)) continue
+                        if (delivery.movedAt != movedAt) continue
+                        this@watched.cancel()
+                        break
+                    }
+                }
+            try {
+                action()
+            } finally {
+                watch.cancel()
+            }
+        }
+
+    private suspend fun answers(base: HttpUrl): Boolean =
+        try {
+            stranger.newCall(base.url("v1", "pair").build()).executeAsync().close()
+            true
+        } catch (e: IOException) {
+            false
+        }
 
     /** Closes the connection on cancel, so a read from a stalled server does not hold the queue. */
     private suspend fun <T> Call.whileReading(read: suspend () -> T): T =
@@ -211,6 +330,19 @@ class ServerApi(
         return ServerRefusal(problem?.error ?: "http-${response.code}", problem?.message ?: "HTTP ${response.code}")
     }
 
+    /** The remembered address while it is known to work, or a new look at all of them. */
+    private suspend fun address(): HttpUrl {
+        val known = working ?: return findWorkingAddress()
+        if (sinceMs(known.at) < patience.trustedMs) return known.base
+        return try {
+            findWorkingAddress()
+        } catch (e: ServerUnreachable) {
+            // The kept connection may be the only dead thing, and it would swallow every later try as well.
+            withContext(Dispatchers.IO) { client.connectionPool.evictAll() }
+            findWorkingAddress()
+        }
+    }
+
     /** Asks every address at once and keeps the first that answers: at home one works, outside another. */
     private suspend fun findWorkingAddress(): HttpUrl =
         coroutineScope {
@@ -235,7 +367,7 @@ class ServerApi(
                 val answer = answers.receive()
                 answer.getOrNull()?.let { found ->
                     probes.forEach { it.cancel() }
-                    working = found
+                    working = Working(found)
                     return@coroutineScope found
                 }
                 lastFailure = answer.exceptionOrNull() as? IOException
@@ -268,8 +400,8 @@ class ServerApi(
 
     private companion object {
         const val CONNECT_SECONDS = 5L
-        const val PROBE_SECONDS = 8L
         const val STALL_SECONDS = 60L
+        const val HTTP_PARTIAL = 206
         val JSON_TYPE = "application/json".toMediaType()
         val json = Json { ignoreUnknownKeys = true }
     }
@@ -281,11 +413,26 @@ private fun HttpUrl.url(vararg segments: String): Request.Builder {
     return Request.Builder().url(builder.build())
 }
 
-/** Whether a request may already have reached the server. Repeating an upload that did would send it twice. */
+private class Working(
+    val base: HttpUrl,
+) {
+    val at = System.nanoTime()
+}
+
+private fun sinceMs(nanos: Long) = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - nanos)
+
+/** Whether a request may already have reached the server, and when its bytes last moved. */
 private class Delivery {
     @Volatile var started = false
     var reading = false
     val mayRepeat get() = reading || !started
+
+    @Volatile var movedAt = System.nanoTime()
+        private set
+
+    fun moved() {
+        movedAt = System.nanoTime()
+    }
 }
 
 private class StreamBody(
@@ -293,6 +440,12 @@ private class StreamBody(
     private val open: () -> InputStream,
     private val onProgress: (Long) -> Unit,
 ) : RequestBody() {
+    var delivery: Delivery? = null
+
+    /** True while the phone's own file is being read, so a failure then is not the server's. */
+    @Volatile var onPhone = false
+        private set
+
     override fun contentType() = "application/octet-stream".toMediaType()
 
     override fun contentLength() = size
@@ -300,34 +453,22 @@ private class StreamBody(
     override fun isOneShot() = true
 
     override fun writeTo(sink: BufferedSink) {
+        onPhone = true
         open().use { input ->
             val buffer = ByteArray(BUFFER)
             var done = 0L
             while (true) {
                 val read = input.read(buffer)
                 if (read < 0) break
+                onPhone = false
                 sink.write(buffer, 0, read)
+                onPhone = true
                 done += read
+                delivery?.moved()
                 onProgress(done)
             }
         }
-    }
-}
-
-private suspend fun copy(
-    from: InputStream,
-    to: OutputStream,
-    onProgress: (Long) -> Unit,
-): Long {
-    val buffer = ByteArray(BUFFER)
-    var done = 0L
-    while (true) {
-        currentCoroutineContext().ensureActive()
-        val read = from.read(buffer)
-        if (read < 0) return done
-        to.write(buffer, 0, read)
-        done += read
-        onProgress(done)
+        onPhone = false
     }
 }
 
