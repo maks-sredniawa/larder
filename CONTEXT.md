@@ -12,7 +12,11 @@ user-facing word genuinely differ, both are written here with the difference sta
 
 | Term | Means | Not |
 | --- | --- | --- |
-| **Item** | *the placeholder — replace it* | |
+| **Server** | the program on the owner's computer that shares one folder | host, cloud, backend |
+| **Owner** | the person at the server, who approves phones | admin, user |
+| **Pair** | make a server and a phone know each other's keys, by QR and the owner's approval (ADR-0008) | log in, connect, register |
+| **Revoke** | make the server forget a phone | unpair, block |
+| **Item** | *the template's placeholder, gone with its screens* | |
 | **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The home screen mentions it once per install; Help and feedback offers it for good | donation, support the project, premium, supporter |
 
 ## Words we deliberately avoid

@@ -43,6 +43,7 @@ RULESET_NAME = "main: require CI"
 # matrix legs. The aggregate runs with `always()` so a failed leg still reports — a skipped
 # required check never reports at all, and a PR waiting on one hangs forever.
 REQUIRED_CHECKS = [
+    "Server",
     "Build, unit tests, lint",
     "Release bundle keeps every string",
     "Instrumented tests",

@@ -1,15 +1,15 @@
 # Larder
 
-<One or two sentences: what the app does, and for whom.>
+Private cloud storage on your own computer: a small server that shares one folder, and an Android app
+that reaches it from anywhere once you pair the two with a QR code.
 
-<The constraint that shapes everything — for example: "Every feature is free. No ads, no server, no
-account.">
+Your files go to your computer and nowhere else. No account, no ads, no company server in between.
 
 ## Status
 
-Just bootstrapped from [android-starter](https://github.com/maks-sredniawa/android-starter). The release
-pipeline and quality gates are real; the screens are still the template's placeholder app. Nothing
-is on Play yet.
+In development. The [server](server/README.md) works; the app's screens are still the
+[android-starter](https://github.com/maks-sredniawa/android-starter) placeholders. Nothing is on Play
+yet.
 
 ## Contributing
 
