@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** Opens and forgets servers: the book, their keys, their connections and the open folder, kept in step. */
@@ -43,6 +45,11 @@ class Servers(
         api: ServerApi,
     ) {
         scope.launch(Dispatchers.IO) {
+            try {
+                withTimeoutOrNull(WITHDRAW_MS) { api.withdraw() }
+            } catch (e: IOException) {
+                // The request then ends by itself, five minutes after it was made.
+            }
             api.close()
             identities.forget(id)
         }
@@ -71,4 +78,8 @@ class Servers(
             connections.remove(id)?.close()
             identities.forget(id)
         }
+
+    private companion object {
+        const val WITHDRAW_MS = 10_000L
+    }
 }

@@ -18,6 +18,8 @@ only their Wi-Fi. Being on the network must not be enough to read the files.
   random, lasts five minutes and serves one phone.
 - Using the code is only a request. The owner approves it at the server after comparing a six-digit
   number shown on both sides, so a photographed QR lets nobody in unseen.
+- A phone that leaves the pairing screen takes its request back, so the owner is not asked to approve a phone
+  that has gone.
 - Any web page or app can open such a link, so one that arrives from outside Larder contacts nothing until
   the user has seen the server's name and addresses and tapped *Pair*. A scan or a paste inside the app goes
   straight on.

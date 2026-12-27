@@ -114,11 +114,7 @@ fun EmptyState(
  * re-read rather than remembered. `PLAN.md` rule 4's third clause is what it exists to satisfy —
  * these denials fail silently, the app knows and the user does not.
  *
- * It is deliberately *not* the idiom for a grant the app **cannot** read back, such as a vendor's
- * autostart toggle (`work/Autostart.kt`). Those get a permanent row that makes no claim: a banner
- * that could never clear would be the app asserting a state it has no way to observe.
- *
- * The body says what is lost, not what is switched off — "reminders will not arrive" rather than
+ * The body says what is lost, not what is switched off — "you will not see a transfer's progress" rather than
  * "notifications are disabled", which the user can already see on the screen they are being sent to.
  */
 @Composable

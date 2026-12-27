@@ -153,6 +153,7 @@
     <string name="files_connecting">Connecting</string>
     <string name="files_cant_reach">Can’t reach</string>
     <string name="files_revoked">Revoked</string>
+    <string name="files_other_key">Not this server</string>
     <string name="files_switch">Switch server</string>
     <string name="files_refresh">Refresh</string>
     <string name="files_uploading">Uploading · %1$d%%</string>

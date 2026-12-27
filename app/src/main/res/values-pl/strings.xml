@@ -124,6 +124,7 @@
     <string name="files_connecting">Łączenie</string>
     <string name="files_cant_reach">Brak połączenia</string>
     <string name="files_revoked">Dostęp cofnięty</string>
+    <string name="files_other_key">To inny serwer</string>
     <string name="files_switch">Zmień serwer</string>
     <string name="files_refresh">Odśwież</string>
     <string name="files_uploading">Przesyłanie · %1$d%%</string>
