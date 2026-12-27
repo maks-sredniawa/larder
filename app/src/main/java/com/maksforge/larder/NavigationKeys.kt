@@ -3,6 +3,7 @@ package com.maksforge.larder
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
+import com.maksforge.larder.ui.common.OpenedFile
 import kotlinx.serialization.Serializable
 
 @Serializable data object Files : NavKey
@@ -21,6 +22,11 @@ data class PairServer(
 @Serializable
 data class ServerDetails(
     val serverId: String,
+) : NavKey
+
+@Serializable
+data class Viewer(
+    val file: OpenedFile,
 ) : NavKey
 
 @Serializable data object Support : NavKey

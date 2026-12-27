@@ -60,6 +60,39 @@ fun AppTheme(
 }
 
 /**
+ * Always dark, whatever the app's theme: a photo is judged against black. The bars' icons turn light with it
+ * where the bars are see-through, which is from Android 10 on, and go back when the viewer closes.
+ */
+@Composable
+fun ViewerTheme(
+    dynamicColor: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val colorScheme =
+        if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dynamicDarkColorScheme(LocalContext.current)
+        } else {
+            DarkColors
+        }
+    val activity = LocalActivity.current
+    val view = LocalView.current
+    DisposableEffect(activity, view) {
+        val bars = activity?.let { WindowCompat.getInsetsController(it.window, view) }
+        val status = bars?.isAppearanceLightStatusBars == true
+        val navigation = bars?.isAppearanceLightNavigationBars == true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            bars?.isAppearanceLightStatusBars = false
+            bars?.isAppearanceLightNavigationBars = false
+        }
+        onDispose {
+            bars?.isAppearanceLightStatusBars = status
+            bars?.isAppearanceLightNavigationBars = navigation
+        }
+    }
+    MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+}
+
+/**
  * Dark icons on the status and navigation bars under a light scheme, light icons under a dark one.
  *
  * **This is the runtime half of the edge-to-edge window**, and it lives here rather than in

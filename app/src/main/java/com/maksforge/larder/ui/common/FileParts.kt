@@ -32,8 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.maksforge.larder.R
+import com.maksforge.larder.media.MediaKind
+import com.maksforge.larder.media.mediaKind
 import com.maksforge.larder.theme.Spacing
-import com.maksforge.larder.transfer.mimeTypeOf
 
 fun Context.sizeText(bytes: Long): String = Formatter.formatShortFileSize(this, bytes)
 
@@ -52,14 +53,13 @@ fun Context.dateText(millis: Long): String =
     }
 
 @DrawableRes
-fun fileIcon(name: String): Int {
-    val type = mimeTypeOf(name)
-    return when {
-        type.startsWith("image/") -> R.drawable.ic_image
-        type.startsWith("video/") -> R.drawable.ic_video
-        else -> R.drawable.ic_file
+fun fileIcon(name: String): Int =
+    when (mediaKind(name)) {
+        MediaKind.Photo -> R.drawable.ic_image
+        MediaKind.Video -> R.drawable.ic_video
+        MediaKind.Audio -> R.drawable.ic_music
+        null -> R.drawable.ic_file
     }
-}
 
 @Composable
 fun Tile(

@@ -44,6 +44,7 @@ import com.maksforge.larder.ui.support.SupportScreen
 import com.maksforge.larder.ui.support.TipSection
 import com.maksforge.larder.ui.transfers.TransfersScreen
 import com.maksforge.larder.ui.transfers.transfersNews
+import com.maksforge.larder.ui.viewer.ViewerScreen
 
 /**
  * What every back-stack entry is wrapped in — above all, **one `ViewModelStore` per entry**.
@@ -120,7 +121,13 @@ fun MainNavigation(
             // keyboard's inset is measured from the bottom of the *screen*, so it already contains
             // the navigation-bar height that `padding(insets)` just applied. Consuming says "that
             // part is handled", leaving `imePadding` to add only the rest.
-            modifier = Modifier.padding(insets).consumeWindowInsets(insets).imePadding(),
+            modifier =
+                if (backStack.lastOrNull() is Viewer) {
+                    // The viewer is black to the edges and keeps its controls off the bars itself.
+                    Modifier
+                } else {
+                    Modifier.padding(insets).consumeWindowInsets(insets).imePadding()
+                },
             entryDecorators = appEntryDecorators(),
             onBack = {
                 if (backStack.size > 1) backStack.removeLastOrNull() else activity?.finish()
@@ -134,6 +141,7 @@ fun MainNavigation(
                         FilesScreen(
                             onPair = { link -> backStack.add(PairServer(link)) },
                             onOpenServer = { id -> backStack.add(ServerDetails(id)) },
+                            onView = { file -> backStack.add(Viewer(file)) },
                             onOpenTransfers = { backStack.showTopLevel(TopLevelDestination.TransfersTab) },
                             onOpenSupport = { backStack.add(Support) },
                         )
@@ -148,6 +156,13 @@ fun MainNavigation(
                     }
                     entry<ServerDetails> { key ->
                         ServerDetailsScreen(serverId = key.serverId, onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Viewer> { key ->
+                        ViewerScreen(
+                            file = key.file,
+                            onBack = { backStack.remove(key) },
+                            onOpenTransfers = { backStack.showTopLevel(TopLevelDestination.TransfersTab) },
+                        )
                     }
                     entry<Transfers> { TransfersScreen() }
                     entry<Settings> {
