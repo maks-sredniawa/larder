@@ -122,14 +122,14 @@ class AndroidPhoneFiles(
         val part = partOf(uri)
         val old = oldOf(uri)
         try {
-            if (!old.exists()) open(uri).use { place -> old.outputStream().use(place::copyTo) }
+            if (!old.exists()) setAside(uri, old)
             fill(uri, part)
+            old.delete()
         } catch (e: Throwable) {
             putBack(uri)
             throw e
         } finally {
             part.delete()
-            old.delete()
         }
     }
 
@@ -140,15 +140,28 @@ class AndroidPhoneFiles(
         }
         partOf(uri).delete()
         putBack(uri)
-        oldOf(uri).delete()
         val placeholder = runCatching { open(uri).use { it.read() < 0 } }.getOrDefault(false)
         if (placeholder) runCatching { DocumentsContract.deleteDocument(resolver, uri.toUri()) }
     }
 
-    /** The user may have chosen to replace a file, and it stays until the new one is whole. */
+    /** The user may have chosen to replace a file. [old] gets its name only once it is a whole copy. */
+    private fun setAside(
+        uri: String,
+        old: File,
+    ) {
+        val copy = File(old.path + ".part")
+        try {
+            open(uri).use { place -> copy.outputStream().use(place::copyTo) }
+            if (!copy.renameTo(old)) throw IOException("The old file cannot be kept")
+        } finally {
+            copy.delete()
+        }
+    }
+
     private fun putBack(uri: String) {
         val old = oldOf(uri)
-        if (old.exists()) runCatching { fill(uri, old) }
+        if (!old.exists()) return
+        runCatching { fill(uri, old) }.onSuccess { old.delete() }
     }
 
     private fun fill(
