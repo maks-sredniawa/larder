@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -375,24 +376,35 @@ func TestUploadBrowseDownload(t *testing.T) {
 	p := b.pairedPhone()
 	p.expect(201, "POST", "/v1/folders/Za%C5%BC%C3%B3%C5%82%C4%87%20%231", "")
 	taken := time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC)
-	status, body := p.do("PUT", "/v1/files/Za%C5%BC%C3%B3%C5%82%C4%87%20%231/a%3Fb.txt",
+	status, body := p.do("PUT", "/v1/files/Za%C5%BC%C3%B3%C5%82%C4%87%20%231/a%23b.txt",
 		strings.NewReader("hello larder"), "Larder-Modified", "1714564800000")
 	if status != 201 {
 		t.Fatal(status, body)
 	}
 
-	info, err := os.Stat(filepath.Join(b.files, "Zażółć #1", "a?b.txt"))
+	info, err := os.Stat(filepath.Join(b.files, "Zażółć #1", "a#b.txt"))
 	must(t, err)
 	if !info.ModTime().Equal(taken) {
 		t.Fatalf("modified %v", info.ModTime())
 	}
 	var listing struct{ Entries []entry }
 	must(t, json.Unmarshal([]byte(p.expect(200, "GET", "/v1/folders/Za%C5%BC%C3%B3%C5%82%C4%87%20%231", "")), &listing))
-	if len(listing.Entries) != 1 || listing.Entries[0] != (entry{"a?b.txt", false, 12, taken.UnixMilli()}) {
+	if len(listing.Entries) != 1 || listing.Entries[0] != (entry{"a#b.txt", false, 12, taken.UnixMilli()}) {
 		t.Fatalf("%+v", listing)
 	}
-	if status, body = p.do("GET", "/v1/files/Za%C5%BC%C3%B3%C5%82%C4%87%20%231/a%3Fb.txt", nil, "Range", "bytes=6-"); status != 206 || body != "larder" {
+	if status, body = p.do("GET", "/v1/files/Za%C5%BC%C3%B3%C5%82%C4%87%20%231/a%23b.txt", nil, "Range", "bytes=6-"); status != 206 || body != "larder" {
 		t.Fatal(status, body)
+	}
+}
+
+func TestANameTheSystemCannotStoreIsRefused(t *testing.T) {
+	p := newBench(t).pairedPhone()
+	names := []string{strings.Repeat("x", 300)}
+	if runtime.GOOS == "windows" {
+		names = append(names, "a%3Fb.txt", "a%3Ab.txt", "NUL", "x%5C..%5C.larder-root")
+	}
+	for _, name := range names {
+		p.expect(400, "PUT", "/v1/files/"+name, "x")
 	}
 }
 
@@ -542,7 +554,11 @@ func TestTheDataFolderCannotBeShared(t *testing.T) {
 }
 
 func TestARefusedSecondStartLeavesUploadsAlone(t *testing.T) {
-	data, files := t.TempDir(), t.TempDir()
+	// macOS allows a socket's path 104 bytes, and t.TempDir() uses most of them.
+	data, err := os.MkdirTemp("", "larder")
+	must(t, err)
+	t.Cleanup(func() { os.RemoveAll(data) })
+	files := t.TempDir()
 	admin, err := listenAdmin(data)
 	must(t, err)
 	defer admin.Close()

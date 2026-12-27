@@ -174,7 +174,7 @@ func cleanPath(raw string) (string, error) {
 	if raw == "" {
 		return ".", nil
 	}
-	if !fs.ValidPath(raw) || strings.ContainsRune(raw, 0) {
+	if _, err := filepath.Localize(raw); err != nil {
 		return "", errBadPath
 	}
 	for part := range strings.SplitSeq(raw, "/") {
