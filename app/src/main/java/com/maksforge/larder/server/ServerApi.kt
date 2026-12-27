@@ -219,7 +219,13 @@ class ServerApi(
         client.connectionPool.evictAll()
     }
 
+    /** Off the main thread as a whole: even closing an answer may write to the network. */
     private suspend fun <T> call(
+        request: HttpUrl.() -> Request.Builder,
+        read: suspend (Response) -> T,
+    ): T = withContext(Dispatchers.IO) { exchange(request, read) }
+
+    private suspend fun <T> exchange(
         request: HttpUrl.() -> Request.Builder,
         read: suspend (Response) -> T,
     ): T {
@@ -318,7 +324,7 @@ class ServerApi(
                     }
                 }
             try {
-                withContext(Dispatchers.IO) { read() }
+                read()
             } finally {
                 finished = true
                 watch.cancel()
@@ -338,7 +344,7 @@ class ServerApi(
             findWorkingAddress()
         } catch (e: ServerUnreachable) {
             // The kept connection may be the only dead thing, and it would swallow every later try as well.
-            withContext(Dispatchers.IO) { client.connectionPool.evictAll() }
+            client.connectionPool.evictAll()
             findWorkingAddress()
         }
     }

@@ -49,6 +49,17 @@ class KeystoreIdentityTest {
     }
 
     @Test
+    fun anAnswerStillArrivingIsClosedOffTheMainThread() {
+        val identity = identities.create("test")
+        val serverKey = HeldCertificate.Builder().build()
+        PlainServer(serverKey, slowBody = true).use { server ->
+            val api = ServerApi(listOf("127.0.0.1:${server.port}"), serverKey.certificate.keyHash(), identity)
+            val state = runBlocking(Dispatchers.Main) { api.pairingState() }
+            assertEquals(PairingState.Waiting, state)
+        }
+    }
+
+    @Test
     fun aPairingWithAnOpenConnectionIsAbandonedFromTheMainThread() {
         val serverKey = HeldCertificate.Builder().build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -80,6 +91,7 @@ class KeystoreIdentityTest {
     private class PlainServer(
         key: HeldCertificate,
         private val keepOpen: Boolean = false,
+        private val slowBody: Boolean = false,
     ) : AutoCloseable {
         val connected = AtomicBoolean()
         val shownKeys = CopyOnWriteArrayList<String>()
@@ -108,8 +120,11 @@ class KeystoreIdentityTest {
                         if (request.readLine() == null) break
                         while (request.readLine().orEmpty().isNotEmpty()) Unit
                         it.outputStream.write(
-                            "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n$ending\r\n$body".toByteArray(),
+                            "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n$ending\r\n".toByteArray(),
                         )
+                        it.outputStream.flush()
+                        if (slowBody) Thread.sleep(200)
+                        it.outputStream.write(body.toByteArray())
                         it.outputStream.flush()
                     } while (keepOpen)
                 }
