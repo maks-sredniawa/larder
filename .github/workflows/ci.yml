@@ -18,6 +18,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Tests
+        run: go test -race -count=1 ./...
+
+      - name: Build for every system
+        run: |
+          for system in linux darwin windows; do
+            GOOS=$system CGO_ENABLED=0 go build -o "$RUNNER_TEMP/larder-$system" .
+          done
+
   build:
     name: Build, unit tests, lint
     runs-on: ubuntu-latest

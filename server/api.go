@@ -1,0 +1,171 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+const stalledAfter = time.Minute
+
+type claimRequest struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type apiError struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+func phoneHandler(name string, devices *deviceBook, pairing *pairingDesk, files *store) http.Handler {
+	paired := http.NewServeMux()
+	paired.HandleFunc("GET /v1/server", func(w http.ResponseWriter, r *http.Request) {
+		free, total, err := diskSpace(files.dir)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, http.StatusOK, map[string]any{"name": name, "freeBytes": max(0, free-files.keepFree), "totalBytes": total})
+	})
+	paired.HandleFunc("GET /v1/folders/{path...}", func(w http.ResponseWriter, r *http.Request) {
+		entries, err := files.list(r.PathValue("path"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, http.StatusOK, map[string]any{"entries": entries})
+	})
+	paired.HandleFunc("POST /v1/folders/{path...}", func(w http.ResponseWriter, r *http.Request) {
+		if err := files.makeFolder(r.PathValue("path")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	})
+	paired.HandleFunc("GET /v1/files/{path...}", func(w http.ResponseWriter, r *http.Request) {
+		file, info, err := files.open(r.PathValue("path"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		defer file.Close()
+		w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size()))
+		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+	})
+	paired.HandleFunc("PUT /v1/files/{path...}", func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength < 0 {
+			reply(w, http.StatusLengthRequired, apiError{"length-required", "the upload must say its size"})
+			return
+		}
+		var modified time.Time
+		if raw := r.Header.Get("Larder-Modified"); raw != "" {
+			millis, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil {
+				reply(w, http.StatusBadRequest, apiError{"bad-request", "Larder-Modified must be milliseconds"})
+				return
+			}
+			modified = time.UnixMilli(millis)
+		}
+		body := &stallGuard{body: r.Body, control: http.NewResponseController(w)}
+		saved, err := files.save(r.PathValue("path"), r.ContentLength, modified, body)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, http.StatusCreated, saved)
+	})
+
+	all := http.NewServeMux()
+	all.HandleFunc("POST /v1/pair", func(w http.ResponseWriter, r *http.Request) {
+		var request claimRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&request); err != nil {
+			reply(w, http.StatusBadRequest, apiError{"bad-request", "the pairing request could not be read"})
+			return
+		}
+		number, err := pairing.claim(request.Code, request.Name, callerKey(r))
+		if err != nil {
+			reply(w, http.StatusForbidden, apiError{"bad-code", err.Error()})
+			return
+		}
+		reply(w, http.StatusAccepted, map[string]string{"number": number})
+	})
+	all.HandleFunc("GET /v1/pair", func(w http.ResponseWriter, r *http.Request) {
+		state := "none"
+		switch key := callerKey(r); {
+		case devices.isPaired(key):
+			state = "paired"
+		case pairing.isWaiting(key):
+			state = "waiting"
+		}
+		reply(w, http.StatusOK, map[string]string{"state": state})
+	})
+	all.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if !devices.isPaired(callerKey(r)) {
+			reply(w, http.StatusUnauthorized, apiError{"not-paired", "this phone is not paired with this server"})
+			return
+		}
+		paired.ServeHTTP(w, r)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		all.ServeHTTP(w, r)
+	})
+}
+
+func callerKey(r *http.Request) string {
+	return hashKey(r.TLS.PeerCertificates[0])
+}
+
+type stallGuard struct {
+	body    io.Reader
+	control *http.ResponseController
+}
+
+func (g *stallGuard) Read(p []byte) (int, error) {
+	if err := g.control.SetReadDeadline(time.Now().Add(stalledAfter)); err != nil {
+		return 0, err
+	}
+	return g.body.Read(p)
+}
+
+func reply(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(body)
+}
+
+func fail(w http.ResponseWriter, err error) {
+	answers := []struct {
+		cause  error
+		status int
+		code   string
+		text   string
+	}{
+		{errBadPath, http.StatusBadRequest, "bad-path", errBadPath.Error()},
+		{errNotAFile, http.StatusConflict, "not-a-file", errNotAFile.Error()},
+		{errNotFolder, http.StatusConflict, "not-a-folder", errNotFolder.Error()},
+		{errDiskFull, http.StatusInsufficientStorage, "disk-full", errDiskFull.Error()},
+		{syscall.ENOSPC, http.StatusInsufficientStorage, "disk-full", errDiskFull.Error()},
+		{errShort, http.StatusBadRequest, "short-upload", errShort.Error()},
+		{io.ErrUnexpectedEOF, http.StatusBadRequest, "short-upload", errShort.Error()},
+		{fs.ErrExist, http.StatusConflict, "exists", "something with this name is already there"},
+		{fs.ErrNotExist, http.StatusNotFound, "not-found", "this is no longer there"},
+		{fs.ErrPermission, http.StatusForbidden, "no-access", "the server may not touch this"},
+	}
+	for _, answer := range answers {
+		if errors.Is(err, answer.cause) {
+			reply(w, answer.status, apiError{answer.code, answer.text})
+			return
+		}
+	}
+	log.Print(err)
+	reply(w, http.StatusInternalServerError, apiError{"failed", "the server could not do this"})
+}

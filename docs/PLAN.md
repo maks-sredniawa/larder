@@ -21,11 +21,12 @@ was extracted from and the first app built from it settled on exactly this split
 
 ## Status
 
-- [ ] **Phase 0** — Skeleton: the placeholder domain gone, the palette and the mark chosen
-- [ ] **Phase P** — The pipeline: repository setup, upload key, Play entry, secrets, a green internal upload
-- [ ] **Phase 1** — *(the smallest version of the app's one mechanism, working on the phone)*
-- [ ] **Phase 2** — *(safe to hand to a stranger)* ← **the door: closed testing opens here**
-- [ ] **Phase N** — Ship shape: listing, screenshots, the App content answers
+- [ ] **Phase 1** — Server, pairing, and an app that browses, uploads and downloads
+- [ ] **Phase 2** — "Share to Larder" and automatic photo backup, with uploads that resume
+- [ ] **Phase P** — The pipeline: upload key, Play entry, secrets, a green internal upload
+- [ ] **Phase 3** — Larder in Android's own file picker, and a demo mode for people without a server
+  ← **the door: closed testing opens here**
+- [ ] **Phase 4** — Ship shape: listing, screenshots, the App content answers, server downloads
 
 ---
 

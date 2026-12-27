@@ -1,0 +1,34 @@
+# The server keeps ordinary files, and an upload never replaces one
+
+## Context
+
+The files are the owner's only reason to run Larder. They must stay readable if Larder goes away, and
+no fault in the app may destroy one.
+
+## Decision
+
+- The shared folder holds the files under their own names, with no database beside them. The names
+  Larder needs for itself start with `.larder-` and are hidden from phones.
+- An upload is written to `.larder-incoming`, synced, and moved into place only when complete. If the
+  name is taken the server answers `409 exists`.
+- There is no delete, rename or replace in the first version.
+- Paths are opened through Go's `os.Root`, so neither `..` nor a symlink leads out of the folder.
+- The folder is marked on first use. If the marker is missing later, the server refuses to start: a
+  drive that is not mounted leaves an empty folder, and uploads would fill the system disk.
+- An upload that would leave less than `--keep-free` GiB (5 by default) is refused.
+
+## Alternatives
+
+- **End-to-end encryption.** The server is the owner's own machine, and encrypted files could not be
+  opened there without Larder. Disk encryption covers a stolen drive.
+- **Two-way sync.** Conflicts and spread deletions are how sync tools lose data. Not before the simple
+  version has proved itself.
+- **WebDAV.** Many clients exist, but its overwrite and delete semantics are what this refuses.
+
+## Consequences
+
+- Larder is one copy, not a backup. The owner still needs a second copy of anything that matters.
+- An interrupted upload starts again from zero. Resuming comes with automatic photo backup, where
+  large videos make it matter.
+- A program on the server that creates the same name in the instant between the check and the move
+  can still be overwritten; two phones cannot do that to each other.
