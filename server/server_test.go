@@ -664,7 +664,11 @@ func TestTheTerminalCodeLeavesNoStripesBetweenLines(t *testing.T) {
 	must(t, err)
 	cell := regexp.MustCompile("\x1b\\[\\d+;(40|107)m([ ▄])")
 	for row, line := range strings.Split(strings.TrimSpace(printed), "\n") {
-		for column, found := range cell.FindAllStringSubmatch(line, -1) {
+		cells := cell.FindAllStringSubmatch(line, -1)
+		if len(cells) != code.Size+2*quietZone {
+			t.Fatalf("line %d has %d cells that set their own colour, want %d", row, len(cells), code.Size+2*quietZone)
+		}
+		for column, found := range cells {
 			x, y := column-quietZone, 2*row-quietZone
 			upper := found[1] == "40"
 			lower := upper != (found[2] == "▄")
