@@ -50,6 +50,7 @@ class AppContainer(
             connect = { servers.connect(it) },
             onFinished = preferences::countTransfer,
             wake = { TransferWorker.start(appContext) },
+            wakeAfresh = { TransferWorker.startAfresh(appContext) },
         )
     }
 

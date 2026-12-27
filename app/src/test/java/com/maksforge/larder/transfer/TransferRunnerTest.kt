@@ -78,7 +78,8 @@ class TransferRunnerTest {
                 phone,
                 { id -> api.also { check(id != "broken") } },
                 { finished++ },
-                wake = { woken++ },
+                wake = {},
+                wakeAfresh = { woken++ },
             )
     }
 
@@ -119,7 +120,6 @@ class TransferRunnerTest {
             phone.sources["a"] = "hello"
             runner.upload("s", emptyList(), listOf("a"))
             book.edit { all -> all.map { it.copy(state = TransferState.Running) } }
-            woken = 0
             runner.resume()
             assertEquals(1, woken)
             runner.drain()
