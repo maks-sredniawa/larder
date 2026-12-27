@@ -6,8 +6,7 @@ work by reading this file alone.
 
 ## Open from phase 1
 
-- [ ] **A real phone over Tailscale, away from home Wi-Fi.** Every reading so far is an emulator on the server's own
-      computer.
+- [x] **A real phone over Tailscale, away from home Wi-Fi.** The owner opened their files over mobile data on 2026-12-28.
 - [x] **Scan the QR with a real camera.** Scanned and paired on 2026-12-27, from an enlarged image of the code
       rather than the terminal's own drawing.
 
