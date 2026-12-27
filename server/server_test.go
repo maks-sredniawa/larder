@@ -15,12 +15,15 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"rsc.io/qr"
 )
 
 type bench struct {
@@ -651,8 +654,25 @@ func TestThePairingLinkCarriesWhatThePhoneNeeds(t *testing.T) {
 		query.Get("a") != "100.64.0.1:8790" || len(query.Get("c")) < 26 {
 		t.Fatal(link)
 	}
-	_, err = terminalQR(link.String())
+}
+
+func TestTheTerminalCodeLeavesNoStripesBetweenLines(t *testing.T) {
+	const link = "larder://pair?c=ABCDEFGH"
+	printed, err := terminalQR(link)
 	must(t, err)
+	code, err := qr.Encode(link, qr.L)
+	must(t, err)
+	cell := regexp.MustCompile("\x1b\\[\\d+;(40|107)m([ ▄])")
+	for row, line := range strings.Split(strings.TrimSpace(printed), "\n") {
+		for column, found := range cell.FindAllStringSubmatch(line, -1) {
+			x, y := column-quietZone, 2*row-quietZone
+			upper := found[1] == "40"
+			lower := upper != (found[2] == "▄")
+			if upper != code.Black(x, y) || lower != code.Black(x, y+1) {
+				t.Fatalf("%q at %d, %d", found[0], x, y)
+			}
+		}
+	}
 }
 
 func TestTailscaleComesFirstAndContainersAreLeftOut(t *testing.T) {
