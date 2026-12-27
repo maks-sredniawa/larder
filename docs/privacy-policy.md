@@ -88,4 +88,4 @@ in the repository.
 
 ## Contact
 
-**<support email>**
+**larder.support@maksforge.com**
