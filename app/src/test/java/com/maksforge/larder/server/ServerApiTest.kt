@@ -1,6 +1,7 @@
 package com.maksforge.larder.server
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -15,11 +16,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
@@ -49,7 +50,8 @@ class ServerApiTest {
     private fun api(
         addresses: List<String> = listOf(address),
         keyHash: String = serverKey.certificate.keyHash(),
-    ) = ServerApi(addresses, keyHash, phone)
+        patience: Patience = Patience(),
+    ) = ServerApi(addresses, keyHash, phone, patience)
 
     private fun answer(
         body: String = "",
@@ -139,6 +141,10 @@ class ServerApiTest {
     private inner class Doorway : AutoCloseable {
         private val door = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
         private val open = CopyOnWriteArrayList<Socket>()
+
+        @Volatile private var silent = false
+
+        @Volatile private var bytesLeft = Long.MAX_VALUE
         val address = "127.0.0.1:${door.localPort}"
 
         init {
@@ -148,11 +154,30 @@ class ServerApiTest {
                         val phone = door.accept()
                         val inside = Socket("127.0.0.1", server.port)
                         open += listOf(phone, inside)
-                        thread(isDaemon = true) { runCatching { phone.inputStream.copyTo(inside.outputStream) } }
-                        thread(isDaemon = true) { runCatching { inside.inputStream.copyTo(phone.outputStream) } }
+                        thread(isDaemon = true) { runCatching { pass(phone, inside) } }
+                        thread(isDaemon = true) { runCatching { pass(inside, phone) } }
                     }
                 }
             }
+        }
+
+        private fun pass(
+            from: Socket,
+            to: Socket,
+        ) {
+            val buffer = ByteArray(1024)
+            while (true) {
+                val read = from.inputStream.read(buffer)
+                if (read < 0) return
+                bytesLeft -= read
+                if (bytesLeft < 0) silent = true
+                if (!silent) to.outputStream.write(buffer, 0, read)
+            }
+        }
+
+        /** Keeps every connection open and answers nothing, as an address does once its network is gone. */
+        fun fallSilent(after: Long = 0) {
+            bytesLeft = after
         }
 
         override fun close() {
@@ -195,15 +220,113 @@ class ServerApiTest {
         server.dispatcher =
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
+                    if ("folders" in request.url.pathSegments) return reply("""{"entries":[$saved]}""")
                     if (request.method != "PUT") return reply(status)
                     uploads.incrementAndGet()
                     return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
                 }
             }
         runBlocking { api.status() }
-        assertThrows(IOException::class.java) {
-            runBlocking { api.upload(listOf("a"), 1, null, { "x".byteInputStream() }) { } }
+        val arrived = runBlocking { api.upload(listOf("a"), 1, 1, { "x".byteInputStream() }) { } }
+        assertEquals("a", arrived.name)
+        assertEquals(1, uploads.get())
+        val taken =
+            assertThrows(ServerRefusal::class.java) {
+                runBlocking { api.upload(listOf("a"), 1, 2, { "x".byteInputStream() }) { } }
+            }
+        assertEquals("exists", taken.code)
+    }
+
+    private val hasty = Patience(quietMs = 200, probeMs = 500, trustedMs = 60_000)
+
+    @Test
+    fun `a remembered address that falls silent is left for one that answers`() {
+        val doorway = Doorway()
+        val api = api(listOf(doorway.address, address), patience = hasty)
+        server.dispatcher = onlyThrough(doorway)
+        runBlocking { api.status() }
+        doorway.fallSilent()
+        server.dispatcher = everyWay
+        assertEquals("Home PC", runBlocking { withTimeout(5_000) { api.status() } }.name)
+    }
+
+    @Test
+    fun `an address not heard from lately is checked before an upload starts`() {
+        val doorway = Doorway()
+        val api = api(listOf(doorway.address, address), patience = Patience(trustedMs = 0))
+        server.dispatcher = onlyThrough(doorway)
+        runBlocking { api.status() }
+        doorway.fallSilent()
+        server.dispatcher = everyWay
+        runBlocking { withTimeout(3_000) { api.upload(listOf("a"), 1, 1, { "x".byteInputStream() }) { } } }
+        assertEquals(1, uploads.get())
+    }
+
+    @Test
+    fun `an upload caught halfway by a silent address is sent through the other`() {
+        val doorway = Doorway()
+        val api = api(listOf(doorway.address, address), patience = hasty)
+        server.dispatcher = onlyThrough(doorway)
+        runBlocking { api.status() }
+        doorway.fallSilent(after = 20_000)
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) =
+                    if ("folders" in
+                        request.url.pathSegments
+                    ) {
+                        reply("""{"entries":[]}""")
+                    } else {
+                        everyWay.dispatch(request)
+                    }
+            }
+        val content = ByteArray(8 shl 20)
+        runBlocking {
+            withTimeout(10_000) { api.upload(listOf("a"), content.size.toLong(), 1, { content.inputStream() }) { } }
         }
+        assertEquals(1, uploads.get())
+    }
+
+    @Test
+    fun `a download caught halfway carries on through the other address`() {
+        val doorway = Doorway()
+        val api = api(listOf(doorway.address, address), patience = hasty)
+        server.dispatcher = onlyThrough(doorway)
+        runBlocking { api.status() }
+        val content = "0123456789".repeat(100_000)
+        val ranges = CopyOnWriteArrayList<String?>()
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if ("files" !in request.url.pathSegments) return reply(status)
+                    val from = request.headers["Range"]?.removeSurrounding("bytes=", "-")?.toInt() ?: 0
+                    ranges += request.headers["If-Range"]
+                    return reply(content.drop(from))
+                        .newBuilder()
+                        .code(if (from > 0) 206 else 200)
+                        .setHeader("ETag", "\"one\"")
+                        .build()
+                }
+            }
+        doorway.fallSilent(after = 200_000)
+        val fetched = ByteArrayOutputStream()
+        runBlocking { withTimeout(10_000) { api.download(listOf("a"), fetched) { _, _ -> } } }
+        assertEquals(content, fetched.toString())
+        assertEquals(listOf(null, "\"one\""), ranges)
+    }
+
+    @Test
+    fun `a slow server is not mistaken for a silent address`() {
+        val api = api(patience = hasty)
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.method != "PUT") return reply(status)
+                    uploads.incrementAndGet()
+                    return reply(saved).newBuilder().headersDelay(2, TimeUnit.SECONDS).build()
+                }
+            }
+        runBlocking { api.upload(listOf("a"), 1, 1, { "x".byteInputStream() }) { } }
         assertEquals(1, uploads.get())
     }
 
