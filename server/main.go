@@ -84,6 +84,9 @@ func serve(args []string) error {
 	if err := os.MkdirAll(*data, 0o700); err != nil {
 		return err
 	}
+	if err := checkDataDir(*files, *data); err != nil {
+		return err
+	}
 	identity, err := loadIdentity(*data)
 	if err != nil {
 		return err
@@ -92,6 +95,16 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	admin, err := listenAdmin(*data)
+	if err != nil {
+		return err
+	}
+	defer admin.Close()
+	listener, err := net.Listen("tcp", ":"+strconv.Itoa(*port))
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
 	store, err := openStore(*files, *data, *keepFree<<30)
 	if err != nil {
 		return err
@@ -107,15 +120,6 @@ func serve(args []string) error {
 		},
 	}
 
-	admin, err := listenAdmin(*data)
-	if err != nil {
-		return err
-	}
-	listener, err := net.Listen("tcp", ":"+strconv.Itoa(*port))
-	if err != nil {
-		admin.Close()
-		return err
-	}
 	adminServer := &http.Server{Handler: adminHandler(pairing, devices), ReadHeaderTimeout: 5 * time.Second}
 	phoneServer := &http.Server{
 		Handler:           phoneHandler(*name, devices, pairing, store),

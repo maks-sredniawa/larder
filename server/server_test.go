@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -93,6 +94,27 @@ func codeIn(t *testing.T, uri string) string {
 	parsed, err := url.Parse(uri)
 	must(t, err)
 	return parsed.Query().Get("c")
+}
+
+func (p *phone) dial() *tls.Conn {
+	p.bench.t.Helper()
+	config := p.client.Transport.(*http.Transport).TLSClientConfig.Clone()
+	config.NextProtos = []string{"http/1.1"}
+	connection, err := tls.Dial("tcp", strings.TrimPrefix(p.bench.url, "https://"), config)
+	must(p.bench.t, err)
+	return connection
+}
+
+func (b *bench) waitForIncoming(count int) {
+	b.t.Helper()
+	var left []os.DirEntry
+	for range 100 {
+		if left, _ = os.ReadDir(filepath.Join(b.files, incomingDir)); len(left) == count {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	b.t.Fatalf("%d partial uploads, want %d", len(left), count)
 }
 
 func (p *phone) do(method, path string, body io.Reader, headers ...string) (int, string) {
@@ -230,6 +252,74 @@ func TestARevokedPhoneIsCutOffOnItsOpenConnection(t *testing.T) {
 	other.expect(200, "GET", "/v1/server", "")
 }
 
+func TestRevokingStopsAnUploadInProgress(t *testing.T) {
+	b := newBench(t)
+	p := b.pairedPhone()
+	body, sender := io.Pipe()
+	request, err := http.NewRequest("PUT", b.url+"/v1/files/late.bin", body)
+	must(t, err)
+	request.ContentLength = 2
+	status := make(chan int, 1)
+	go func() {
+		response, err := p.client.Do(request)
+		if err != nil {
+			status <- 0
+			return
+		}
+		response.Body.Close()
+		status <- response.StatusCode
+	}()
+	_, err = io.WriteString(sender, "a")
+	must(t, err)
+	b.waitForIncoming(1)
+
+	_, err = b.devices.remove(b.devices.all()[0].ID)
+	must(t, err)
+	io.WriteString(sender, "b")
+	if got := <-status; got != 401 {
+		t.Fatalf("got %d", got)
+	}
+	if _, err := os.Stat(filepath.Join(b.files, "late.bin")); err == nil {
+		t.Fatal("the revoked phone's upload was kept")
+	}
+}
+
+func TestRevokingStopsADownloadInProgress(t *testing.T) {
+	b := newBench(t)
+	p := b.pairedPhone()
+	const size = 64 << 20
+	must(t, os.WriteFile(filepath.Join(b.files, "big.bin"), nil, 0o600))
+	must(t, os.Truncate(filepath.Join(b.files, "big.bin"), size))
+	response, err := p.client.Get(b.url + "/v1/files/big.bin")
+	must(t, err)
+	defer response.Body.Close()
+	if response.StatusCode != 200 || response.ContentLength != size {
+		t.Fatal(response.StatusCode, response.ContentLength)
+	}
+	_, err = b.devices.remove(b.devices.all()[0].ID)
+	must(t, err)
+	if got, err := io.Copy(io.Discard, response.Body); err == nil || got >= size {
+		t.Fatalf("the revoked phone received %d of %d bytes: %v", got, size, err)
+	}
+}
+
+func TestAnUnpairedPhoneCannotHoldAConnectionOpen(t *testing.T) {
+	usual := unpairedReadLimit
+	t.Cleanup(func() { unpairedReadLimit = usual })
+	unpairedReadLimit = 100 * time.Millisecond
+	b := newBench(t)
+	for _, line := range []string{"POST /v1/pair", "GET /v1/pair", "PUT /v1/files/a.bin"} {
+		connection := b.newPhone().dial()
+		_, err := io.WriteString(connection, line+" HTTP/1.1\r\nHost: larder\r\nContent-Length: 1000\r\n\r\n")
+		must(t, err)
+		must(t, connection.SetReadDeadline(time.Now().Add(3*time.Second)))
+		if _, err := io.Copy(io.Discard, connection); errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Errorf("%s was still held open", line)
+		}
+		connection.Close()
+	}
+}
+
 func TestPairedPhonesSurviveARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "devices.json")
 	book, err := loadDevices(path)
@@ -313,24 +403,15 @@ func TestOnlyOneOfTwoRacingUploadsWins(t *testing.T) {
 func TestACutUploadLeavesNothingBehind(t *testing.T) {
 	b := newBench(t)
 	p := b.pairedPhone()
-	config := p.client.Transport.(*http.Transport).TLSClientConfig.Clone()
-	config.NextProtos = []string{"http/1.1"}
-	connection, err := tls.Dial("tcp", strings.TrimPrefix(b.url, "https://"), config)
-	must(t, err)
-	_, err = io.WriteString(connection, "PUT /v1/files/cut.bin HTTP/1.1\r\nHost: larder\r\nContent-Length: 1000\r\n\r\npartial")
+	connection := p.dial()
+	_, err := io.WriteString(connection, "PUT /v1/files/cut.bin HTTP/1.1\r\nHost: larder\r\nContent-Length: 1000\r\n\r\npartial")
 	must(t, err)
 	must(t, connection.CloseWrite())
 	io.Copy(io.Discard, connection)
 	connection.Close()
 
 	p.expect(404, "GET", "/v1/files/cut.bin", "")
-	for range 50 {
-		if left, _ := os.ReadDir(filepath.Join(b.files, incomingDir)); len(left) == 0 {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatal("the partial upload was kept")
+	b.waitForIncoming(0)
 }
 
 func TestPathsStayInsideTheFolder(t *testing.T) {
@@ -384,6 +465,97 @@ func TestAnUnmountedDriveIsNoticed(t *testing.T) {
 	must(t, os.Mkdir(files, 0o755))
 	if _, err := openStore(files, data, 0); err == nil {
 		t.Fatal("the empty mount point was accepted")
+	}
+	if left, err := os.ReadDir(files); err != nil || len(left) != 0 {
+		t.Fatal("the refused folder was touched:", left, err)
+	}
+}
+
+func TestTheDataFolderCannotBeShared(t *testing.T) {
+	files, outside := t.TempDir(), t.TempDir()
+	inside := filepath.Join(files, ".config", "larder")
+	must(t, os.MkdirAll(inside, 0o700))
+	dataLink, filesLink := filepath.Join(outside, "data-link"), filepath.Join(outside, "files-link")
+	must(t, os.Symlink(inside, dataLink))
+	must(t, os.Symlink(files, filesLink))
+
+	const portThatCannotOpen = "--port=-1"
+	for _, c := range []struct {
+		files, data string
+		refused     bool
+	}{
+		{files, files, true},
+		{files, inside, true},
+		{files, filepath.Join(files, "new"), true},
+		{files, dataLink, true},
+		{filesLink, inside, true},
+		{files, filepath.Join(outside, "data"), false},
+		{inside, filepath.Join(files, "beside"), false},
+	} {
+		err := serve([]string{"--files", c.files, "--data", c.data, portThatCannotOpen})
+		if errors.Is(err, errDataDir) != c.refused {
+			t.Errorf("--files %s --data %s: %v", c.files, c.data, err)
+		}
+		if _, err := os.Stat(filepath.Join(c.data, "server-key.pem")); c.refused && err == nil {
+			t.Errorf("a key was written to %s", c.data)
+		}
+	}
+}
+
+func TestARefusedSecondStartLeavesUploadsAlone(t *testing.T) {
+	data, files := t.TempDir(), t.TempDir()
+	admin, err := listenAdmin(data)
+	must(t, err)
+	defer admin.Close()
+	store, err := openStore(files, data, 0)
+	must(t, err)
+	defer store.Close()
+
+	body, sender := io.Pipe()
+	saved := make(chan error, 1)
+	go func() {
+		_, err := store.save("a.txt", 2, time.Time{}, body)
+		saved <- err
+	}()
+	_, err = io.WriteString(sender, "a")
+	must(t, err)
+	if err := serve([]string{"--files", files, "--data", data, "--port=0"}); err == nil {
+		t.Fatal("a second server started")
+	}
+	_, err = io.WriteString(sender, "b")
+	must(t, err)
+	must(t, <-saved)
+}
+
+func TestUploadsTogetherKeepTheReserve(t *testing.T) {
+	files := t.TempDir()
+	free, _, err := diskSpace(files)
+	must(t, err)
+	store, err := openStore(files, t.TempDir(), free/2)
+	must(t, err)
+	defer store.Close()
+	size := free / 3
+
+	body, sender := io.Pipe()
+	first := make(chan error, 1)
+	go func() {
+		_, err := store.save("first", size, time.Time{}, body)
+		first <- err
+	}()
+	_, err = io.WriteString(sender, "x")
+	must(t, err)
+	if _, err := store.save("second", size, time.Time{}, strings.NewReader("")); err != errDiskFull {
+		t.Fatal("while the first is running:", err)
+	}
+	sender.Close()
+	if err := <-first; err != errShort {
+		t.Fatal(err)
+	}
+	if _, err := store.save("second", size, time.Time{}, strings.NewReader("")); err != errShort {
+		t.Fatal("after the first ended:", err)
+	}
+	if store.pending != 0 {
+		t.Fatal(store.pending)
 	}
 }
 
