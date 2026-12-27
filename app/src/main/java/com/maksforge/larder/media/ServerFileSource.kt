@@ -3,6 +3,7 @@ package com.maksforge.larder.media
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
@@ -13,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.InterruptedIOException
 
 /** Feeds the player from a paired server. The player's own network code would not check the server's key. */
+@UnstableApi
 class ServerFileSource(
     private val api: ServerApi,
     private val path: List<String>,

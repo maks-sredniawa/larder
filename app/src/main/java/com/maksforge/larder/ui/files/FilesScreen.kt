@@ -1,7 +1,5 @@
 package com.maksforge.larder.ui.files
 
-import android.content.Context
-import android.net.ConnectivityManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,7 +34,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,7 +47,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,7 +58,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,35 +74,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maksforge.larder.R
+import com.maksforge.larder.media.mediaKind
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.theme.Spacing
-import com.maksforge.larder.transfer.CreateFile
 import com.maksforge.larder.transfer.percent
 import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.EmptyState
+import com.maksforge.larder.ui.common.EntryRow
+import com.maksforge.larder.ui.common.FileSheet
+import com.maksforge.larder.ui.common.OpenedFile
 import com.maksforge.larder.ui.common.ProblemPane
 import com.maksforge.larder.ui.common.Tile
+import com.maksforge.larder.ui.common.UnreachablePane
+import com.maksforge.larder.ui.common.WideButton
 import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.dateText
+import com.maksforge.larder.ui.common.factsText
 import com.maksforge.larder.ui.common.fileIcon
+import com.maksforge.larder.ui.common.openedFileSaver
+import com.maksforge.larder.ui.common.rememberDownload
 import com.maksforge.larder.ui.common.sizeText
 import com.maksforge.larder.work.rememberNotificationPermissionAsk
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-
-private const val TAILSCALE = "com.tailscale.ipn"
-
-private val openedFileSaver =
-    Saver<OpenedFile?, String>(
-        save = { file -> file?.let { Json.encodeToString(it) } },
-        restore = { Json.decodeFromString<OpenedFile>(it) },
-    )
 
 private enum class Sheet { Servers, Add }
 
@@ -116,6 +109,7 @@ private enum class Sheet { Servers, Add }
 fun FilesScreen(
     onPair: (String) -> Unit,
     onOpenServer: (String) -> Unit,
+    onView: (OpenedFile) -> Unit,
     onOpenTransfers: () -> Unit,
     onOpenSupport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -159,15 +153,7 @@ fun FilesScreen(
 
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), ::upload)
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::upload)
-    val place =
-        rememberLauncherForActivityResult(CreateFile()) { uri ->
-            val file = opened
-            opened = null
-            if (uri != null && file != null) {
-                viewModel.download(file, uri)
-                say(resources.getString(R.string.download_started))
-            }
-        }
+    val download = rememberDownload { say(resources.getString(R.string.download_started)) }
 
     Scaffold(
         modifier = modifier,
@@ -206,7 +192,11 @@ fun FilesScreen(
                         state = state,
                         current = current,
                         viewModel = viewModel,
-                        onOpenFile = { opened = OpenedFile(current.id, state.folder, it) },
+                        onOpenFile = {
+                            val file = OpenedFile(current.id, state.folder, it)
+                            if (mediaKind(it.name) == null) opened = file else onView(file)
+                        },
+                        onFileDetails = { opened = OpenedFile(current.id, state.folder, it) },
                         onPairAgain = entry.scan,
                         onRemove = { onOpenServer(current.id) },
                         onOpenSupport = onOpenSupport,
@@ -265,14 +255,8 @@ fun FilesScreen(
             file = file.entry,
             onDismiss = { opened = null },
             onDownload = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    opened = null
-                    viewModel.download(file, null)
-                    askNotifications()
-                    say(resources.getString(R.string.download_started))
-                } else {
-                    place.launch(file.entry.name)
-                }
+                opened = null
+                download(file)
             },
         )
     }
@@ -402,6 +386,7 @@ private fun ServerPane(
     current: PairedServer,
     viewModel: FilesViewModel,
     onOpenFile: (RemoteEntry) -> Unit,
+    onFileDetails: (RemoteEntry) -> Unit,
     onPairAgain: () -> Unit,
     onRemove: () -> Unit,
     onOpenSupport: () -> Unit,
@@ -434,7 +419,7 @@ private fun ServerPane(
         is Pane.Listing ->
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, Modifier.fillMaxSize()) {
                 if (pane.entries.isEmpty() && state.uploads.isEmpty()) EmptyState(stringResource(R.string.files_empty))
-                FileList(state, pane.entries, viewModel, onOpenFile, onOpenSupport)
+                FileList(state, pane.entries, viewModel, onOpenFile, onFileDetails, onOpenSupport)
             }
     }
 }
@@ -445,6 +430,7 @@ private fun FileList(
     entries: List<RemoteEntry>,
     viewModel: FilesViewModel,
     onOpenFile: (RemoteEntry) -> Unit,
+    onFileDetails: (RemoteEntry) -> Unit,
     onOpenSupport: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -490,7 +476,7 @@ private fun FileList(
             val date = context.dateText(entry.modified)
             EntryRow(
                 name = entry.name,
-                detail = if (entry.folder) date else "${context.sizeText(entry.size)} · $date",
+                detail = if (entry.folder) date else context.factsText(entry),
                 tile = {
                     if (entry.folder) {
                         Tile(
@@ -504,97 +490,10 @@ private fun FileList(
                     }
                 },
                 onClick = { if (entry.folder) viewModel.openFolder(state.folder + entry.name) else onOpenFile(entry) },
+                onMore = if (entry.folder) null else ({ onFileDetails(entry) }),
             )
         }
     }
-}
-
-@Composable
-fun EntryRow(
-    name: String,
-    detail: String,
-    tile: @Composable () -> Unit,
-    detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    progress: Int? = null,
-    onClick: (() -> Unit)? = null,
-    trailing: @Composable () -> Unit = {},
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.base),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-                .padding(horizontal = Spacing.base, vertical = Spacing.snug),
-    ) {
-        tile()
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.hair)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor)
-            if (progress != null) LinearProgressIndicator(progress = { progress / 100f }, Modifier.fillMaxWidth())
-        }
-        trailing()
-    }
-}
-
-@Composable
-private fun WideButton(
-    label: Int,
-    onClick: () -> Unit,
-) = Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
-
-@Composable
-private fun UnreachablePane(
-    server: PairedServer,
-    onRetry: () -> Unit,
-) {
-    val context = LocalContext.current
-    val tailscale = remember { context.packageManager.getLaunchIntentForPackage(TAILSCALE) }
-    val usesTailscale = server.addresses.any(::isTailscale)
-    ProblemPane(
-        icon = R.drawable.ic_computer,
-        container = MaterialTheme.colorScheme.tertiaryContainer,
-        content = MaterialTheme.colorScheme.onTertiaryContainer,
-        title = stringResource(R.string.reach_title, server.name),
-        body = stringResource(R.string.reach_body),
-        details = {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.section),
-            ) {
-                Column(Modifier.padding(Spacing.base), verticalArrangement = Arrangement.spacedBy(Spacing.snug)) {
-                    if (usesTailscale) Text(stringResource(R.string.reach_tailscale))
-                    Text(stringResource(R.string.reach_asleep))
-                    Text(stringResource(R.string.reach_stopped))
-                }
-            }
-        },
-    ) {
-        WideButton(R.string.action_retry, onRetry)
-        if (usesTailscale && tailscale != null) {
-            FilledTonalButton(
-                onClick = { context.startActivity(tailscale) },
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.tight),
-            ) { Text(stringResource(R.string.reach_open_tailscale)) }
-        }
-        if (server.lastReached > 0) {
-            Text(
-                stringResource(R.string.reach_last, context.dateText(server.lastReached)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.section),
-            )
-        }
-    }
-}
-
-/** 100.64.0.0/10, the range Tailscale hands out, or a MagicDNS name. */
-internal fun isTailscale(address: String): Boolean {
-    val host = address.substringBeforeLast(':')
-    val parts = host.split('.').map { it.toIntOrNull() }
-    return host.endsWith(".ts.net") || (parts.size == 4 && parts[0] == 100 && parts[1] in 64..127)
 }
 
 @Composable
@@ -714,53 +613,6 @@ private fun AddSheet(
     )
     SheetRow(stringResource(R.string.add_folder), onFolder)
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FileSheet(
-    file: RemoteEntry,
-    onDismiss: () -> Unit,
-    onDownload: () -> Unit,
-) = ModalBottomSheet(onDismissRequest = onDismiss) {
-    val context = LocalContext.current
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(bottom = Spacing.section)) {
-        EntryRow(
-            name = file.name,
-            detail = "${context.sizeText(file.size)} · ${context.dateText(file.modified)}",
-            tile = { Tile(fileIcon(file.name), colors.surfaceContainerHigh, colors.onSurfaceVariant) },
-        )
-        Button(onClick = onDownload, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.base)) {
-            Text(stringResource(R.string.file_download))
-        }
-        val place =
-            if (Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q
-            ) {
-                R.string.file_to_downloads
-            } else {
-                R.string.file_to_chosen
-            }
-        Text(
-            stringResource(place),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.base, vertical = Spacing.tight),
-        )
-        if (file.size > LARGE_FILE && context.onMobileData()) {
-            Text(
-                stringResource(R.string.file_metered),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.tertiary,
-                modifier = Modifier.padding(horizontal = Spacing.base),
-            )
-        }
-    }
-}
-
-private const val LARGE_FILE = 50_000_000L
-
-private fun Context.onMobileData() = getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == true
 
 @Composable
 private fun NewFolderDialog(

@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.time.Instant
 
@@ -51,14 +50,6 @@ sealed interface Pane {
         val message: String,
     ) : Pane
 }
-
-/** Says where the file is by itself, because the open folder is forgotten if Android ends the app meanwhile. */
-@Serializable
-data class OpenedFile(
-    val serverId: String,
-    val folder: List<String>,
-    val entry: RemoteEntry,
-)
 
 enum class FolderProblem { Taken, NotAllowed, Failed }
 
@@ -180,16 +171,6 @@ class FilesViewModel(
             val server = servers.book.current.first() ?: return@launch
             uris.forEach(container.phoneFiles::keepAccess)
             transfers.upload(server.id, path, uris.map(Uri::toString))
-        }
-    }
-
-    fun download(
-        file: OpenedFile,
-        chosen: Uri?,
-    ) {
-        chosen?.let(container.phoneFiles::keepPlace)
-        container.applicationScope.launch {
-            transfers.download(file.serverId, file.folder + file.entry.name, file.entry.size, chosen?.toString())
         }
     }
 

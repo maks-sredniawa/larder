@@ -52,11 +52,11 @@ import com.maksforge.larder.transfer.isPending
 import com.maksforge.larder.transfer.mimeTypeOf
 import com.maksforge.larder.transfer.percent
 import com.maksforge.larder.ui.common.EmptyState
+import com.maksforge.larder.ui.common.EntryRow
 import com.maksforge.larder.ui.common.SectionHeader
 import com.maksforge.larder.ui.common.Tile
 import com.maksforge.larder.ui.common.sizeText
 import com.maksforge.larder.ui.common.startActivitySafely
-import com.maksforge.larder.ui.files.EntryRow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
