@@ -44,14 +44,18 @@ class TransferWorker(
     override suspend fun doWork(): Result {
         if (isRetry && runner.transfers.first().none { it.isPending }) return Result.success()
         showHeldUp(applicationContext, emptyList())
+        var inForeground = (!isRetry || mayEnterForeground()) && enterForeground()
+        if (!inForeground && !isRetry) {
+            // WorkManager ignores Android's order to stop a worker that was refused, so another one takes over.
+            if (!runner.isDraining) retryLater(applicationContext, delayMinutes = 0)
+            return Result.success()
+        }
         coroutineScope {
-            var inForeground = enterForeground()
             val notifier =
                 launch {
                     while (!inForeground) {
                         delay(ENTER_AGAIN_MS)
-                        // Once refused, WorkManager reports success for a second try even when Android refuses again.
-                        inForeground = isAppOpen() && enterForeground()
+                        inForeground = mayEnterForeground() && enterForeground()
                     }
                     keepNotificationCurrent()
                 }
@@ -78,11 +82,12 @@ class TransferWorker(
             false
         }
 
-    private fun isAppOpen() =
-        ProcessLifecycleOwner
-            .get()
-            .lifecycle.currentState
-            .isAtLeast(Lifecycle.State.STARTED)
+    private fun mayEnterForeground() =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentState
+                .isAtLeast(Lifecycle.State.STARTED)
 
     private suspend fun keepNotificationCurrent() {
         val manager = applicationContext.getSystemService<NotificationManager>() ?: return
@@ -148,11 +153,14 @@ class TransferWorker(
         }
 
         /** Its own work, so that a new transfer never queues up behind the delay. */
-        private fun retryLater(context: Context) {
+        private fun retryLater(
+            context: Context,
+            delayMinutes: Long = RETRY_MINUTES,
+        ) {
             val request =
                 OneTimeWorkRequestBuilder<TransferWorker>()
                     .addTag(RETRY)
-                    .setInitialDelay(RETRY_MINUTES, TimeUnit.MINUTES)
+                    .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
                     .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .build()

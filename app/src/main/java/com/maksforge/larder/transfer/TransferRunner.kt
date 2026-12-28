@@ -58,6 +58,7 @@ class TransferRunner(
     val changes: SharedFlow<FolderChange> = _changes.asSharedFlow()
 
     private val draining = Mutex()
+    val isDraining get() = draining.isLocked
 
     /** Not tried again until the next [drain]. */
     private val outOfReach = ConcurrentHashMap.newKeySet<String>()
