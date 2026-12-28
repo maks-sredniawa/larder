@@ -44,6 +44,8 @@ data class PlayerUiState(
     val hasPicture: Boolean? = null,
     val aspectRatio: Float = 0f,
     val pictureDrawn: Boolean = false,
+    /** The video plays, but this phone cannot decode its sound. */
+    val soundMissing: Boolean = false,
     /** It would play if it had something to play. */
     val wantsToPlay: Boolean = false,
     val playing: Boolean = false,
@@ -198,8 +200,21 @@ class PlayerViewModel(
         override fun onTracksChanged(tracks: Tracks) {
             if (tracks.isEmpty) return
             val picture = tracks.containsType(C.TRACK_TYPE_VIDEO)
-            _state.update { it.copy(hasPicture = picture, aspectRatio = shapeOf(tracks) ?: it.aspectRatio) }
-            if (!tracks.isTypeSupported(if (picture) C.TRACK_TYPE_VIDEO else C.TRACK_TYPE_AUDIO, true)) {
+            val pictureDecodes = tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)
+            val soundDecodes = tracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)
+            _state.update {
+                it.copy(
+                    hasPicture = picture,
+                    aspectRatio = shapeOf(tracks) ?: it.aspectRatio,
+                    soundMissing =
+                        isSoundMissing(
+                            pictureDecodes = picture && pictureDecodes,
+                            hasSound = tracks.containsType(C.TRACK_TYPE_AUDIO),
+                            soundDecodes = soundDecodes,
+                        ),
+                )
+            }
+            if (!(if (picture) pictureDecodes else soundDecodes)) {
                 player.stop()
                 _state.update { it.copy(trouble = Trouble.Unsupported) }
             }
@@ -247,3 +262,9 @@ class PlayerViewModel(
             }
     }
 }
+
+internal fun isSoundMissing(
+    pictureDecodes: Boolean,
+    hasSound: Boolean,
+    soundDecodes: Boolean,
+) = pictureDecodes && hasSound && !soundDecodes

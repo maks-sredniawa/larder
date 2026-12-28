@@ -10,8 +10,11 @@ import android.text.format.DateUtils
 import android.view.SurfaceView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,18 +26,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,15 +49,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,8 +81,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -80,6 +96,7 @@ import com.maksforge.larder.media.mediaKind
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.OpenedFile
+import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.sizeText
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -100,22 +117,49 @@ internal fun PlayerViewer(
     val picture = state.hasPicture ?: (mediaKind(file.entry.name) == MediaKind.Video)
     val sideways = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var shown by rememberSaveable { mutableStateOf(true) }
+    var soundNoticeRead by rememberSaveable { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
 
     // While it plays, and while it waits for more to play. At every other time there is a choice to make.
     val busy = state.started && state.wantsToPlay && !state.ended && state.trouble == null
     val mayHide = picture && busy && !dragging && !context.exploresByTouch()
+    val hidesItself = mayHide && !usesKeyboard
+    val controlsShown = shown || !mayHide
+    val newNotice = state.soundMissing && !soundNoticeRead
     val patience =
-        LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(HIDE_AFTER_MS, true, false, true)
-            ?: HIDE_AFTER_MS
-    LaunchedEffect(mayHide, shown, touches) {
+        LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+            originalTimeoutMillis = if (newNotice) NOTICE_HIDES_AFTER_MS else HIDE_AFTER_MS,
+            containsIcons = true,
+            containsText = newNotice,
+            containsControls = true,
+        ) ?: HIDE_AFTER_MS
+
+    fun hide() {
+        shown = false
+        soundNoticeRead = state.soundMissing
+    }
+
+    fun toggleControls() {
+        if (!mayHide) return
+        if (shown) hide() else shown = true
+    }
+
+    LaunchedEffect(mayHide, hidesItself, shown, touches, newNotice) {
         if (!mayHide) {
             shown = true
-        } else if (shown) {
+        } else if (shown && hidesItself) {
             delay(patience)
-            shown = false
+            hide()
         }
+    }
+
+    fun onAnyKey(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.isSystem) return false
+        touches++
+        if (controlsShown) return false
+        shown = true
+        return true
     }
 
     LifecycleResumeEffect(viewModel) {
@@ -129,10 +173,12 @@ internal fun PlayerViewer(
         onDispose { activity?.unlockRotation() }
     }
 
-    val transport: @Composable (Dp) -> Unit = { gap ->
+    val transport: @Composable (Dp, Dp, Modifier) -> Unit = { gap, playSize, modifier ->
         Transport(
             state = state,
             gap = gap,
+            playSize = playSize,
+            modifier = modifier,
             onBack = {
                 touches++
                 viewModel.skipBack()
@@ -147,45 +193,144 @@ internal fun PlayerViewer(
             },
         )
     }
-    val floating = picture && sideways
+    val hasControls = !state.asksFirst && state.trouble == null
+    val floating = picture && sideways && hasControls
+    val wait = if (state.waiting) rememberWait() else null
     ViewerShell(
         file = file,
         trouble = state.trouble,
         server = state.server,
-        controlsShown = shown || !mayHide,
+        controlsShown = controlsShown,
         onBack = onBack,
         onOpenTransfers = onOpenTransfers,
-        onRotate = if (picture && !state.asksFirst) ({ activity?.turn(toSide = !sideways) }) else null,
-        controls =
-            if (state.asksFirst || state.trouble != null) {
-                null
+        modifier = Modifier.onPreviewKeyEvent { onAnyKey(it) },
+        action =
+            if (picture && hasControls) {
+                BarAction(R.drawable.ic_rotate, R.string.viewer_rotate) { activity?.turn(toSide = !sideways) }
             } else {
+                null
+            },
+        notice = { onDownload ->
+            Box(Modifier.announcedWhen(true)) { if (state.soundMissing && hasControls) NoSound(sideways, onDownload) }
+        },
+        middle =
+            if (floating) {
+                { room -> transport(Spacing.block, room.coerceIn(SMALLEST_BUTTON, PLAY_SIZE), Modifier) }
+            } else {
+                null
+            },
+        controls =
+            if (hasControls) {
                 {
-                    Panel(state, picture, sideways, onDragging = { dragging = it }, onSeek = viewModel::seekTo) {
-                        if (!floating) transport(Spacing.section)
+                    Panel(
+                        state = state,
+                        picture = picture,
+                        sideways = sideways,
+                        onDragging = { dragging = it },
+                        onSeek = viewModel::seekTo,
+                        onSkip = { forward -> if (forward) viewModel.skipForward() else viewModel.skipBack() },
+                        status = {
+                            if (floating && wait != null) SlowLine(stringResource(R.string.viewer_slow), wait)
+                        },
+                    ) {
+                        if (!floating) transport(Spacing.section, PLAY_SIZE, Modifier.padding(top = Spacing.tight))
                     }
                 }
+            } else {
+                null
             },
     ) { onDownload ->
         val trouble = state.trouble
         when {
             trouble != null -> TroublePane(trouble, file, state.server, viewModel::retry, onBack, onDownload)
-            state.asksFirst -> MobileDataGate(file.entry.size, viewModel::playAnyway)
+            state.asksFirst ->
+                MobileDataGate(
+                    body = stringResource(R.string.viewer_metered_body, context.sizeText(file.entry.size)),
+                    button = stringResource(R.string.viewer_play),
+                    onAgree = viewModel::playAnyway,
+                )
             picture ->
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier.fillMaxSize().onTap { if (mayHide) shown = !shown },
-                ) {
+                PictureArea(file.entry.name, controlsShown, { toggleControls() }) {
                     player?.let { Picture(it, state.aspectRatio) }
                     if (!state.pictureDrawn) {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim))
                     }
-                    if (floating && (shown || !mayHide) && !state.waiting) transport(Spacing.block)
-                    if (state.waiting) Waiting(stringResource(R.string.viewer_slow))
+                    if (wait != null && !(floating && controlsShown)) {
+                        Waiting(stringResource(R.string.viewer_slow), wait = wait)
+                    }
                 }
             else -> Sound(state)
         }
+    }
+}
+
+/** Holds the focus while the controls are hidden, or no key would reach the screen to bring them back. */
+@Composable
+private fun PictureArea(
+    name: String,
+    controlsShown: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val keyboard = usesKeyboard
+    LaunchedEffect(controlsShown) { if (keyboard || !controlsShown) focus.requestFocus() }
+
+    fun onKey(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown || !event.isPress) return false
+        if (event.nativeKeyEvent.repeatCount == 0) onToggle()
+        return true
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .onTap(onTap = onToggle)
+                .controlsToggle(name, onToggle)
+                .onFocusChanged { focused = it.isFocused }
+                .focusRequester(focus)
+                .onKeyEvent { onKey(it) }
+                .focusTarget(),
+    ) {
+        content()
+        ScreenFocusRing(focused)
+    }
+}
+
+@Composable
+private fun NoSound(
+    sideways: Boolean,
+    onDownload: () -> Unit,
+) = Surface(
+    color = shade,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    shape = MaterialTheme.shapes.medium,
+    modifier =
+        Modifier
+            .windowInsetsPadding(barInsets.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = if (sideways) Spacing.section else Spacing.base),
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.snug),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.padding(
+                start = Spacing.snug,
+                top = Spacing.hair,
+                end = Spacing.hair,
+                bottom = Spacing.hair,
+            ),
+    ) {
+        Icon(painterResource(R.drawable.ic_volume_off), null, tint = MaterialTheme.colorScheme.tertiary)
+        Text(
+            stringResource(R.string.viewer_no_sound),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onDownload) { Text(stringResource(R.string.file_download)) }
     }
 }
 
@@ -244,40 +389,14 @@ private fun Sound(state: PlayerUiState) =
     }
 
 @Composable
-private fun MobileDataGate(
-    size: Long,
-    onPlay: () -> Unit,
-) = Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.widthIn(max = 480.dp).padding(horizontal = Spacing.block),
-    ) {
-        Text(
-            stringResource(R.string.file_metered),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.tertiary,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(R.string.viewer_metered_body, LocalContext.current.sizeText(size)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = Spacing.hair),
-        )
-        Button(onClick = onPlay, modifier = Modifier.padding(top = Spacing.base)) {
-            Text(stringResource(R.string.viewer_play))
-        }
-    }
-}
-
-@Composable
 private fun Panel(
     state: PlayerUiState,
     picture: Boolean,
     sideways: Boolean,
     onDragging: (Boolean) -> Unit,
     onSeek: (Long) -> Unit,
+    onSkip: (forward: Boolean) -> Unit,
+    status: @Composable () -> Unit,
     transport: @Composable () -> Unit,
 ) {
     val shade = shade
@@ -292,7 +411,7 @@ private fun Panel(
                 .padding(horizontal = if (sideways) Spacing.section else Spacing.base)
                 .padding(top = Spacing.section, bottom = Spacing.base),
     ) {
-        SeekBar(state, onDragging, onSeek)
+        SeekBar(state, onDragging, onSeek, onSkip, status)
         transport()
     }
 }
@@ -303,7 +422,13 @@ private fun SeekBar(
     state: PlayerUiState,
     onDragging: (Boolean) -> Unit,
     onSeek: (Long) -> Unit,
+    onSkip: (forward: Boolean) -> Unit,
+    status: @Composable () -> Unit,
 ) {
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val focusManager = LocalFocusManager.current
+    val leftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
     var held by remember { mutableStateOf<Float?>(null) }
     val total = state.durationMs
     val known = total > 0
@@ -311,6 +436,21 @@ private fun SeekBar(
     val name = stringResource(R.string.viewer_seek)
     val spoken = stringResource(R.string.viewer_seek_state, spokenTime(at), spokenTime(total))
     val colors = MaterialTheme.colorScheme
+
+    // By itself a slider takes all four arrows for its value, so the focus could not leave it by them.
+    fun onKey(event: KeyEvent): Boolean {
+        val act: () -> Unit =
+            when (event.key) {
+                Key.DirectionLeft -> ({ onSkip(!leftToRight) })
+                Key.DirectionRight -> ({ onSkip(leftToRight) })
+                Key.DirectionUp -> ({ focusManager.moveFocus(FocusDirection.Up) })
+                Key.DirectionDown -> ({ focusManager.moveFocus(FocusDirection.Down) })
+                else -> return false
+            }
+        if (event.type == KeyEventType.KeyDown) act()
+        return true
+    }
+
     Slider(
         value = if (known) at.toFloat() else 0f,
         onValueChange = {
@@ -324,25 +464,36 @@ private fun SeekBar(
         },
         valueRange = 0f..(if (known) total.toFloat() else 1f),
         enabled = known,
-        thumb = { Box(Modifier.size(20.dp).background(if (known) colors.primary else colors.outline, CircleShape)) },
+        interactionSource = interactions,
+        thumb = {
+            Box(
+                Modifier
+                    .size(20.dp)
+                    .focusRing(focused, CircleShape)
+                    .background(if (known) colors.primary else colors.outline, CircleShape),
+            )
+        },
         track = {
             val played = if (known) at.toFloat() / total else 0f
             val loaded = if (known) (state.loadedMs.toFloat() / total).coerceIn(played, 1f) else 0f
             SeekTrack(played, loaded, colors.outlineVariant, colors.outline, colors.primary)
         },
         modifier =
-            Modifier.fillMaxWidth().height(48.dp).semantics {
+            Modifier.fillMaxWidth().height(48.dp).onPreviewKeyEvent { onKey(it) }.semantics {
                 contentDescription = name
                 if (known) stateDescription = spoken
             },
     )
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-    ) {
-        val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-        Text(DateUtils.formatElapsedTime(at / MS_IN_SECOND), style = style)
-        if (known) Text(DateUtils.formatElapsedTime(total / MS_IN_SECOND), style = style)
+    Box(contentAlignment = Alignment.Center) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+        ) {
+            val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+            Text(DateUtils.formatElapsedTime(at / MS_IN_SECOND), style = style)
+            if (known) Text(DateUtils.formatElapsedTime(total / MS_IN_SECOND), style = style)
+        }
+        status()
     }
 }
 
@@ -379,16 +530,19 @@ private fun spokenTime(ms: Long): String {
 private fun Transport(
     state: PlayerUiState,
     gap: Dp,
+    playSize: Dp,
+    modifier: Modifier,
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onForward: () -> Unit,
 ) = Row(
     horizontalArrangement = Arrangement.spacedBy(gap),
     verticalAlignment = Alignment.CenterVertically,
-    modifier = Modifier.padding(top = Spacing.tight),
+    modifier = modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val known = state.durationMs > 0
+    val skipSize = minOf(56.dp, playSize)
     val (icon, label) =
         when {
             state.ended -> painterResource(R.drawable.ic_replay) to R.string.viewer_play_again
@@ -399,18 +553,18 @@ private fun Transport(
         painterResource(R.drawable.ic_replay_10),
         stringResource(R.string.viewer_back_10),
         known,
-        56.dp,
+        skipSize,
         32.dp,
         shade,
         colors.onSurface,
         onBack,
     )
-    RoundButton(icon, stringResource(label), true, 72.dp, 40.dp, colors.primary, colors.onPrimary, onPlay)
+    RoundButton(icon, stringResource(label), true, playSize, 40.dp, colors.primary, colors.onPrimary, onPlay)
     RoundButton(
         painterResource(R.drawable.ic_forward_10),
         stringResource(R.string.viewer_forward_10),
         known,
-        56.dp,
+        skipSize,
         32.dp,
         shade,
         colors.onSurface,
@@ -428,21 +582,29 @@ private fun RoundButton(
     color: Color,
     contentColor: Color,
     onClick: () -> Unit,
-) = Surface(
-    onClick = onClick,
-    enabled = enabled,
-    shape = CircleShape,
-    color = color,
-    contentColor = if (enabled) contentColor else MaterialTheme.colorScheme.outline,
-    modifier =
-        Modifier.size(size).semantics {
-            contentDescription = label
-            role = Role.Button
-        },
 ) {
-    Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(iconSize)) }
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = color,
+        contentColor = if (enabled) contentColor else MaterialTheme.colorScheme.outline,
+        interactionSource = interactions,
+        modifier =
+            Modifier.size(size).focusRing(focused, CircleShape).semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(iconSize)) }
+    }
 }
 
 private val TILE = 168.dp
+private val PLAY_SIZE = 72.dp
+private val SMALLEST_BUTTON = 48.dp
 private const val HIDE_AFTER_MS = 3_000L
+private const val NOTICE_HIDES_AFTER_MS = 8_000L
 private const val MS_IN_SECOND = 1_000L

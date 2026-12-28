@@ -7,6 +7,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.maksforge.larder.data.AppPreferences
+import com.maksforge.larder.media.ViewedCopies
 import com.maksforge.larder.server.KeystoreIdentities
 import com.maksforge.larder.server.ServerBook
 import com.maksforge.larder.server.Servers
@@ -53,6 +54,8 @@ class AppContainer(
             wakeAfresh = { TransferWorker.startAfresh(appContext) },
         )
     }
+
+    val viewedCopies = ViewedCopies(appContext.cacheDir, applicationScope)
 
     val tipJar = TipJar(appContext, applicationScope)
 
