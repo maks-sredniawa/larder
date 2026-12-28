@@ -5,10 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,22 +13,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -41,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -53,7 +44,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,8 +52,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -84,15 +72,18 @@ import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.transfer.percent
 import com.maksforge.larder.ui.appViewModelExtras
+import com.maksforge.larder.ui.common.Breadcrumb
 import com.maksforge.larder.ui.common.EmptyState
 import com.maksforge.larder.ui.common.EntryRow
 import com.maksforge.larder.ui.common.FileSheet
+import com.maksforge.larder.ui.common.NewFolderDialog
 import com.maksforge.larder.ui.common.OpenedFile
+import com.maksforge.larder.ui.common.Pane
 import com.maksforge.larder.ui.common.ProblemPane
+import com.maksforge.larder.ui.common.StatusLine
 import com.maksforge.larder.ui.common.Tile
 import com.maksforge.larder.ui.common.UnreachablePane
 import com.maksforge.larder.ui.common.WideButton
-import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.dateText
 import com.maksforge.larder.ui.common.factsText
 import com.maksforge.larder.ui.common.fileIcon
@@ -281,20 +272,7 @@ private fun ServerTitle(
             )
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
-        val colors = MaterialTheme.colorScheme
-        val free = state.status?.let { stringResource(R.string.files_free, context.sizeText(it.freeBytes)) }
-        val status =
-            when (state.pane) {
-                Pane.Unreachable -> Status(stringResource(R.string.files_cant_reach), colors.tertiary, Mark.Ring)
-                is Pane.Problem -> Status(stringResource(R.string.files_problem), colors.tertiary, Mark.Ring)
-                Pane.Revoked -> Status(stringResource(R.string.files_revoked), colors.error, Mark.Square)
-                Pane.OtherKey -> Status(stringResource(R.string.files_other_key), colors.error, Mark.Square)
-                else -> {
-                    val text = free ?: stringResource(R.string.files_connecting)
-                    Status(text, colors.primary, Mark.Dot, colors.onSurfaceVariant)
-                }
-            }
-        StatusLine(status)
+        StatusLine(state.pane, state.status)
     }
 }
 
@@ -304,79 +282,6 @@ private fun serverTitleHeight(): Dp {
     val type = MaterialTheme.typography
     val lines = with(LocalDensity.current) { type.titleLarge.lineHeight.toDp() + type.bodySmall.lineHeight.toDp() }
     return maxOf(TopAppBarDefaults.TopAppBarExpandedHeight, lines + Spacing.base)
-}
-
-private enum class Mark { Dot, Ring, Square }
-
-/** The shape says the state too, for anyone who cannot tell the colours apart. */
-private data class Status(
-    val text: String,
-    val color: Color,
-    val mark: Mark,
-    val textColor: Color = color,
-)
-
-/** Called from one place, so the node stays and TalkBack announces the new text. */
-@Composable
-private fun StatusLine(status: Status) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.hair),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val shape =
-            when (status.mark) {
-                Mark.Dot -> Modifier.background(status.color, CircleShape)
-                Mark.Ring -> Modifier.border(2.dp, status.color, CircleShape)
-                Mark.Square -> Modifier.background(status.color, RectangleShape)
-            }
-        Box(Modifier.size(8.dp).then(shape))
-        Text(
-            status.text,
-            style = MaterialTheme.typography.bodySmall,
-            color = status.textColor,
-            modifier = Modifier.announcedWhen(true),
-        )
-    }
-}
-
-@Composable
-private fun Breadcrumb(
-    folder: List<String>,
-    onOpen: (List<String>) -> Unit,
-) {
-    val scroll = rememberScrollState()
-    LaunchedEffect(folder, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = Spacing.tight),
-    ) {
-        val colors = MaterialTheme.colorScheme
-        for (depth in 0..folder.size) {
-            val last = depth == folder.size
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .then(
-                            if (last) {
-                                Modifier.semantics(mergeDescendants = true) { heading() }
-                            } else {
-                                Modifier.clickable(role = Role.Button) { onOpen(folder.take(depth)) }
-                            },
-                        ).padding(horizontal = Spacing.tight),
-            ) {
-                Text(
-                    if (depth == 0) stringResource(R.string.files_all) else folder[depth - 1],
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (last) colors.onSurface else colors.onSurfaceVariant,
-                )
-            }
-            if (!last) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, Modifier.size(16.dp))
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -612,61 +517,4 @@ private fun AddSheet(
         if (losesLocation) stringResource(R.string.add_files_hint) else null,
     )
     SheetRow(stringResource(R.string.add_folder), onFolder)
-}
-
-@Composable
-private fun NewFolderDialog(
-    parent: String,
-    onDismiss: () -> Unit,
-    onCreate: (String, (FolderProblem?) -> Unit) -> Unit,
-) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var problem by rememberSaveable { mutableStateOf<FolderProblem?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_folder)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = {
-                    name = it
-                    problem = null
-                },
-                singleLine = true,
-                label = { Text(stringResource(R.string.folder_name)) },
-                isError = problem != null,
-                supportingText = {
-                    Text(
-                        when (problem) {
-                            null -> stringResource(R.string.folder_goes_in, parent)
-                            FolderProblem.Taken -> stringResource(R.string.folder_taken)
-                            FolderProblem.NotAllowed -> stringResource(R.string.folder_bad)
-                            FolderProblem.Failed -> stringResource(R.string.folder_failed)
-                        },
-                        modifier = Modifier.announcedWhen(problem != null),
-                    )
-                },
-            )
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && !busy,
-                onClick = {
-                    val wanted = name.trim()
-                    if ('/' in wanted || wanted == "." || wanted == "..") {
-                        problem = FolderProblem.NotAllowed
-                    } else {
-                        busy = true
-                        onCreate(wanted) {
-                            busy = false
-                            problem = it
-                            if (it == null) onDismiss()
-                        }
-                    }
-                },
-            ) { Text(stringResource(R.string.action_create)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }

@@ -13,10 +13,13 @@ import com.maksforge.larder.server.ServerBook
 import com.maksforge.larder.server.Servers
 import com.maksforge.larder.tip.TipJar
 import com.maksforge.larder.transfer.AndroidPhoneFiles
+import com.maksforge.larder.transfer.SharedCopies
 import com.maksforge.larder.transfer.TransferBook
 import com.maksforge.larder.transfer.TransferRunner
+import com.maksforge.larder.transfer.TransferState
 import com.maksforge.larder.transfer.TransferWorker
 import kotlinx.coroutines.CoroutineScope
+import java.io.File
 import java.time.Instant
 
 internal val Context.preferencesStore: DataStore<Preferences> by preferencesDataStore(name = "app_preferences")
@@ -44,12 +47,21 @@ class AppContainer(
 
     val phoneFiles = AndroidPhoneFiles(appContext)
 
+    private val transferBook = TransferBook(appContext.transfersStore)
+
+    /** Not the cache: Android may empty that before an upload has run. */
+    val sharedCopies =
+        SharedCopies(File(appContext.noBackupFilesDir, "shared"), applicationScope) {
+            transferBook.now().filter { it.state != TransferState.Done }.mapNotNull { it.localUri }
+        }
+
     val transfers: TransferRunner by lazy {
         TransferRunner(
-            book = TransferBook(appContext.transfersStore),
+            book = transferBook,
             files = phoneFiles,
             connect = { servers.connect(it) },
             onFinished = preferences::countTransfer,
+            discardCopy = { sharedCopies.discard(it) },
             wake = { TransferWorker.start(appContext) },
             wakeAfresh = { TransferWorker.startAfresh(appContext) },
             onFewerHeldUp = { TransferWorker.showHeldUp(appContext, it) },

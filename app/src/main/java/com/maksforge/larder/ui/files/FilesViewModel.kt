@@ -10,15 +10,16 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.maksforge.larder.AppContainer
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.server.PairedServer
-import com.maksforge.larder.server.RemoteEntry
-import com.maksforge.larder.server.ServerRefusal
 import com.maksforge.larder.server.ServerStatus
-import com.maksforge.larder.server.ServerUnreachable
 import com.maksforge.larder.tip.tipAskDue
 import com.maksforge.larder.transfer.Progress
 import com.maksforge.larder.transfer.Transfer
 import com.maksforge.larder.transfer.TransferKind
 import com.maksforge.larder.transfer.isPending
+import com.maksforge.larder.ui.common.FolderProblem
+import com.maksforge.larder.ui.common.Pane
+import com.maksforge.larder.ui.common.makeFolder
+import com.maksforge.larder.ui.common.read
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,28 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 import java.time.Instant
-
-sealed interface Pane {
-    data object Loading : Pane
-
-    data class Listing(
-        val entries: List<RemoteEntry>,
-    ) : Pane
-
-    data object Unreachable : Pane
-
-    data object Revoked : Pane
-
-    data object OtherKey : Pane
-
-    data class Problem(
-        val message: String,
-    ) : Pane
-}
-
-enum class FolderProblem { Taken, NotAllowed, Failed }
 
 data class FilesUiState(
     val ready: Boolean = false,
@@ -183,26 +163,9 @@ class FilesViewModel(
         onResult: (FolderProblem?) -> Unit,
     ) {
         viewModelScope.launch {
-            val problem =
-                try {
-                    val server = servers.book.current.first()
-                    val api = server?.let { servers.connect(it.id) }
-                    if (api == null) {
-                        FolderProblem.Failed
-                    } else {
-                        api.makeFolder(folder.value + name)
-                        load()
-                        null
-                    }
-                } catch (e: ServerRefusal) {
-                    when (e.code) {
-                        "exists" -> FolderProblem.Taken
-                        "bad-path" -> FolderProblem.NotAllowed
-                        else -> FolderProblem.Failed
-                    }
-                } catch (e: IOException) {
-                    FolderProblem.Failed
-                }
+            val server = servers.book.current.first()
+            val problem = servers.makeFolder(server?.id.orEmpty(), folder.value + name)
+            if (problem == null) load()
             onResult(problem)
         }
     }
@@ -227,28 +190,14 @@ class FilesViewModel(
     }
 
     private suspend fun read(server: PairedServer): Pane {
-        val api = servers.connect(server.id) ?: return Pane.Revoked
-        return try {
-            val entries = api.list(folder.value)
-            val status = api.status()
-            view.update { it.copy(statuses = it.statuses + (server.id to status)) }
-            servers.book.markReached(server.id, System.currentTimeMillis())
+        val asked = folder.value
+        val reading = servers.read(server.id, asked)
+        if (folder.value == asked) folder.value = reading.folder
+        if (reading.status != null) {
+            view.update { it.copy(statuses = it.statuses + (server.id to reading.status)) }
             transfers.serverReached(server.id)
-            Pane.Listing(entries)
-        } catch (e: ServerRefusal) {
-            when (e.code) {
-                "not-paired" -> Pane.Revoked
-                "not-found" if folder.value.isNotEmpty() -> {
-                    folder.value = folder.value.dropLast(1)
-                    read(server)
-                }
-                else -> Pane.Problem(e.message.orEmpty())
-            }
-        } catch (e: ServerUnreachable) {
-            if (e.otherKey) Pane.OtherKey else Pane.Unreachable
-        } catch (e: IOException) {
-            Pane.Unreachable
         }
+        return reading.pane
     }
 
     companion object {

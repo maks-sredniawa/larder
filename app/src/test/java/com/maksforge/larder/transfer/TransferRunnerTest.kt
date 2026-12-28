@@ -53,6 +53,7 @@ class TransferRunnerTest {
     private lateinit var runner: TransferRunner
     private var finished = 0
     private var queued = 0
+    private val copiesDiscarded = mutableListOf<String>()
     private var woken = 0
     private var stillHeldUp = -1
     private var away = true
@@ -97,6 +98,7 @@ class TransferRunnerTest {
                     }
                 },
                 { finished++ },
+                { copiesDiscarded += it },
                 wake = { queued++ },
                 wakeAfresh = { woken++ },
                 onFewerHeldUp = { stillHeldUp = it.size },
@@ -129,6 +131,25 @@ class TransferRunnerTest {
             runner.drain()
             assertEquals(TransferState.Done, book.now().single().state)
             assertEquals(1, finished)
+        }
+
+    @Test
+    fun `a shared file's copy stays while its upload can start again, and goes when it ends`() =
+        runBlocking {
+            phone.sources += mapOf("copy1" to "hello", "copy2" to "world")
+            answer = { response(409, """{"error":"exists","message":""}""") }
+            runner.uploadCopies("s", listOf("Shared"), listOf(PickedFile("a.txt", 5, 1) to "copy1"))
+            runner.drain()
+            assertEquals(StopReason.NameTaken, book.now().single().reason)
+            assertEquals(emptyList<String>(), copiesDiscarded)
+            answer = { response(201, saved) }
+            runner.keepBoth(book.now().single().id)
+            runner.drain()
+            assertEquals(listOf("Shared", "a (2).txt"), book.now().single().path)
+            assertEquals(listOf("copy1"), copiesDiscarded)
+            runner.uploadCopies("s", emptyList(), listOf(PickedFile("b.txt", 5, 1) to "copy2"))
+            runner.cancelAll()
+            assertEquals(listOf("copy1", "copy2"), copiesDiscarded)
         }
 
     @Test
