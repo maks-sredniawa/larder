@@ -7,7 +7,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -178,7 +177,7 @@ private fun PhotoPage(
             val context = LocalContext.current
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onTap() } },
+                modifier = Modifier.fillMaxSize().onTap(onTap = onTap),
             ) {
                 Waiting(
                     slowText =
@@ -257,21 +256,19 @@ private fun ZoomablePhoto(
                         } while (event.changes.any { it.pressed })
                         if (scale > 1f && scale < BARELY_ZOOMED) scope.launch { glide(1f, Offset.Zero) }
                     }
-                }.pointerInput(image) {
-                    detectTapGestures(
-                        onTap = { onTap() },
-                        onDoubleTap = { at ->
-                            scope.launch {
-                                if (scale > 1f) {
-                                    glide(1f, Offset.Zero)
-                                } else {
-                                    val middle = Offset(screen.width / 2, screen.height / 2)
-                                    glide(TAP_ZOOM, (middle - at) * (TAP_ZOOM - 1))
-                                }
+                }.onTap(
+                    onDoubleTap = { at ->
+                        scope.launch {
+                            if (scale > 1f) {
+                                glide(1f, Offset.Zero)
+                            } else {
+                                val middle = Offset(screen.width / 2, screen.height / 2)
+                                glide(TAP_ZOOM, (middle - at) * (TAP_ZOOM - 1))
                             }
-                        },
-                    )
-                }.graphicsLayer {
+                        }
+                    },
+                    onTap = onTap,
+                ).graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                     translationX = offset.x

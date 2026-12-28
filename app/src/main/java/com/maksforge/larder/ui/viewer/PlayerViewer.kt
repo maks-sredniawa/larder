@@ -10,7 +10,6 @@ import android.text.format.DateUtils
 import android.view.SurfaceView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,7 +52,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -169,9 +167,7 @@ internal fun PlayerViewer(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier =
-                        Modifier.fillMaxSize().pointerInput(mayHide) {
-                            detectTapGestures { if (mayHide) shown = !shown }
-                        },
+                        Modifier.fillMaxSize().onTap { if (mayHide) shown = !shown },
                 ) {
                     player?.let { Picture(it, state.aspectRatio) }
                     if (!state.pictureDrawn) {
