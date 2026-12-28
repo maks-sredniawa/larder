@@ -286,4 +286,41 @@
         <item quantity="one">Open Larder to finish %1$d transfer</item>
         <item quantity="other">Open Larder to finish %1$d transfers</item>
     </plurals>
+    <string name="share_title">Upload to Larder</string>
+    <string name="share_choose">Choose a folder</string>
+    <string name="share_location_hint">Android usually removes the location from shared photos and videos.</string>
+    <string name="share_upload">Upload</string>
+    <string name="share_upload_here">Upload here</string>
+    <string name="share_waits_body">You can still upload. The files wait on this phone until the server can be reached.</string>
+    <string name="share_folder_gone">The folder used last time is no longer there.</string>
+    <string name="share_copying_hint">This closes by itself. The upload then goes on in the background.</string>
+    <string name="share_open_app">Open Larder</string>
+    <string name="share_no_server_title">Pair with a server first</string>
+    <string name="share_no_server_body">Larder uploads to your own computer. Pair with it in the app, then share again.</string>
+    <string name="share_nothing_title">Nothing to upload</string>
+    <string name="share_nothing_body">The other app shared no file.</string>
+    <string name="share_phone_full_body">Larder copies shared files to itself before it uploads them. This phone has too little room for that. Free up %1$s, then share them again. Nothing was uploaded.</string>
+    <string name="share_phone_filled_body">Larder copies shared files to itself before it uploads them, and this phone ran out of space. Nothing was uploaded.</string>
+    <string name="share_unreadable_title">Can’t read what was shared</string>
+    <string name="share_unreadable_body">The other app did not let Larder open it. Nothing was uploaded.</string>
+    <string name="share_text_name">Shared text</string>
+    <string name="stop_folder_gone">The folder is no longer on the computer</string>
+    <!-- %1$s is the server, %2$s the folder on it, e.g. "Home PC · Photos/2026". -->
+    <string name="share_place">%1$s · %2$s</string>
+    <plurals name="share_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="share_copying">
+        <item quantity="one">Getting %1$d file ready</item>
+        <item quantity="other">Getting %1$d files ready</item>
+    </plurals>
+    <plurals name="share_left_out">
+        <item quantity="one">%1$d file could not be read and was left out:</item>
+        <item quantity="other">%1$d files could not be read and were left out:</item>
+    </plurals>
+    <plurals name="share_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
 </resources>

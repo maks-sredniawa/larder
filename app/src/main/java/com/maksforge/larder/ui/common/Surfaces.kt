@@ -27,6 +27,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -124,10 +125,12 @@ fun WarningBanner(
     actionLabel: String,
     onAct: () -> Unit,
     modifier: Modifier = Modifier,
+    container: Color = MaterialTheme.colorScheme.errorContainer,
+    content: Color = MaterialTheme.colorScheme.onErrorContainer,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        color = container,
+        contentColor = content,
         shape = MaterialTheme.shapes.medium,
         modifier =
             modifier

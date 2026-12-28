@@ -269,7 +269,10 @@ private fun StoppedRow(
             StopReason.Revoked -> stringResource(R.string.stop_revoked)
             StopReason.ServerFull -> stringResource(R.string.stop_server_full)
             StopReason.PhoneFull -> stringResource(R.string.stop_phone_full)
-            StopReason.Gone -> stringResource(R.string.stop_gone)
+            StopReason.Gone -> {
+                val upload = transfer.kind == TransferKind.Upload
+                stringResource(if (upload) R.string.stop_folder_gone else R.string.stop_gone)
+            }
             StopReason.Unreadable -> stringResource(R.string.stop_unreadable)
             StopReason.Failed, null -> stringResource(R.string.stop_failed)
         }

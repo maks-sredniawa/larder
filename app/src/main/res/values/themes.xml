@@ -29,4 +29,10 @@
         <item name="android:statusBarColor">@color/system_bar_scrim</item>
         <item name="android:navigationBarColor">@color/system_bar_scrim</item>
     </style>
+
+    <style name="Theme.App.Share">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

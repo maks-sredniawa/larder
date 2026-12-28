@@ -77,4 +77,11 @@ internal fun isTailscale(address: String): Boolean {
 fun WideButton(
     label: Int,
     onClick: () -> Unit,
-) = Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
+) = WideButton(label, enabled = true, onClick)
+
+@Composable
+fun WideButton(
+    label: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) = Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }

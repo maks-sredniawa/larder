@@ -84,6 +84,12 @@ class AndroidPhoneFiles(
     }
 
     override fun describe(uri: String): PickedFile {
+        val file = look(uri)
+        return if (file.size < 0) file.copy(size = open(uri).use(::count)) else file
+    }
+
+    /** Without reading the file, so its size is negative when the app that owns it does not say. */
+    fun look(uri: String): PickedFile {
         var name: String? = null
         var size = -1L
         var modified: Long? = null
@@ -99,7 +105,6 @@ class AndroidPhoneFiles(
             modified = read(MediaStore.MediaColumns.DATE_TAKEN, cursor::getLong)
                 ?: read(DocumentsContract.Document.COLUMN_LAST_MODIFIED, cursor::getLong)
         }
-        if (size < 0) size = open(uri).use(::count)
         return PickedFile(name?.replace('/', '_')?.ifBlank { null } ?: "file", size, modified)
     }
 
