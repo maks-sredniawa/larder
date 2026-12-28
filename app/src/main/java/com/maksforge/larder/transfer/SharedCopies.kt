@@ -22,8 +22,7 @@ class SharedCopies(
     scope: CoroutineScope,
     stillWanted: suspend () -> Collection<String>,
 ) {
-    /** What is left when Android ends the app during a copy. */
-    private val cleaned =
+    private val leftoversRemoved =
         scope.launch(Dispatchers.IO) {
             val wanted = stillWanted().mapNotNull(::copyAt).toSet()
             folder
@@ -41,7 +40,7 @@ class SharedCopies(
         onCopied: (bytes: Int) -> Unit,
     ): String =
         withContext(Dispatchers.IO) {
-            cleaned.join()
+            leftoversRemoved.join()
             if (!folder.isDirectory && !folder.mkdirs()) throw IOException("No place for the copy")
             val copy = File(folder, UUID.randomUUID().toString())
             try {

@@ -30,7 +30,6 @@ import kotlinx.coroutines.withContext
 
 enum class ShareView { Summary, Folders, Servers }
 
-/** A folder on a server, and what the server said about it. */
 data class Place(
     val server: PairedServer,
     val folder: List<String>,
@@ -48,7 +47,9 @@ sealed interface Outcome {
         val uploads: Int,
         val waiting: Boolean,
         val leftOut: List<String>,
-    ) : Outcome
+    ) : Outcome {
+        val complete get() = leftOut.isEmpty()
+    }
 
     data object NothingShared : Outcome
 
@@ -71,8 +72,7 @@ data class ShareUiState(
     /** The folder used last time is gone, and [target] is its nearest parent. */
     val folderGone: Boolean = false,
     val view: ShareView = ShareView.Summary,
-    /** What the folder chooser shows. */
-    val browsing: Place? = null,
+    val chooserPlace: Place? = null,
     val copying: Copying? = null,
     val outcome: Outcome? = null,
 ) {
@@ -101,7 +101,7 @@ class ShareViewModel(
                 it.copy(
                     ready = true,
                     files = items.map(SharedItem::file),
-                    target = target?.let { server -> Place(server, server.shareFolder) },
+                    target = target?.let { server -> Place(server, server.lastShareFolder) },
                     outcome = if (items.isEmpty()) Outcome.NothingShared else null,
                 )
             }
@@ -137,11 +137,11 @@ class ShareViewModel(
         folder: List<String>,
     ) {
         browsing?.cancel()
-        _state.update { it.copy(view = ShareView.Folders, browsing = Place(server, folder)) }
+        _state.update { it.copy(view = ShareView.Folders, chooserPlace = Place(server, folder)) }
         browsing =
             viewModelScope.launch {
                 val reading = servers.read(server.id, folder)
-                _state.update { it.copy(browsing = Place(server, reading.folder, reading.pane)) }
+                _state.update { it.copy(chooserPlace = Place(server, reading.folder, reading.pane)) }
                 note(server.id, reading.status)
             }
     }
@@ -160,7 +160,7 @@ class ShareViewModel(
     /** False at the first view, where Back leaves. */
     fun back(): Boolean {
         val state = _state.value
-        val place = state.browsing
+        val place = state.chooserPlace
         when {
             state.view == ShareView.Servers -> show(ShareView.Folders)
             state.view == ShareView.Folders && place != null && place.folder.isNotEmpty() ->
@@ -175,7 +175,7 @@ class ShareViewModel(
         name: String,
         onResult: (FolderProblem?) -> Unit,
     ) {
-        val place = _state.value.browsing ?: return
+        val place = _state.value.chooserPlace ?: return
         viewModelScope.launch {
             val problem = servers.makeFolder(place.server.id, place.folder + name)
             if (problem == null) browse(place.server, place.folder + name)
@@ -184,13 +184,14 @@ class ShareViewModel(
     }
 
     fun uploadHere() {
+        val place = _state.value.chooserPlace?.takeIf { it.pane is Pane.Listing } ?: return
         checking?.cancel()
-        _state.update { it.copy(target = it.browsing, folderGone = false, view = ShareView.Summary) }
-        upload()
+        _state.update { it.copy(target = place, folderGone = false, view = ShareView.Summary) }
+        upload(place.folder)
     }
 
-    fun upload() {
-        val target = _state.value.target ?: return
+    fun upload(shownFolder: List<String>) {
+        if (_state.value.target == null) return
         if (_state.value.copying != null || _state.value.outcome != null) return
         val total = _state.value.total
         val missing = missingRoom(total ?: 0, copies.freeSpace)
@@ -200,8 +201,10 @@ class ShareViewModel(
         }
         _state.update { it.copy(copying = Copying(0, total)) }
         viewModelScope.launch {
-            val outcome = copyAndQueue(target)
-            _state.update { it.copy(copying = null, outcome = outcome) }
+            val checked = _state.first { it.target?.pane != Pane.Loading }.target
+            val outcome = uploadTarget(shownFolder, checked)?.let { copyAndQueue(it) }
+            val closing = outcome is Outcome.Started && outcome.complete
+            _state.update { it.copy(copying = it.copying.takeIf { closing }, outcome = outcome) }
         }
     }
 
@@ -246,6 +249,14 @@ class ShareViewModel(
             }
     }
 }
+
+internal val Pane.refusesUploads get() = this == Pane.Revoked || this == Pane.OtherKey
+
+/** Null when the server's answer changed what the sheet shows, so the user has to look before uploading. */
+internal fun uploadTarget(
+    shownFolder: List<String>,
+    checked: Place?,
+): Place? = checked?.takeIf { it.folder == shownFolder && !it.pane.refusesUploads }
 
 private const val SPARE_ROOM = 200_000_000L
 

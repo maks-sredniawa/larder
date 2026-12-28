@@ -6,10 +6,12 @@ import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -84,6 +86,18 @@ fun Tile(
  */
 fun Modifier.announcedWhen(news: Boolean): Modifier =
     semantics(mergeDescendants = true) { if (news) liveRegion = LiveRegionMode.Polite }
+
+/** For a text that comes and goes: TalkBack skips a live region without a size, and stops at an empty merged one. */
+@Composable
+fun NewsPlace(
+    hasNews: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(
+    Modifier
+        .fillMaxWidth()
+        .semantics(mergeDescendants = hasNews) { liveRegion = LiveRegionMode.Polite }
+        .heightIn(min = 1.dp),
+) { if (hasNews) content() }
 
 /** One thing is wrong with the whole screen: what, why, and what to do about it. */
 @Composable
