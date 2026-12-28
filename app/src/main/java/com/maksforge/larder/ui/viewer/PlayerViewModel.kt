@@ -43,6 +43,7 @@ data class PlayerUiState(
     /** Null until the file says, which is after the first part of it has arrived. */
     val hasPicture: Boolean? = null,
     val aspectRatio: Float = 0f,
+    val pictureDrawn: Boolean = false,
     /** It would play if it had something to play. */
     val wantsToPlay: Boolean = false,
     val playing: Boolean = false,
@@ -195,16 +196,28 @@ class PlayerViewModel(
         override fun onTracksChanged(tracks: Tracks) {
             if (tracks.isEmpty) return
             val picture = tracks.containsType(C.TRACK_TYPE_VIDEO)
-            _state.update { it.copy(hasPicture = picture) }
+            _state.update { it.copy(hasPicture = picture, aspectRatio = shapeOf(tracks) ?: it.aspectRatio) }
             if (!tracks.isTypeSupported(if (picture) C.TRACK_TYPE_VIDEO else C.TRACK_TYPE_AUDIO, true)) {
                 player.stop()
                 _state.update { it.copy(trouble = Trouble.Unsupported) }
             }
         }
 
+        override fun onRenderedFirstFrame() {
+            _state.update { it.copy(pictureDrawn = true) }
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             _state.update { it.copy(trouble = troubleOf(error)) }
         }
+    }
+
+    /** Known before the first frame, so the picture does not appear in one shape and jump to another. */
+    private fun shapeOf(tracks: Tracks): Float? {
+        val video = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }?.getTrackFormat(0) ?: return null
+        if (video.width <= 0 || video.height <= 0) return null
+        val ratio = video.width * video.pixelWidthHeightRatio / video.height
+        return if (video.rotationDegrees % 180 == 0) ratio else 1 / ratio
     }
 
     /** The server's "no" and an unreachable server are answers already; only a broken read is worth repeating. */

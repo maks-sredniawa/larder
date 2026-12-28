@@ -174,6 +174,9 @@ internal fun PlayerViewer(
                         },
                 ) {
                     player?.let { Picture(it, state.aspectRatio) }
+                    if (!state.pictureDrawn) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim))
+                    }
                     if (floating && (shown || !mayHide) && !state.waiting) transport(Spacing.block)
                     if (state.waiting) Waiting(stringResource(R.string.viewer_slow))
                 }
