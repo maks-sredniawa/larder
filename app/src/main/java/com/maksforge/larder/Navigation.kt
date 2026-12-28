@@ -1,6 +1,9 @@
 package com.maksforge.larder
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -72,6 +75,13 @@ internal fun appEntryDecorators(): List<NavEntryDecorator<NavKey>> =
     )
 
 private const val EDGE_TO_EDGE = "edge-to-edge"
+
+/** No fade: a video cuts a hole in what is drawn, and through a half-faded screen the pale one below shows. */
+private val viewerMetadata =
+    mapOf(EDGE_TO_EDGE to true) +
+        NavDisplay.transitionSpec { EnterTransition.None togetherWith ExitTransition.None } +
+        NavDisplay.popTransitionSpec { EnterTransition.None togetherWith ExitTransition.None } +
+        NavDisplay.predictivePopTransitionSpec { EnterTransition.None togetherWith ExitTransition.None }
 
 /** Keeps every screen off the bars and the keyboard, except one that is marked [EDGE_TO_EDGE] and does so itself. */
 @Composable
@@ -172,7 +182,7 @@ fun MainNavigation(
                     entry<ServerDetails> { key ->
                         ServerDetailsScreen(serverId = key.serverId, onBack = { backStack.removeLastOrNull() })
                     }
-                    entry<Viewer>(metadata = mapOf(EDGE_TO_EDGE to true)) { key ->
+                    entry<Viewer>(metadata = viewerMetadata) { key ->
                         ViewerScreen(
                             file = key.file,
                             onBack = { backStack.remove(key) },
