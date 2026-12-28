@@ -264,4 +264,48 @@
         <item quantity="many">Otwórz Larder, aby dokończyć %1$d transferów</item>
         <item quantity="other">Otwórz Larder, aby dokończyć %1$d transferu</item>
     </plurals>
+    <string name="share_title">Prześlij do Larder</string>
+    <string name="share_choose">Wybierz folder</string>
+    <string name="share_location_hint">Android zwykle usuwa lokalizację z udostępnianych zdjęć i filmów.</string>
+    <string name="share_upload">Prześlij</string>
+    <string name="share_upload_here">Prześlij tutaj</string>
+    <string name="share_waits_body">Nadal możesz przesłać pliki. Poczekają na tym telefonie, aż serwer będzie dostępny.</string>
+    <string name="share_folder_gone">Ostatnio używanego folderu już tam nie ma.</string>
+    <string name="share_copying_hint">To okno zamknie się samo, a przesyłanie będzie trwać w tle.</string>
+    <string name="share_open_app">Otwórz Larder</string>
+    <string name="share_no_server_title">Najpierw sparuj serwer</string>
+    <string name="share_no_server_body">Larder przesyła pliki na twój własny komputer. Sparuj go w aplikacji i udostępnij pliki jeszcze raz.</string>
+    <string name="share_nothing_title">Nie ma czego przesłać</string>
+    <string name="share_nothing_body">Druga aplikacja nie udostępniła żadnego pliku.</string>
+    <string name="share_phone_full_body">Larder kopiuje udostępnione pliki do siebie, zanim je prześle. Na telefonie jest na to za mało miejsca. Zwolnij %1$s i udostępnij je ponownie. Niczego nie przesłano.</string>
+    <string name="share_phone_filled_body">Larder kopiuje udostępnione pliki do siebie, zanim je prześle, a na telefonie zabrakło miejsca. Niczego nie przesłano.</string>
+    <string name="share_unreadable_title">Nie można odczytać tego, co udostępniono</string>
+    <string name="share_unreadable_body">Druga aplikacja nie pozwoliła Larder tego otworzyć. Niczego nie przesłano.</string>
+    <string name="share_text_name">Udostępniony tekst</string>
+    <string name="stop_folder_gone">Tego folderu nie ma już na komputerze</string>
+    <string name="share_place">%1$s · %2$s</string>
+    <plurals name="share_files">
+        <item quantity="one">%1$d plik</item>
+        <item quantity="few">%1$d pliki</item>
+        <item quantity="many">%1$d plików</item>
+        <item quantity="other">%1$d pliku</item>
+    </plurals>
+    <plurals name="share_copying">
+        <item quantity="one">Przygotowywanie %1$d pliku</item>
+        <item quantity="few">Przygotowywanie %1$d plików</item>
+        <item quantity="many">Przygotowywanie %1$d plików</item>
+        <item quantity="other">Przygotowywanie %1$d pliku</item>
+    </plurals>
+    <plurals name="share_left_out">
+        <item quantity="one">Nie udało się odczytać %1$d pliku i został pominięty:</item>
+        <item quantity="few">Nie udało się odczytać %1$d plików i zostały pominięte:</item>
+        <item quantity="many">Nie udało się odczytać %1$d plików i zostały pominięte:</item>
+        <item quantity="other">Nie udało się odczytać %1$d pliku i zostały pominięte:</item>
+    </plurals>
+    <plurals name="share_more">
+        <item quantity="one">i jeszcze %1$d</item>
+        <item quantity="few">i jeszcze %1$d</item>
+        <item quantity="many">i jeszcze %1$d</item>
+        <item quantity="other">i jeszcze %1$d</item>
+    </plurals>
 </resources>

@@ -148,7 +148,7 @@ fun Context.onMobileData() = getSystemService<ConnectivityManager>()?.isActiveNe
 @Composable
 fun EntryRow(
     name: String,
-    detail: String,
+    detail: String?,
     tile: @Composable () -> Unit,
     detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     progress: Int? = null,
@@ -178,7 +178,7 @@ fun EntryRow(
         tile()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.hair)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor)
             if (progress != null) LinearProgressIndicator(progress = { progress / 100f }, Modifier.fillMaxWidth())
         }
         trailing()

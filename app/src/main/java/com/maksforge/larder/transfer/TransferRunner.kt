@@ -328,6 +328,12 @@ class TransferRunner(
     companion object {
         private fun newId() = UUID.randomUUID().toString()
 
+        /** A name taken by an earlier one gets the next number. */
+        internal fun distinctNames(names: List<String>): List<String> {
+            val taken = mutableSetOf<String>()
+            return names.map { name -> generateSequence(name, ::nextName).first { taken.add(it.lowercase()) } }
+        }
+
         internal fun nextName(name: String): String {
             val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
             val stem = name.take(dot)
