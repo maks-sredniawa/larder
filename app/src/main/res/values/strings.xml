@@ -250,7 +250,7 @@
     <string name="transfers_done">Done</string>
     <string name="transfers_all_done">All done</string>
     <string name="transfers_some_stopped">Some transfers stopped</string>
-    <!-- %1$s is transfers_left, e.g. "2 transfers left". -->
+    <!-- %1$s is transfers_left, e.g. "2 transfers left", or transfers_left_waiting. -->
     <string name="transfers_left_some_stopped">%1$s, some stopped</string>
     <string name="transfers_left_waiting">%1$s, waiting for the server</string>
     <string name="transfers_clear">Clear</string>

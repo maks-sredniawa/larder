@@ -10,6 +10,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -48,7 +50,8 @@ class TransferWorker(
                 launch {
                     while (!inForeground) {
                         delay(ENTER_AGAIN_MS)
-                        inForeground = enterForeground()
+                        // Once refused, WorkManager reports success for a second try even when Android refuses again.
+                        inForeground = isAppOpen() && enterForeground()
                     }
                     keepNotificationCurrent()
                 }
@@ -74,6 +77,12 @@ class TransferWorker(
             currentCoroutineContext().ensureActive()
             false
         }
+
+    private fun isAppOpen() =
+        ProcessLifecycleOwner
+            .get()
+            .lifecycle.currentState
+            .isAtLeast(Lifecycle.State.STARTED)
 
     private suspend fun keepNotificationCurrent() {
         val manager = applicationContext.getSystemService<NotificationManager>() ?: return

@@ -144,7 +144,13 @@ class TransferRunner(
 
     /** A force-stop cancels the worker for good, so opening the app is what picks its transfers up. */
     suspend fun resume() {
-        if (!draining.isLocked && book.now().any { it.isPending }) wakeAfresh()
+        if (!draining.isLocked) {
+            if (book.now().any { it.isPending }) wakeAfresh()
+            return
+        }
+        // A background pass can end before it notices that the app is open.
+        draining.withLock { }
+        if (book.now().any { it.state == TransferState.Waiting && it.needsOpenApp }) wake()
     }
 
     /** The server answered, so what waits for it need not wait for the next try. */

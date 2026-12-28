@@ -161,9 +161,9 @@ fun transfersNews(transfers: List<Transfer>): String? {
     val pending = transfers.count { it.isPending }
     val stopped = transfers.any { it.state == TransferState.Stopped }
     val waiting = transfers.any { it.waitsForServer } && transfers.none { it.state == TransferState.Running }
-    val left = if (pending > 0) pluralStringResource(R.plurals.transfers_left, pending, pending) else null
+    val count = if (pending > 0) pluralStringResource(R.plurals.transfers_left, pending, pending) else null
+    val left = if (waiting && count != null) stringResource(R.string.transfers_left_waiting, count) else count
     return when {
-        !stopped && waiting && left != null -> stringResource(R.string.transfers_left_waiting, left)
         !stopped -> left
         left == null -> stringResource(R.string.transfers_some_stopped)
         else -> stringResource(R.string.transfers_left_some_stopped, left)
