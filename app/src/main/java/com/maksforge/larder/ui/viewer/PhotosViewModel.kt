@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.media.MediaKind
 import com.maksforge.larder.media.Trouble
+import com.maksforge.larder.media.ViewedCopies
 import com.maksforge.larder.media.decodePhoto
 import com.maksforge.larder.media.mediaKind
 import com.maksforge.larder.media.troubleOf
@@ -19,7 +20,7 @@ import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.server.Servers
 import com.maksforge.larder.ui.common.OpenedFile
-import kotlinx.coroutines.Dispatchers
+import com.maksforge.larder.ui.common.costsMobileData
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,11 +29,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 
 sealed interface Photo {
+    /** Large, on mobile data, and not agreed to yet: nothing is fetched. */
+    data object AsksFirst : Photo
+
     data class Loading(
         val done: Long = 0,
         val total: Long = 0,
@@ -57,9 +59,10 @@ data class PhotosUiState(
 class PhotosViewModel(
     context: Context,
     private val servers: Servers,
+    private val copies: ViewedCopies,
     private val file: OpenedFile,
 ) : ViewModel() {
-    private val fetched = File(context.cacheDir, "viewed")
+    private val agreements = MobileDataAgreements(context::costsMobileData)
     private val entries = MutableStateFlow(listOf(file.entry))
     private val photos = MutableStateFlow(emptyMap<String, Photo>())
     private val jobs = mutableMapOf<String, Job>()
@@ -95,8 +98,9 @@ class PhotosViewModel(
         val wanted = setOfNotNull(current.name, next?.name)
         (jobs.keys - wanted).forEach { jobs.remove(it)?.cancel() }
         photos.update { all -> all.filterKeys { it in wanted } }
-        val first = jobs.getOrPut(current.name) { viewModelScope.launch { load(current) } }
-        if (next != null) {
+        if (current.name !in jobs) open(current)
+        val first = jobs[current.name]
+        if (next != null && first != null) {
             jobs.getOrPut(next.name) {
                 viewModelScope.launch {
                     first.join()
@@ -106,9 +110,22 @@ class PhotosViewModel(
         }
     }
 
+    fun showAnyway(entry: RemoteEntry) {
+        agreements.agree(entry.name)
+        open(entry)
+    }
+
+    private fun open(entry: RemoteEntry) {
+        if (agreements.asksFirst(entry.name, entry.size)) {
+            show(entry, Photo.AsksFirst)
+        } else {
+            jobs[entry.name] = viewModelScope.launch { load(entry) }
+        }
+    }
+
     fun retry(entry: RemoteEntry) {
         jobs.remove(entry.name)?.cancel()
-        jobs[entry.name] = viewModelScope.launch { load(entry) }
+        open(entry)
         if (entries.value.size == 1) findNeighbours()
     }
 
@@ -121,19 +138,13 @@ class PhotosViewModel(
                     Photo.Failed(Trouble.Unpaired)
                 } else {
                     val image =
-                        withContext(Dispatchers.IO) {
-                            fetched.mkdirs()
-                            val copy = File.createTempFile("photo", null, fetched)
-                            try {
-                                copy.outputStream().use { out ->
-                                    api.download(file.folder + entry.name, out) { done, total ->
-                                        show(entry, Photo.Loading(done, total))
-                                    }
+                        copies.withCopy { copy ->
+                            copy.outputStream().use { out ->
+                                api.download(file.folder + entry.name, out) { done, total ->
+                                    show(entry, Photo.Loading(done, total))
                                 }
-                                decodePhoto(copy)
-                            } finally {
-                                copy.delete()
                             }
+                            decodePhoto(copy)
                         }
                     if (image == null) Photo.Failed(Trouble.Unsupported) else Photo.Shown(image.asImageBitmap())
                 }
@@ -153,7 +164,7 @@ class PhotosViewModel(
             viewModelFactory {
                 initializer {
                     val app = this[APPLICATION_KEY] as MainApplication
-                    PhotosViewModel(app, app.container.servers, file)
+                    PhotosViewModel(app, app.container.servers, app.container.viewedCopies, file)
                 }
             }
     }

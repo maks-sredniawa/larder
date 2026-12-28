@@ -179,6 +179,17 @@
     <string name="viewer_problem_body">Spróbuj ponownie. Jeśli to nie pomoże, pobierz plik.</string>
     <string name="viewer_problem_detail">Szczegóły: %1$s</string>
     <string name="viewer_metered_body">Odtworzenie całości zużyje %1$s.</string>
+    <string name="viewer_zoom_in">Powiększ</string>
+    <string name="viewer_zoom_out">Pomniejsz</string>
+    <string name="viewer_zoom_state">Powiększenie %1$d%%</string>
+    <string name="viewer_move_left">Przesuń w lewo</string>
+    <string name="viewer_move_right">Przesuń w prawo</string>
+    <string name="viewer_move_up">Przesuń w górę</string>
+    <string name="viewer_move_down">Przesuń w dół</string>
+    <string name="viewer_show_hide">Pokaż lub ukryj przyciski</string>
+    <string name="viewer_no_sound">Ten telefon nie odtworzy dźwięku.</string>
+    <string name="viewer_metered_photo">Wyświetlenie tego zdjęcia zużyje %1$s.</string>
+    <string name="viewer_show">Pokaż</string>
     <string name="reach_title">Brak połączenia z %1$s</string>
     <string name="reach_body">Twoje pliki nadal są na komputerze. Zwykle chodzi o jedno z tych:</string>
     <string name="reach_tailscale">Tailscale jest wyłączony na tym telefonie</string>

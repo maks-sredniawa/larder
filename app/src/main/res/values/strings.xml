@@ -208,6 +208,17 @@
     <string name="viewer_problem_body">Try again. If it keeps failing, download it instead.</string>
     <string name="viewer_problem_detail">Details: %1$s</string>
     <string name="viewer_metered_body">Playing all of it uses %1$s.</string>
+    <string name="viewer_zoom_in">Zoom in</string>
+    <string name="viewer_zoom_out">Zoom out</string>
+    <string name="viewer_zoom_state">Zoom %1$d%%</string>
+    <string name="viewer_move_left">Move left</string>
+    <string name="viewer_move_right">Move right</string>
+    <string name="viewer_move_up">Move up</string>
+    <string name="viewer_move_down">Move down</string>
+    <string name="viewer_show_hide">Show or hide the controls</string>
+    <string name="viewer_no_sound">This phone can’t play the sound.</string>
+    <string name="viewer_metered_photo">Showing this photo uses %1$s.</string>
+    <string name="viewer_show">Show</string>
     <string name="reach_title">Can’t reach %1$s</string>
     <string name="reach_body">Your files are still on the computer. It is usually one of these:</string>
     <string name="reach_tailscale">Tailscale is off on this phone</string>

@@ -4,13 +4,17 @@ import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +23,8 @@ import androidx.compose.foundation.layout.areNavigationBarsVisible
 import androidx.compose.foundation.layout.areStatusBarsVisible
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +32,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -56,12 +63,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -80,6 +91,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.core.content.getSystemService
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -149,9 +161,16 @@ internal fun KeepBarInsets(content: @Composable () -> Unit) {
 /** With touch exploration nothing hides by itself: a control cannot be found once it is gone. */
 internal fun Context.exploresByTouch() = getSystemService<AccessibilityManager>()?.isTouchExplorationEnabled == true
 
+internal data class BarAction(
+    @DrawableRes val icon: Int,
+    @StringRes val label: Int,
+    val onClick: () -> Unit,
+)
+
 /**
  * What the viewer's screens share: the bar with the file's facts and Download, over [content].
  * [content] gets the download, for the pane that offers it instead of a file this phone cannot open.
+ * [notice] sits under the bar and gets the way to the file's sheet. [middle] floats in the room that is left, and learns how high that is.
  */
 @Composable
 internal fun ViewerShell(
@@ -161,7 +180,10 @@ internal fun ViewerShell(
     controlsShown: Boolean,
     onBack: () -> Unit,
     onOpenTransfers: () -> Unit,
-    onRotate: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    action: BarAction? = null,
+    notice: (@Composable (onDownload: () -> Unit) -> Unit)? = null,
+    middle: (@Composable (room: Dp) -> Unit)? = null,
     controls: (@Composable () -> Unit)? = null,
     content: @Composable (onDownload: () -> Unit) -> Unit,
 ) {
@@ -185,28 +207,63 @@ internal fun ViewerShell(
     LaunchedEffect(trouble) { if (trouble == Trouble.Unpaired) onBack() }
     SystemBars(shown = controlsShown)
 
-    val bar: @Composable () -> Unit = {
-        ViewerTopBar(
-            file = file,
-            onBack = onBack,
-            onDownload = if (trouble == Trouble.Gone) null else ({ sheet = true }),
-            onRotate = onRotate.takeIf { trouble == null },
-        )
-    }
+    val topFocus = remember { FocusRequester() }
+    val middleFocus = remember { FocusRequester() }
+    val bottomFocus = remember { FocusRequester() }
+    val belowContent =
+        when {
+            !controlsShown -> FocusRequester.Default
+            middle != null -> middleFocus
+            controls != null -> bottomFocus
+            else -> FocusRequester.Default
+        }
     val title = if (trouble == null) file.entry.name else troubleTitle(trouble, file, server)
     Surface(
         color = MaterialTheme.colorScheme.scrim,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxSize().semantics { paneTitle = title },
+        modifier = modifier.fillMaxSize().semantics { paneTitle = title },
     ) {
-        Box(Modifier.fillMaxSize()) {
-            content { download(file) }
-            Controls(controlsShown, Modifier.align(Alignment.TopCenter)) { bar() }
-            Column(Modifier.align(Alignment.BottomCenter)) {
+        // The controls lie over the content, where a search by direction would not find them.
+        Box(
+            Modifier.fillMaxSize().focusProperties {
+                up = if (controlsShown) topFocus else FocusRequester.Default
+                down = belowContent
+            },
+        ) { content { download(file) } }
+        Column(Modifier.fillMaxSize()) {
+            Controls(controlsShown, Modifier.withoutFade().focusRequester(topFocus).focusGroup()) {
+                TopArea {
+                    ViewerTopBar(
+                        file = file,
+                        onBack = onBack,
+                        onDownload = if (trouble == Trouble.Gone) null else ({ sheet = true }),
+                        action = action,
+                    )
+                    if (notice != null) notice { sheet = true }
+                }
+            }
+            BoxWithConstraints(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.weight(1f).fillMaxWidth().zIndex(1f),
+            ) {
+                if (middle != null) {
+                    val room = maxHeight + Spacing.section
+                    Controls(
+                        shown = controlsShown,
+                        modifier =
+                            Modifier
+                                .offset(y = Spacing.section / 2)
+                                .wrapContentHeight(unbounded = true)
+                                .focusRequester(middleFocus)
+                                .focusGroup(),
+                    ) { middle(room) }
+                }
                 val alone = controls == null || !controlsShown
                 val room = Modifier.windowInsetsPadding(barInsets.only(WindowInsetsSides.Bottom))
-                SnackbarHost(snackbar, if (alone) room else Modifier)
-                if (controls != null) Controls(controlsShown) { controls() }
+                SnackbarHost(snackbar, (if (alone) room else Modifier).align(Alignment.BottomCenter))
+            }
+            if (controls != null) {
+                Controls(controlsShown, Modifier.focusRequester(bottomFocus).focusGroup()) { controls() }
             }
         }
     }
@@ -229,18 +286,31 @@ private fun Controls(
     content: @Composable () -> Unit,
 ) = AnimatedVisibility(shown, modifier, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) { content() }
 
+@Composable
+private fun TopArea(content: @Composable ColumnScope.() -> Unit) {
+    val shade = shade
+    val fade = with(LocalDensity.current) { Spacing.section.toPx() }
+    Column(Modifier.background(topShade(shade, fade)).padding(bottom = Spacing.section), content = content)
+}
+
+/** What comes below may lie over the fade: on a low screen with large text there is no room to spare. */
+private fun Modifier.withoutFade() =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val height = (placeable.height - Spacing.section.roundToPx()).coerceAtLeast(0)
+        layout(placeable.width, height) { placeable.place(0, 0) }
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewerTopBar(
     file: OpenedFile,
     onBack: () -> Unit,
     onDownload: (() -> Unit)?,
-    onRotate: (() -> Unit)?,
+    action: BarAction?,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val fade = with(LocalDensity.current) { Spacing.section.toPx() }
-    val shade = shade
     TopAppBar(
         title = {
             Column {
@@ -265,9 +335,9 @@ private fun ViewerTopBar(
             }
         },
         actions = {
-            if (onRotate != null) {
-                IconButton(onClick = onRotate) {
-                    Icon(painterResource(R.drawable.ic_rotate), stringResource(R.string.viewer_rotate))
+            if (action != null) {
+                IconButton(onClick = action.onClick) {
+                    Icon(painterResource(action.icon), stringResource(action.label))
                 }
             }
             if (onDownload != null) {
@@ -285,7 +355,6 @@ private fun ViewerTopBar(
                 titleContentColor = colors.onSurface,
                 actionIconContentColor = colors.onSurface,
             ),
-        modifier = Modifier.background(topShade(shade, fade)).padding(bottom = Spacing.section),
     )
 }
 
@@ -343,39 +412,42 @@ private fun SystemBars(shown: Boolean) {
     }
 }
 
+internal enum class Wait { Short, Late, Slow }
+
+@Composable
+internal fun rememberWait(): Wait {
+    var wait by remember { mutableStateOf(Wait.Short) }
+    LaunchedEffect(Unit) {
+        delay(RING_AFTER_MS)
+        wait = Wait.Late
+        delay(SLOW_AFTER_MS - RING_AFTER_MS)
+        wait = Wait.Slow
+    }
+    return wait
+}
+
 /** Nothing for a moment, then a ring, then a word about the connection. */
 @Composable
 internal fun Waiting(
     slowText: String,
-    modifier: Modifier = Modifier,
     progress: Float? = null,
-    ringShown: Boolean = true,
+    wait: Wait = rememberWait(),
 ) {
-    var late by remember { mutableStateOf(false) }
-    var slow by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(RING_AFTER_MS)
-        late = true
-        delay(SLOW_AFTER_MS - RING_AFTER_MS)
-        slow = true
-    }
-    if (!late) return
+    if (wait == Wait.Short) return
     val loading = stringResource(R.string.viewer_loading)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        if (ringShown) {
-            Surface(color = shade, shape = CircleShape, modifier = Modifier.size(72.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    val ring = Modifier.size(48.dp).semantics { contentDescription = loading }
-                    if (progress == null) {
-                        CircularProgressIndicator(ring)
-                    } else {
-                        CircularProgressIndicator(progress = { progress }, ring)
-                    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(color = shade, shape = CircleShape, modifier = Modifier.size(72.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                val ring = Modifier.size(48.dp).semantics { contentDescription = loading }
+                if (progress == null) {
+                    CircularProgressIndicator(ring)
+                } else {
+                    CircularProgressIndicator(progress = { progress }, ring)
                 }
             }
         }
         Box(Modifier.padding(top = Spacing.base).announcedWhen(true)) {
-            if (slow) {
+            if (wait == Wait.Slow) {
                 Surface(color = shade, shape = MaterialTheme.shapes.medium) {
                     Text(
                         slowText,
@@ -387,6 +459,15 @@ internal fun Waiting(
             }
         }
     }
+}
+
+/** The word alone, while other controls stand where the ring would be. */
+@Composable
+internal fun SlowLine(
+    text: String,
+    wait: Wait,
+) = Box(Modifier.announcedWhen(true)) {
+    if (wait == Wait.Slow) Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
 }
 
 private const val RING_AFTER_MS = 300L
@@ -413,6 +494,9 @@ private fun troubleTitle(
     Trouble.Unpaired, is Trouble.Other -> stringResource(R.string.viewer_problem)
 }
 
+@Composable
+internal fun Modifier.belowBar() = windowInsetsPadding(barInsets).padding(top = topBarHeight())
+
 /** Below the bar, which stays: a pane has nothing to hide. */
 @Composable
 internal fun TroublePane(
@@ -425,8 +509,7 @@ internal fun TroublePane(
 ) {
     val title = troubleTitle(trouble, file, server)
     val icon = fileIcon(file.entry.name)
-    val belowBar = Modifier.windowInsetsPadding(barInsets).padding(top = topBarHeight())
-    Box(belowBar) {
+    Box(Modifier.belowBar()) {
         PaneFor(trouble, title, icon, file, server, onRetry, onBack, onDownload)
     }
 }
