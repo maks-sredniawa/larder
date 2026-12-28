@@ -62,6 +62,8 @@ class PlayerViewModel(
     private val context: Context,
     private val servers: Servers,
     private val file: OpenedFile,
+    /** Where it was when Android ended the app, or null when the user has just opened it. */
+    private val leftAt: Long?,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PlayerUiState(asksFirst = context.costsMobileData(file.entry.size)))
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -82,11 +84,11 @@ class PlayerViewModel(
 
     fun playAnyway() {
         _state.update { it.copy(asksFirst = false) }
-        open()
+        open(play = true)
     }
 
-    private fun open() {
-        _state.update { it.copy(waiting = true, wantsToPlay = true) }
+    private fun open(play: Boolean = leftAt == null) {
+        _state.update { it.copy(waiting = true, wantsToPlay = play) }
         viewModelScope.launch {
             val api = servers.connect(file.serverId)
             if (api == null) {
@@ -108,9 +110,9 @@ class PlayerViewModel(
                     .setSeekForwardIncrementMs(SKIP_MS)
                     .build()
             player.addListener(Watcher(player))
-            player.setMediaSource(source)
+            player.setMediaSource(source, leftAt ?: 0)
             player.prepare()
-            player.play()
+            player.playWhenReady = play
             _player.value = player
             while (true) {
                 delay(TICK_MS)
@@ -233,11 +235,14 @@ class PlayerViewModel(
         private const val SKIP_MS = 10_000L
         private const val TICK_MS = 250L
 
-        fun factory(file: OpenedFile): ViewModelProvider.Factory =
+        fun factory(
+            file: OpenedFile,
+            leftAt: Long?,
+        ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
                     val app = this[APPLICATION_KEY] as MainApplication
-                    PlayerViewModel(app, app.container.servers, file)
+                    PlayerViewModel(app, app.container.servers, file, leftAt)
                 }
             }
     }
