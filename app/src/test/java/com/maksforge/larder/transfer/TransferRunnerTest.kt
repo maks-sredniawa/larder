@@ -7,13 +7,16 @@ import com.maksforge.larder.server.PhoneIdentity
 import com.maksforge.larder.server.ServerApi
 import com.maksforge.larder.server.keyHash
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
@@ -49,6 +52,7 @@ class TransferRunnerTest {
     private lateinit var book: TransferBook
     private lateinit var runner: TransferRunner
     private var finished = 0
+    private var queued = 0
     private var woken = 0
     private var stillHeldUp = -1
     private var away = true
@@ -93,7 +97,7 @@ class TransferRunnerTest {
                     }
                 },
                 { finished++ },
-                wake = {},
+                wake = { queued++ },
                 wakeAfresh = { woken++ },
                 onFewerHeldUp = { stillHeldUp = it.size },
             )
@@ -256,6 +260,23 @@ class TransferRunnerTest {
             assertEquals(0, triesOfBig)
             runner.drain()
             assertEquals(TransferState.Done, book.now().first().state)
+        }
+
+    @Test
+    fun `opening the app during a background pass runs what the pass leaves held up`() =
+        runBlocking {
+            var opening: Job? = null
+            answer = {
+                opening = scope.launch(start = CoroutineStart.UNDISPATCHED) { runner.resume() }
+                response(201, saved)
+            }
+            phone.sources += mapOf("big" to "hello", "small" to "1")
+            runner.upload("s", emptyList(), listOf("big", "small"))
+            book.update(book.now().first().id) { it.copy(state = TransferState.Running) }
+            val before = queued
+            runner.drain { false }
+            checkNotNull(opening).join()
+            assertEquals(before + 1, queued)
         }
 
     @Test
