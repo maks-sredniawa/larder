@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.areNavigationBarsVisible
+import androidx.compose.foundation.layout.areStatusBarsVisible
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
@@ -201,11 +203,10 @@ internal fun ViewerShell(
             content { download(file) }
             Controls(controlsShown, Modifier.align(Alignment.TopCenter)) { bar() }
             Column(Modifier.align(Alignment.BottomCenter)) {
-                SnackbarHost(snackbar)
+                val alone = controls == null || !controlsShown
+                val room = Modifier.windowInsetsPadding(barInsets.only(WindowInsetsSides.Bottom))
+                SnackbarHost(snackbar, if (alone) room else Modifier)
                 if (controls != null) Controls(controlsShown) { controls() }
-                if (controls == null || !controlsShown) {
-                    Box(Modifier.windowInsetsPadding(barInsets.only(WindowInsetsSides.Bottom)))
-                }
             }
         }
     }
@@ -317,14 +318,17 @@ private fun topBarHeight(): Dp {
     return maxOf(TopAppBarDefaults.TopAppBarExpandedHeight, lines + Spacing.base)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SystemBars(shown: Boolean) {
     val activity = LocalActivity.current ?: return
     val view = LocalView.current
     val controller = remember(activity, view) { WindowCompat.getInsetsController(activity.window, view) }
-    // A window that turned with the phone, or comes back from the file picker, has its bars again.
+    // Android brings the bars back by itself: in a window that turned with the phone, sometimes just after they
+    // were hidden, and after the file picker.
+    val visible = WindowInsets.areStatusBarsVisible || WindowInsets.areNavigationBarsVisible
     val focused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(shown, focused) {
+    LaunchedEffect(shown, focused, visible) {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (shown) {
             controller.show(WindowInsetsCompat.Type.systemBars())
