@@ -35,6 +35,8 @@ data class Transfer(
     val reason: StopReason? = null,
     val stoppedAt: Long = 0,
     val unfinished: String? = null,
+    /** Android cut it off in the background, where it would only start from zero again and again. */
+    val needsOpenApp: Boolean = false,
 ) {
     val name get() = path.last()
     val folder get() = path.dropLast(1)

@@ -240,7 +240,7 @@ private fun AppNavigationBar(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val pending = transfers.count { it.isPending }
     val stopped = transfers.any { it.state == TransferState.Stopped }
-    val news = transfersNews(pending, stopped)
+    val news = transfersNews(transfers)
     NavigationBar {
         for (destination in TopLevelDestination.entries) {
             val label = stringResource(destination.label)

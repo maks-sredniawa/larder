@@ -50,7 +50,7 @@ class TransferRunnerTest {
     private lateinit var runner: TransferRunner
     private var finished = 0
     private var woken = 0
-    private var stillWaiting = -1
+    private var stillHeldUp = -1
     private var away = true
 
     @Before
@@ -95,7 +95,7 @@ class TransferRunnerTest {
                 { finished++ },
                 wake = {},
                 wakeAfresh = { woken++ },
-                onFewerWaiting = { stillWaiting = it.size },
+                onFewerHeldUp = { stillHeldUp = it.size },
             )
     }
 
@@ -205,16 +205,16 @@ class TransferRunnerTest {
                 listOf(TransferState.Waiting, TransferState.Waiting, TransferState.Stopped, TransferState.Done),
                 book.now().map { it.state },
             )
-            assertEquals(listOf("a", "b"), runner.waitingForServer().map { it.name })
+            assertEquals(listOf("a", "b"), runner.heldUp().map { it.name })
             runner.serverReached("s")
             assertEquals(0, woken)
             runner.serverReached("away")
             assertEquals(1, woken)
-            runner.cancel(runner.waitingForServer().first().id)
-            assertEquals(1, stillWaiting)
+            runner.cancel(runner.heldUp().first().id)
+            assertEquals(1, stillHeldUp)
             away = false
             runner.drain()
-            assertEquals(emptyList<Transfer>(), runner.waitingForServer())
+            assertEquals(emptyList<Transfer>(), runner.heldUp())
             assertEquals(TransferState.Done, book.now().first().state)
         }
 
@@ -224,17 +224,55 @@ class TransferRunnerTest {
             phone.sources += mapOf("a" to "hello", "b" to "world")
             runner.upload("away", emptyList(), listOf("a", "b"))
             runner.drain()
-            assertEquals(2, runner.waitingForServer().size)
+            assertEquals(2, runner.heldUp().size)
             away = false
             var waitingMeanwhile = -1
             answer = {
                 if (it.url.encodedPath.endsWith("/a")) {
-                    waitingMeanwhile = runBlocking { runner.waitingForServer().size }
+                    waitingMeanwhile = runBlocking { runner.heldUp().size }
                 }
                 response(201, saved)
             }
             runner.drain()
             assertEquals(0, waitingMeanwhile)
+        }
+
+    @Test
+    fun `a transfer cut off in the background runs again only once the app is open`() =
+        runBlocking {
+            var triesOfBig = 0
+            answer = {
+                if (it.url.encodedPath.endsWith("/big")) triesOfBig++
+                response(201, saved)
+            }
+            phone.sources += mapOf("big" to "hello", "small" to "1")
+            runner.upload("s", emptyList(), listOf("big", "small"))
+            val big = book.now().first().id
+            book.update(big) { it.copy(state = TransferState.Running) }
+            runner.drain { false }
+            assertEquals(listOf(TransferState.Waiting, TransferState.Done), book.now().map { it.state })
+            runner.drain { false }
+            assertEquals(listOf(big), runner.heldUp().map { it.id })
+            assertEquals(0, triesOfBig)
+            runner.drain()
+            assertEquals(TransferState.Done, book.now().first().state)
+        }
+
+    @Test
+    fun `a server that answers again is used in the pass that gave it up`() =
+        runBlocking {
+            phone.sources += mapOf("a" to "hello", "b" to "world")
+            runner.upload("away", emptyList(), listOf("a"))
+            runner.upload("s", emptyList(), listOf("b"))
+            answer = {
+                if (it.url.encodedPath.endsWith("/b")) {
+                    away = false
+                    runBlocking { runner.serverReached("away") }
+                }
+                response(201, saved)
+            }
+            runner.drain()
+            assertEquals(listOf(TransferState.Done, TransferState.Done), book.now().map { it.state })
         }
 
     @Test

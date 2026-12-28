@@ -24,7 +24,9 @@ import com.maksforge.larder.MainActivity
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
@@ -39,15 +41,23 @@ class TransferWorker(
 
     override suspend fun doWork(): Result {
         if (isRetry && runner.transfers.first().none { it.isPending }) return Result.success()
-        showWaiting(applicationContext, emptyList())
+        showHeldUp(applicationContext, emptyList())
         coroutineScope {
-            val notifier = launch { keepNotificationCurrent() }
-            runner.drain()
+            var inForeground = enterForeground()
+            val notifier =
+                launch {
+                    while (!inForeground) {
+                        delay(ENTER_AGAIN_MS)
+                        inForeground = enterForeground()
+                    }
+                    keepNotificationCurrent()
+                }
+            runner.drain { inForeground }
             notifier.cancel()
         }
-        val waiting = runner.waitingForServer()
-        showWaiting(applicationContext, waiting)
-        if (waiting.isEmpty()) return Result.success()
+        val heldUp = runner.heldUp()
+        showHeldUp(applicationContext, heldUp)
+        if (heldUp.none { it.waitsForServer }) return Result.success()
         if (isRetry) return Result.retry()
         retryLater(applicationContext)
         return Result.success()
@@ -55,10 +65,17 @@ class TransferWorker(
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo()
 
+    /** Android 12+ refuses this until the app is opened. Until then a transfer is cut off after some ten minutes. */
+    private suspend fun enterForeground(): Boolean =
+        try {
+            setForeground(foregroundInfo())
+            true
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            false
+        }
+
     private suspend fun keepNotificationCurrent() {
-        // Android 12+ refuses a foreground start from the background. The transfer then runs as plain
-        // work, which is still better than not running.
-        if (runCatching { setForeground(foregroundInfo()) }.isFailure) return
         val manager = applicationContext.getSystemService<NotificationManager>() ?: return
         while (true) {
             delay(NOTIFY_EVERY_MS)
@@ -97,7 +114,8 @@ class TransferWorker(
     companion object {
         private const val CHANNEL = "transfers"
         private const val NOTIFICATION_ID = 1
-        private const val WAITING_ID = 2
+        private const val HELD_UP_ID = 2
+        private const val ENTER_AGAIN_MS = 3_000L
         private const val RETRY = "retry"
         private const val RETRY_MINUTES = 10L
         private const val NOTIFY_EVERY_MS = 1_000L
@@ -134,27 +152,30 @@ class TransferWorker(
                 .enqueueUniqueWork("transfers-retry", ExistingWorkPolicy.REPLACE, request)
         }
 
-        /** Takes the notification away when nothing is [waiting]. */
-        suspend fun showWaiting(
+        /** Takes the notification away when nothing is [heldUp]. */
+        suspend fun showHeldUp(
             appContext: Context,
-            waiting: List<Transfer>,
+            heldUp: List<Transfer>,
         ) {
             val context = ContextCompat.getContextForLanguage(appContext)
             val manager = context.getSystemService<NotificationManager>() ?: return
-            if (waiting.isEmpty()) return manager.cancel(WAITING_ID)
+            if (heldUp.isEmpty()) return manager.cancel(HELD_UP_ID)
             val servers =
                 (appContext.applicationContext as MainApplication)
                     .container.servers.book.servers
                     .first()
-            val names = servers.filter { server -> waiting.any { it.serverId == server.id } }.map { it.name }
+            val names = servers.filter { server -> heldUp.any { it.serverId == server.id } }.map { it.name }
+            val needOpenApp = heldUp.count { it.needsOpenApp }
+            val title = if (needOpenApp > 0) R.plurals.transfers_need_app else R.plurals.uploads_waiting
+            val count = if (needOpenApp > 0) needOpenApp else heldUp.size
             createChannel(context)
             manager.notify(
-                WAITING_ID,
+                HELD_UP_ID,
                 NotificationCompat
                     .Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(
-                        context.resources.getQuantityString(R.plurals.uploads_waiting, waiting.size, waiting.size),
+                        context.resources.getQuantityString(title, count, count),
                     ).setContentText(names.joinToString())
                     .setContentIntent(openTransfers(context))
                     .setOnlyAlertOnce(true)

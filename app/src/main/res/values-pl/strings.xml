@@ -222,6 +222,7 @@
     <string name="transfers_all_done">Wszystko gotowe</string>
     <string name="transfers_some_stopped">Niektóre transfery zatrzymane</string>
     <string name="transfers_left_some_stopped">%1$s, niektóre zatrzymane</string>
+    <string name="transfers_left_waiting">%1$s, oczekiwanie na serwer</string>
     <string name="transfers_clear">Wyczyść</string>
     <string name="transfers_to">Do %1$s · %2$s z %3$s</string>
     <string name="transfers_from">Z %1$s · %2$s z %3$s</string>
@@ -256,5 +257,11 @@
         <item quantity="few">%1$d pliki czekają na serwer</item>
         <item quantity="many">%1$d plików czeka na serwer</item>
         <item quantity="other">%1$d pliku czeka na serwer</item>
+    </plurals>
+    <plurals name="transfers_need_app">
+        <item quantity="one">Otwórz Larder, aby dokończyć %1$d transfer</item>
+        <item quantity="few">Otwórz Larder, aby dokończyć %1$d transfery</item>
+        <item quantity="many">Otwórz Larder, aby dokończyć %1$d transferów</item>
+        <item quantity="other">Otwórz Larder, aby dokończyć %1$d transferu</item>
     </plurals>
 </resources>
