@@ -5,7 +5,7 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: 27 December 2026_
+_Last updated: 28 December 2026_
 
 Larder is an Android app that opens a folder on a computer you own, through the Larder server you run
 there. This policy describes what the app does with your files and information.
@@ -34,13 +34,18 @@ you download is saved in your phone's Downloads folder, or where you choose on A
 Looking at a photo or playing a video or a recording does not save it: it comes from the server while you
 watch, and the app keeps no copy.
 
+When you share something to Larder from another app, the app first copies it into its own private storage,
+because Android lets it read the original only for a moment. The copy is deleted once it is uploaded or you
+cancel the upload.
+
 ## What the app can access, and why
 
 - **Network access**, to reach your paired servers. The app also checks whether you are on mobile data, to
   tell you before a large download or video.
 - **The camera**, only while you scan a pairing code. The picture is read on your phone and not kept. You
   can paste the link instead.
-- **Photos and files you choose**, through Android's own pickers. The app cannot see the rest.
+- **Photos and files you choose**, through Android's own pickers or by sharing them to Larder from another
+  app. The app cannot see the rest.
 - **Notifications**, to show the progress of a transfer.
 - **Google Play billing.** Lets the app ask the Google Play app for the price of a tip and open its
   payment sheet. It gives the app nothing about you. The billing library is Google's, and it sends usage
