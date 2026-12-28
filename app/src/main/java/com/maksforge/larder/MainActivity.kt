@@ -28,20 +28,22 @@ import com.maksforge.larder.theme.AppTheme
  */
 class MainActivity : AppCompatActivity() {
     private var pairingLink by mutableStateOf<String?>(null)
+    private var openTransfers by mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takePairingLink(intent)
+        take(intent)
     }
 
-    private fun takePairingLink(intent: Intent) {
+    private fun take(intent: Intent) {
+        if (intent.getBooleanExtra(OPEN_TRANSFERS, false)) openTransfers = true
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         if (PairingLink.parse(link) != null) pairingLink = link
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) takePairingLink(intent)
+        if (savedInstanceState == null) take(intent)
 
         val app = application as MainApplication
 
@@ -79,9 +81,18 @@ class MainActivity : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    MainNavigation(pairingLink = pairingLink, onPairingLinkOpened = { pairingLink = null })
+                    MainNavigation(
+                        pairingLink = pairingLink,
+                        onPairingLinkOpened = { pairingLink = null },
+                        openTransfers = openTransfers,
+                        onTransfersOpened = { openTransfers = false },
+                    )
                 }
             }
         }
+    }
+
+    companion object {
+        const val OPEN_TRANSFERS = "com.maksforge.larder.OPEN_TRANSFERS"
     }
 }

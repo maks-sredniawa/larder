@@ -46,6 +46,7 @@ class TransferRunner(
     private val onFinished: suspend () -> Unit,
     private val wake: () -> Unit,
     private val wakeAfresh: () -> Unit,
+    private val onFewerWaiting: suspend (stillWaiting: List<Transfer>) -> Unit,
 ) {
     val transfers = book.transfers
 
@@ -56,6 +57,9 @@ class TransferRunner(
     val changes: SharedFlow<FolderChange> = _changes.asSharedFlow()
 
     private val draining = Mutex()
+
+    /** Not tried again until the next [drain]. */
+    private val outOfReach = mutableSetOf<String>()
 
     @Volatile private var running: Pair<String, Job>? = null
 
@@ -133,6 +137,7 @@ class TransferRunner(
             }
             running?.takeIf { (id, _) -> dropped.any { it.id == id } }?.second?.cancelAndJoin()
             dropped.flatMap { listOfNotNull(it.unfinishedPlace, it.unfinished) }.forEach(files::discard)
+            if (dropped.any { it.waitsForServer }) onFewerWaiting(waitingForServer())
         }
 
     /** A force-stop cancels the worker for good, so opening the app is what picks its transfers up. */
@@ -140,13 +145,23 @@ class TransferRunner(
         if (!draining.isLocked && book.now().any { it.isPending }) wakeAfresh()
     }
 
+    /** The server answered, so what waits for it need not wait for the next try. */
+    suspend fun serverReached(serverId: String) {
+        if (!draining.isLocked && book.now().any { it.serverId == serverId && it.waitsForServer }) wakeAfresh()
+    }
+
+    suspend fun waitingForServer() = book.now().filter { it.waitsForServer }
+
+    /** Returns with the uploads whose server is out of reach still waiting. */
     suspend fun drain() =
         draining.withLock {
+            outOfReach.clear()
             book.edit { all ->
                 all.map { if (it.state == TransferState.Running) it.copy(state = TransferState.Waiting) else it }
             }
             while (true) {
-                val next = book.now().firstOrNull { it.state == TransferState.Waiting } ?: break
+                val next =
+                    book.now().firstOrNull { it.state == TransferState.Waiting && it.serverId !in outOfReach } ?: break
                 runOne(next)
             }
         }
@@ -166,7 +181,7 @@ class TransferRunner(
                         throw e
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive()
-                        stop(transfer, reasonFor(e, transfer.kind))
+                        stop(transfer, reasonFor(e, transfer.kind), outOfReach = e is ServerUnreachable && !e.otherKey)
                     }
                 }
             // Before the claim, so a cancel finds either the transfer still in the book or its job here.
@@ -247,15 +262,21 @@ class TransferRunner(
     private suspend fun stop(
         transfer: Transfer,
         reason: StopReason,
+        outOfReach: Boolean = false,
     ) {
         val reached = _progress.value?.takeIf { it.id == transfer.id }?.done ?: 0
         val hopeless = reason == StopReason.LostServer || reason == StopReason.Revoked
+        if (outOfReach) this.outOfReach += transfer.serverId
         val places = mutableListOf<String>()
         book.edit { all ->
             all.map {
                 val waitsInVain =
                     hopeless && it.serverId == transfer.serverId && it.state == TransferState.Waiting
                 if (it.id != transfer.id && !waitsInVain) return@map it
+                val begun = it.id == transfer.id && reached > 0
+                if (outOfReach && it.kind == TransferKind.Upload && !begun) {
+                    return@map it.copy(state = TransferState.Waiting, reason = reason)
+                }
                 it.unfinishedPlace?.let(places::add)
                 it.copy(
                     state = TransferState.Stopped,
@@ -312,5 +333,8 @@ class TransferRunner(
 /** The place the user chose for a download that did not get there, where at most a placeholder is. */
 private val Transfer.unfinishedPlace
     get() = localUri.takeIf { kind == TransferKind.Download && state != TransferState.Done }
+
+/** An upload that found its server out of reach before anything was sent. */
+val Transfer.waitsForServer get() = state == TransferState.Waiting && reason == StopReason.LostServer
 
 val Transfer.isPending get() = state == TransferState.Waiting || state == TransferState.Running

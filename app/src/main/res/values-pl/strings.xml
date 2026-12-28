@@ -225,6 +225,7 @@
     <string name="transfers_clear">Wyczyść</string>
     <string name="transfers_to">Do %1$s · %2$s z %3$s</string>
     <string name="transfers_from">Z %1$s · %2$s z %3$s</string>
+    <string name="transfers_waiting_for">Czeka na serwer %1$s</string>
     <string name="transfers_uploaded">Przesłano · %1$s</string>
     <string name="transfers_saved">Zapisano · %1$s</string>
     <string name="transfers_start_again">Zacznij od nowa</string>
@@ -249,5 +250,11 @@
         <item quantity="few">Rozpoczęto przesyłanie %1$d plików</item>
         <item quantity="many">Rozpoczęto przesyłanie %1$d plików</item>
         <item quantity="other">Rozpoczęto przesyłanie %1$d pliku</item>
+    </plurals>
+    <plurals name="uploads_waiting">
+        <item quantity="one">%1$d plik czeka na serwer</item>
+        <item quantity="few">%1$d pliki czekają na serwer</item>
+        <item quantity="many">%1$d plików czeka na serwer</item>
+        <item quantity="other">%1$d pliku czeka na serwer</item>
     </plurals>
 </resources>

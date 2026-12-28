@@ -50,6 +50,8 @@ class TransferRunnerTest {
     private lateinit var runner: TransferRunner
     private var finished = 0
     private var woken = 0
+    private var stillWaiting = -1
+    private var away = true
 
     @Before
     fun start() {
@@ -71,15 +73,29 @@ class TransferRunnerTest {
         store = HookedStore(PreferenceDataStoreFactory.create(scope = scope) { file })
         book = TransferBook(store)
         val identity = PhoneIdentity(phoneKey.keyPair.private, phoneKey.certificate)
-        val api = ServerApi(listOf("127.0.0.1:${server.port}"), serverKey.certificate.keyHash(), identity)
+        val address = listOf("127.0.0.1:${server.port}")
+        val api = ServerApi(address, serverKey.certificate.keyHash(), identity)
         runner =
             TransferRunner(
                 book,
                 phone,
-                { id -> api.also { check(id != "broken") } },
+                { id ->
+                    check(id != "broken")
+                    when {
+                        id == "away" && away ->
+                            ServerApi(
+                                listOf("127.0.0.1:1"),
+                                serverKey.certificate.keyHash(),
+                                identity,
+                            )
+                        id == "imposter" -> ServerApi(address, phoneKey.certificate.keyHash(), identity)
+                        else -> api
+                    }
+                },
                 { finished++ },
                 wake = {},
                 wakeAfresh = { woken++ },
+                onFewerWaiting = { stillWaiting = it.size },
             )
     }
 
@@ -174,6 +190,44 @@ class TransferRunnerTest {
             runner.startAgain(book.now().single().id)
             runner.drain()
             assertEquals(TransferState.Done, book.now().single().state)
+        }
+
+    @Test
+    fun `uploads wait for a server out of reach, once each pass, and downloads stop`() =
+        runBlocking {
+            phone.sources += mapOf("a" to "hello", "b" to "world")
+            runner.upload("away", emptyList(), listOf("a", "b"))
+            runner.download("away", listOf("c.txt"), 5, null)
+            runner.upload("s", emptyList(), listOf("a"))
+            answer = { response(201, saved) }
+            withTimeout(30_000) { runner.drain() }
+            assertEquals(
+                listOf(TransferState.Waiting, TransferState.Waiting, TransferState.Stopped, TransferState.Done),
+                book.now().map { it.state },
+            )
+            assertEquals(listOf("a", "b"), runner.waitingForServer().map { it.name })
+            runner.serverReached("s")
+            assertEquals(0, woken)
+            runner.serverReached("away")
+            assertEquals(1, woken)
+            runner.cancel(runner.waitingForServer().first().id)
+            assertEquals(1, stillWaiting)
+            away = false
+            runner.drain()
+            assertEquals(emptyList<Transfer>(), runner.waitingForServer())
+            assertEquals(TransferState.Done, book.now().first().state)
+        }
+
+    @Test
+    fun `another server at the address stops an upload instead of leaving it waiting`() =
+        runBlocking {
+            phone.sources["a"] = "hello"
+            runner.upload("imposter", emptyList(), listOf("a"))
+            runner.drain()
+            assertEquals(
+                TransferState.Stopped to StopReason.LostServer,
+                book.now().single().let { it.state to it.reason },
+            )
         }
 
     @Test

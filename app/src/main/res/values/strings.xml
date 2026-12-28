@@ -255,6 +255,7 @@
     <string name="transfers_clear">Clear</string>
     <string name="transfers_to">To %1$s · %2$s of %3$s</string>
     <string name="transfers_from">From %1$s · %2$s of %3$s</string>
+    <string name="transfers_waiting_for">Waiting for %1$s</string>
     <string name="transfers_uploaded">Uploaded · %1$s</string>
     <string name="transfers_saved">Saved · %1$s</string>
     <string name="transfers_start_again">Start again</string>
@@ -275,5 +276,9 @@
     <plurals name="uploads_started">
         <item quantity="one">%1$d upload started</item>
         <item quantity="other">%1$d uploads started</item>
+    </plurals>
+    <plurals name="uploads_waiting">
+        <item quantity="one">%1$d upload is waiting for the server</item>
+        <item quantity="other">%1$d uploads are waiting for the server</item>
     </plurals>
 </resources>
