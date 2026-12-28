@@ -233,6 +233,7 @@ class FilesViewModel(
             val status = api.status()
             view.update { it.copy(statuses = it.statuses + (server.id to status)) }
             servers.book.markReached(server.id, System.currentTimeMillis())
+            transfers.serverReached(server.id)
             Pane.Listing(entries)
         } catch (e: ServerRefusal) {
             when (e.code) {

@@ -51,6 +51,7 @@ import com.maksforge.larder.transfer.TransferState
 import com.maksforge.larder.transfer.isPending
 import com.maksforge.larder.transfer.mimeTypeOf
 import com.maksforge.larder.transfer.percent
+import com.maksforge.larder.transfer.waitsForServer
 import com.maksforge.larder.ui.common.EmptyState
 import com.maksforge.larder.ui.common.EntryRow
 import com.maksforge.larder.ui.common.SectionHeader
@@ -224,11 +225,18 @@ private fun PendingRow(
     EntryRow(
         name = transfer.name,
         detail =
-            if (progress == null) {
-                stringResource(R.string.files_waiting)
-            } else {
-                stringResource(direction, serverName, context.sizeText(progress.done), context.sizeText(progress.total))
+            when {
+                progress != null ->
+                    stringResource(
+                        direction,
+                        serverName,
+                        context.sizeText(progress.done),
+                        context.sizeText(progress.total),
+                    )
+                transfer.waitsForServer -> stringResource(R.string.transfers_waiting_for, serverName)
+                else -> stringResource(R.string.files_waiting)
             },
+        detailColor = if (transfer.waitsForServer) colors.tertiary else colors.onSurfaceVariant,
         tile = {
             if (progress != null) {
                 Tile(transfer.icon(), colors.primaryContainer, colors.onPrimaryContainer, transfer.direction())

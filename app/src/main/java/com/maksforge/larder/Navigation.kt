@@ -116,6 +116,8 @@ private fun rememberInsetsDecorator(insets: PaddingValues): NavEntryDecorator<Na
 fun MainNavigation(
     pairingLink: String?,
     onPairingLinkOpened: () -> Unit,
+    openTransfers: Boolean,
+    onTransfersOpened: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val backStack = rememberNavBackStack(Files)
@@ -126,6 +128,13 @@ fun MainNavigation(
             backStack.showTopLevel(TopLevelDestination.FilesTab)
             backStack.add(PairServer(pairingLink, askFirst = true))
             onPairingLinkOpened()
+        }
+    }
+
+    LaunchedEffect(openTransfers) {
+        if (openTransfers) {
+            backStack.showTopLevel(TopLevelDestination.TransfersTab)
+            onTransfersOpened()
         }
     }
 

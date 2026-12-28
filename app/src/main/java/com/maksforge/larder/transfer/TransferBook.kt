@@ -62,7 +62,7 @@ class TransferBook(
             all.map {
                 if (it.id != id || it.state != TransferState.Waiting) return@map it
                 claimed = true
-                it.copy(state = TransferState.Running)
+                it.copy(state = TransferState.Running, reason = null)
             }
         }
         return claimed
