@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 data class Progress(
     val id: String,
@@ -46,7 +47,7 @@ class TransferRunner(
     private val onFinished: suspend () -> Unit,
     private val wake: () -> Unit,
     private val wakeAfresh: () -> Unit,
-    private val onFewerWaiting: suspend (stillWaiting: List<Transfer>) -> Unit,
+    private val onFewerHeldUp: suspend (stillHeldUp: List<Transfer>) -> Unit,
 ) {
     val transfers = book.transfers
 
@@ -59,7 +60,7 @@ class TransferRunner(
     private val draining = Mutex()
 
     /** Not tried again until the next [drain]. */
-    private val outOfReach = mutableSetOf<String>()
+    private val outOfReach = ConcurrentHashMap.newKeySet<String>()
 
     @Volatile private var running: Pair<String, Job>? = null
 
@@ -101,6 +102,7 @@ class TransferRunner(
                 state = TransferState.Waiting,
                 reason = null,
                 stoppedAt = 0,
+                needsOpenApp = false,
                 localUri = chosen ?: it.localUri,
             )
         }
@@ -137,7 +139,7 @@ class TransferRunner(
             }
             running?.takeIf { (id, _) -> dropped.any { it.id == id } }?.second?.cancelAndJoin()
             dropped.flatMap { listOfNotNull(it.unfinishedPlace, it.unfinished) }.forEach(files::discard)
-            if (dropped.any { it.waitsForServer }) onFewerWaiting(waitingForServer())
+            if (dropped.any { it.isHeldUp } && !draining.isLocked) onFewerHeldUp(heldUp())
         }
 
     /** A force-stop cancels the worker for good, so opening the app is what picks its transfers up. */
@@ -147,21 +149,34 @@ class TransferRunner(
 
     /** The server answered, so what waits for it need not wait for the next try. */
     suspend fun serverReached(serverId: String) {
+        outOfReach -= serverId
         if (!draining.isLocked && book.now().any { it.serverId == serverId && it.waitsForServer }) wakeAfresh()
     }
 
-    suspend fun waitingForServer() = book.now().filter { it.waitsForServer }
+    suspend fun heldUp() = book.now().filter { it.isHeldUp }
 
-    /** Returns with the uploads whose server is out of reach still waiting. */
-    suspend fun drain() =
+    /** Leaves behind what is [heldUp]. Without [inForeground], Android may end this at any moment. */
+    suspend fun drain(inForeground: () -> Boolean = { true }) =
         draining.withLock {
             outOfReach.clear()
             book.edit { all ->
-                all.map { if (it.isPending) it.copy(state = TransferState.Waiting, reason = null) else it }
+                all.map {
+                    val cutOff = it.state == TransferState.Running
+                    if (!it.isPending) return@map it
+                    it.copy(
+                        state = TransferState.Waiting,
+                        reason = null,
+                        needsOpenApp = !inForeground() && (cutOff || it.needsOpenApp),
+                    )
+                }
             }
             while (true) {
                 val next =
-                    book.now().firstOrNull { it.state == TransferState.Waiting && it.serverId !in outOfReach } ?: break
+                    book.now().firstOrNull {
+                        it.state == TransferState.Waiting &&
+                            it.serverId !in outOfReach &&
+                            (!it.needsOpenApp || inForeground())
+                    } ?: break
                 runOne(next)
             }
         }
@@ -336,5 +351,7 @@ private val Transfer.unfinishedPlace
 
 /** An upload that found its server out of reach before anything was sent. */
 val Transfer.waitsForServer get() = state == TransferState.Waiting && reason == StopReason.LostServer
+
+val Transfer.isHeldUp get() = waitsForServer || (state == TransferState.Waiting && needsOpenApp)
 
 val Transfer.isPending get() = state == TransferState.Waiting || state == TransferState.Running

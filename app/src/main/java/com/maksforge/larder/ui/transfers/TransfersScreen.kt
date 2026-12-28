@@ -143,7 +143,7 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
 private fun Title(transfers: List<Transfer>) {
     val title = stringResource(R.string.tab_transfers)
     val news =
-        transfersNews(transfers.count { it.isPending }, transfers.any { it.state == TransferState.Stopped })
+        transfersNews(transfers)
             ?: stringResource(R.string.transfers_all_done).takeIf { transfers.isNotEmpty() }
     Text(
         title,
@@ -157,12 +157,13 @@ private fun Title(transfers: List<Transfer>) {
 
 /** The state of the queue in words, or null when nothing is left to say. */
 @Composable
-fun transfersNews(
-    pending: Int,
-    stopped: Boolean,
-): String? {
+fun transfersNews(transfers: List<Transfer>): String? {
+    val pending = transfers.count { it.isPending }
+    val stopped = transfers.any { it.state == TransferState.Stopped }
+    val waiting = transfers.any { it.waitsForServer } && transfers.none { it.state == TransferState.Running }
     val left = if (pending > 0) pluralStringResource(R.plurals.transfers_left, pending, pending) else null
     return when {
+        !stopped && waiting && left != null -> stringResource(R.string.transfers_left_waiting, left)
         !stopped -> left
         left == null -> stringResource(R.string.transfers_some_stopped)
         else -> stringResource(R.string.transfers_left_some_stopped, left)

@@ -43,7 +43,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) take(intent)
+        // From Recents, Android delivers the intent that first opened the app once more.
+        val isRepeat = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !isRepeat) take(intent)
 
         val app = application as MainApplication
 

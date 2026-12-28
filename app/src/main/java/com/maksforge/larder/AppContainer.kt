@@ -52,7 +52,7 @@ class AppContainer(
             onFinished = preferences::countTransfer,
             wake = { TransferWorker.start(appContext) },
             wakeAfresh = { TransferWorker.startAfresh(appContext) },
-            onFewerWaiting = { TransferWorker.showWaiting(appContext, it) },
+            onFewerHeldUp = { TransferWorker.showHeldUp(appContext, it) },
         )
     }
 

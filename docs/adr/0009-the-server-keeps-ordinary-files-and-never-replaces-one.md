@@ -32,7 +32,8 @@ no fault in the app may destroy one.
 - Larder is one copy, not a backup. The owner still needs a second copy of anything that matters.
 - An upload that finds the server out of reach waits and tries again by itself: when Larder is opened, when the
   server answers, and from time to time in the background. One that has begun stops and asks, because starting
-  again from zero costs data.
+  again from zero costs data. For the same reason one that Android cuts off in the background is not tried there again,
+  and carries on when Larder is opened.
 - An interrupted upload starts again from zero. When the address dies under it, the app first looks whether the
   file arrived, then sends it again through an address that answers. Resuming comes with automatic photo backup, where
   large videos make it matter.
