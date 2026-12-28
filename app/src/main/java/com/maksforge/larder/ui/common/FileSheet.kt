@@ -118,7 +118,8 @@ fun DownloadOffer(
     size: Long,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
-) = Column(modifier.fillMaxWidth()) {
+    alignment: Alignment.Horizontal = Alignment.Start,
+) = Column(modifier.fillMaxWidth(), horizontalAlignment = alignment) {
     val asksWhere = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
     Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.file_download)) }
     Text(

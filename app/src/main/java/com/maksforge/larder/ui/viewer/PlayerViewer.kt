@@ -59,14 +59,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -86,8 +89,10 @@ internal fun PlayerViewer(
     file: OpenedFile,
     onBack: () -> Unit,
     onOpenTransfers: () -> Unit,
-    viewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.factory(file), extras = appViewModelExtras()),
 ) {
+    var leftAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val viewModel: PlayerViewModel =
+        viewModel(factory = PlayerViewModel.factory(file, leftAt), extras = appViewModelExtras())
     val state by viewModel.state.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
@@ -113,6 +118,9 @@ internal fun PlayerViewer(
         }
     }
 
+    LifecycleResumeEffect(viewModel) {
+        onPauseOrDispose { leftAt = viewModel.state.value.positionMs }
+    }
     LifecycleStartEffect(viewModel) {
         onStopOrDispose { if (activity?.isChangingConfigurations != true) viewModel.pause() }
     }
@@ -426,7 +434,11 @@ private fun RoundButton(
     shape = CircleShape,
     color = color,
     contentColor = if (enabled) contentColor else MaterialTheme.colorScheme.outline,
-    modifier = Modifier.size(size).semantics { contentDescription = label },
+    modifier =
+        Modifier.size(size).semantics {
+            contentDescription = label
+            role = Role.Button
+        },
 ) {
     Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(iconSize)) }
 }

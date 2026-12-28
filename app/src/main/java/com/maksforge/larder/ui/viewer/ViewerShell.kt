@@ -461,7 +461,7 @@ private fun PaneFor(
                 colors.onSecondaryContainer,
                 title,
                 stringResource(R.string.viewer_other_app),
-            ) { DownloadOffer(file.entry.size, onDownload) }
+            ) { DownloadOffer(file.entry.size, onDownload, alignment = Alignment.CenterHorizontally) }
         is Trouble.Other ->
             ProblemPane(
                 icon,
