@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
@@ -38,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.maksforge.larder.R
 import com.maksforge.larder.server.ServerStatus
@@ -147,6 +150,22 @@ fun NewFolderDialog(
     var name by rememberSaveable { mutableStateOf("") }
     var problem by rememberSaveable { mutableStateOf<FolderProblem?>(null) }
     var busy by remember { mutableStateOf(false) }
+
+    fun create() {
+        val wanted = name.trim()
+        if (wanted.isEmpty() || busy) return
+        if ('/' in wanted || wanted == "." || wanted == "..") {
+            problem = FolderProblem.NotAllowed
+        } else {
+            busy = true
+            onCreate(wanted) {
+                // The dialog can still take a press while it closes, and the new folder may be the open one by then.
+                busy = it == null
+                problem = it
+                if (it == null) onDismiss()
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_folder)) },
@@ -158,6 +177,8 @@ fun NewFolderDialog(
                     problem = null
                 },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { create() }),
                 label = { Text(stringResource(R.string.folder_name)) },
                 isError = problem != null,
                 supportingText = {
@@ -176,19 +197,7 @@ fun NewFolderDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && !busy,
-                onClick = {
-                    val wanted = name.trim()
-                    if ('/' in wanted || wanted == "." || wanted == "..") {
-                        problem = FolderProblem.NotAllowed
-                    } else {
-                        busy = true
-                        onCreate(wanted) {
-                            busy = false
-                            problem = it
-                            if (it == null) onDismiss()
-                        }
-                    }
-                },
+                onClick = ::create,
             ) { Text(stringResource(R.string.action_create)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
