@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.media.ServerFileSource
 import com.maksforge.larder.media.Trouble
+import com.maksforge.larder.media.alwaysHasPicture
 import com.maksforge.larder.media.troubleOf
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.Servers
@@ -199,7 +200,7 @@ class PlayerViewModel(
         /** Without a decoder for the picture the player would go on with the sound alone and report nothing. */
         override fun onTracksChanged(tracks: Tracks) {
             if (tracks.isEmpty) return
-            val picture = tracks.containsType(C.TRACK_TYPE_VIDEO)
+            val picture = tracks.containsType(C.TRACK_TYPE_VIDEO) || alwaysHasPicture(file.entry.name)
             val pictureDecodes = tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)
             val soundDecodes = tracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)
             _state.update {
