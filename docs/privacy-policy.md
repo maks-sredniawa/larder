@@ -41,7 +41,7 @@ cancel the upload.
 ## What the app can access, and why
 
 - **Network access**, to reach your paired servers. The app also checks whether you are on mobile data, to
-  tell you before a large download or video.
+  tell you before a large download, a large upload shared from another app, or a video.
 - **The camera**, only while you scan a pairing code. The picture is read on your phone and not kept. You
   can paste the link instead.
 - **Photos and files you choose**, through Android's own pickers or by sharing them to Larder from another

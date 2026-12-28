@@ -27,7 +27,7 @@ Read at **versionCode _, versionName _** by `publish-play.yml`'s verify step on 
 | `CAMERA` | ours | scanning the pairing QR | none; the privacy policy names it |
 | `POST_NOTIFICATIONS` | ours | the progress of a transfer | none |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ours, through WorkManager | uploads and downloads that outlive the screen | **a declaration with a video**, below |
-| `ACCESS_NETWORK_STATE` | ours, WorkManager, billing | warns before a large download or video on mobile data | none |
+| `ACCESS_NETWORK_STATE` | ours, WorkManager, billing | warns before a large download, video or upload shared from another app on mobile data | none |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager | picks up a transfer after a restart | none |
 | `com.android.vending.BILLING` | Play Billing Library | the tip (ADR-0007) | the listing shows *Contains in-app purchases* |
 | `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX | its own non-exported receivers | none |
@@ -46,8 +46,8 @@ arriving through a dependency.
 
 ## App access
 
-**Not answered yet.** There is no account, but without a server the app shows only its pairing screen, so a
-reviewer needs the demo mode of phase 3 or a server to pair with.
+**Not answered yet.** There is no account, but without a server the app shows only its pairing screen, and sharing
+to it only says to pair first, so a reviewer needs the demo mode of phase 3 or a server to pair with.
 
 ## Content rating
 
@@ -101,6 +101,10 @@ listing. Would change: copy or a tag that sells the app as good for you.
 - Play's "collect" means *transmitting data off the device*, whoever receives it, so an upload has to be
   weighed against the form's exemptions (user-initiated transfer, and data only the sender and the recipient
   can read) in their wording on the day. Do not carry over an offline app's "No data collected".
+- The app reads only the photos and files the user picks, or shares to Larder from another app. A shared file is
+  uploaded only after the user taps Upload.
+- A shared file is first copied into the app's private storage, because Android lets the app read the original
+  only for a moment. The copy is deleted once it is uploaded or the user cancels the upload.
 - The billing library sends usage logs of its own to Google, now that `INTERNET` is present.
 - A tip and a support mail collect nothing: Play takes the payment, and the user's mail app sends the mail.
 
@@ -111,8 +115,9 @@ forbids it. Answered _<date>_.
 
 ## Foreground service permissions
 
-**`dataSync`**, for the uploads and downloads the user starts. The user sees a progress notification. It
-cannot wait, because the user is watching the file move and an interrupted upload starts again from zero.
+**`dataSync`**, for the uploads and downloads the user starts, in the app or by sharing files to it from another
+app. The user sees a progress notification. It cannot wait, because the user has just asked for the file to move,
+and an interrupted upload starts again from zero.
 
 The declaration also wants **a video** of the service doing its job. Record its link here, and keep
 it viewable by anyone with the link for as long as the declaration is on file. `adb screenrecord`
