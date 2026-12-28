@@ -21,6 +21,8 @@ data class PairedServer(
     val phoneName: String = "",
     val pairedAt: Long = 0,
     val lastReached: Long = 0,
+    /** Where files shared from other apps last went. */
+    val shareFolder: List<String> = emptyList(),
 )
 
 /**
@@ -41,7 +43,8 @@ class ServerBook(
         store.edit { preferences ->
             val (same, others) = decode(preferences[SERVERS]).partition { it.keyHash == server.keyHash }
             replaced = same.map { it.id } - server.id
-            preferences[SERVERS] = json.encodeToString(others + server)
+            preferences[SERVERS] =
+                json.encodeToString(others + server.copy(shareFolder = same.firstOrNull()?.shareFolder.orEmpty()))
             preferences[CURRENT] = server.id
         }
         return replaced
@@ -61,6 +64,26 @@ class ServerBook(
                 servers.firstOrNull { it.id == preferences[CURRENT] } ?: servers.firstOrNull()
             }.distinctUntilChanged()
 
+    /** The server files were last shared to, or the one on the Files tab. */
+    val shareTarget: Flow<PairedServer?> =
+        store.data.map { preferences ->
+            val servers = decode(preferences[SERVERS])
+            listOf(preferences[SHARE_SERVER], preferences[CURRENT]).firstNotNullOfOrNull { id ->
+                servers.firstOrNull { it.id == id }
+            } ?: servers.firstOrNull()
+        }
+
+    suspend fun rememberShare(
+        id: String,
+        folder: List<String>,
+    ) {
+        store.edit { preferences ->
+            val updated = decode(preferences[SERVERS]).map { if (it.id == id) it.copy(shareFolder = folder) else it }
+            preferences[SERVERS] = json.encodeToString(updated)
+            preferences[SHARE_SERVER] = id
+        }
+    }
+
     suspend fun choose(id: String) {
         store.edit { it[CURRENT] = id }
     }
@@ -77,6 +100,7 @@ class ServerBook(
 
     companion object {
         private val CURRENT = stringPreferencesKey("current")
+        private val SHARE_SERVER = stringPreferencesKey("share_server")
         private val SERVERS = stringPreferencesKey("servers")
         private val json = Json { ignoreUnknownKeys = true }
 

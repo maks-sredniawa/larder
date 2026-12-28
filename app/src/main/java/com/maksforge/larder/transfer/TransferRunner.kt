@@ -45,6 +45,7 @@ class TransferRunner(
     private val files: PhoneFiles,
     private val connect: suspend (serverId: String) -> ServerApi?,
     private val onFinished: suspend () -> Unit,
+    private val discardCopy: (uri: String) -> Unit,
     private val wake: () -> Unit,
     private val wakeAfresh: () -> Unit,
     private val onFewerHeldUp: suspend (stillHeldUp: List<Transfer>) -> Unit,
@@ -83,6 +84,17 @@ class TransferRunner(
                 state = if (picked == null) TransferState.Stopped else TransferState.Waiting,
                 reason = if (picked == null) StopReason.Unreadable else null,
             )
+        },
+    )
+
+    /** Files already copied into Larder, with the address of each copy. */
+    suspend fun uploadCopies(
+        serverId: String,
+        folder: List<String>,
+        copies: List<Pair<PickedFile, String>>,
+    ) = start(
+        copies.map { (file, copy) ->
+            Transfer(newId(), serverId, TransferKind.Upload, folder + file.name, copy, file.size, file.modified)
         },
     )
 
@@ -140,6 +152,7 @@ class TransferRunner(
             }
             running?.takeIf { (id, _) -> dropped.any { it.id == id } }?.second?.cancelAndJoin()
             dropped.flatMap { listOfNotNull(it.unfinishedPlace, it.unfinished) }.forEach(files::discard)
+            dropped.filter { it.kind == TransferKind.Upload }.mapNotNull { it.localUri }.forEach(discardCopy)
             if (dropped.any { it.isHeldUp } && !draining.isLocked) onFewerHeldUp(heldUp())
         }
 
@@ -229,6 +242,7 @@ class TransferRunner(
                 TransferKind.Download -> download(api, transfer)
             }
         book.update(transfer.id) { it.copy(state = TransferState.Done, localUri = local, unfinished = null) }
+        if (transfer.kind == TransferKind.Upload) discardCopy(local)
         onFinished()
         if (transfer.kind == TransferKind.Upload) _changes.tryEmit(FolderChange(transfer.serverId, transfer.folder))
     }
@@ -345,10 +359,6 @@ class TransferRunner(
                 is IOException -> StopReason.LostServer
                 else -> StopReason.Failed
             }
-
-        private fun Exception.isPhoneFull() =
-            generateSequence<Throwable>(this) { it.cause }
-                .any { (it as? ErrnoException)?.errno == OsConstants.ENOSPC }
     }
 }
 
@@ -362,3 +372,6 @@ val Transfer.waitsForServer get() = state == TransferState.Waiting && reason == 
 val Transfer.isHeldUp get() = waitsForServer || (state == TransferState.Waiting && needsOpenApp)
 
 val Transfer.isPending get() = state == TransferState.Waiting || state == TransferState.Running
+
+internal fun Throwable.isPhoneFull() =
+    generateSequence(this) { it.cause }.any { (it as? ErrnoException)?.errno == OsConstants.ENOSPC }
