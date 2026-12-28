@@ -21,8 +21,7 @@ data class PairedServer(
     val phoneName: String = "",
     val pairedAt: Long = 0,
     val lastReached: Long = 0,
-    /** Where files shared from other apps last went. */
-    val shareFolder: List<String> = emptyList(),
+    val lastShareFolder: List<String> = emptyList(),
 )
 
 /**
@@ -44,7 +43,9 @@ class ServerBook(
             val (same, others) = decode(preferences[SERVERS]).partition { it.keyHash == server.keyHash }
             replaced = same.map { it.id } - server.id
             preferences[SERVERS] =
-                json.encodeToString(others + server.copy(shareFolder = same.firstOrNull()?.shareFolder.orEmpty()))
+                json.encodeToString(
+                    others + server.copy(lastShareFolder = same.firstOrNull()?.lastShareFolder.orEmpty()),
+                )
             preferences[CURRENT] = server.id
         }
         return replaced
@@ -78,7 +79,10 @@ class ServerBook(
         folder: List<String>,
     ) {
         store.edit { preferences ->
-            val updated = decode(preferences[SERVERS]).map { if (it.id == id) it.copy(shareFolder = folder) else it }
+            val updated =
+                decode(preferences[SERVERS]).map { server ->
+                    if (server.id == id) server.copy(lastShareFolder = folder) else server
+                }
             preferences[SERVERS] = json.encodeToString(updated)
             preferences[SHARE_SERVER] = id
         }

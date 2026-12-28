@@ -44,6 +44,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,11 +56,11 @@ import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.transfer.PickedFile
 import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.EntryRow
+import com.maksforge.larder.ui.common.NewsPlace
 import com.maksforge.larder.ui.common.Pane
 import com.maksforge.larder.ui.common.Tile
 import com.maksforge.larder.ui.common.WarningBanner
 import com.maksforge.larder.ui.common.WideButton
-import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.costsMobileData
 import com.maksforge.larder.ui.common.fileIcon
 import com.maksforge.larder.ui.common.sizeText
@@ -92,6 +93,13 @@ fun ShareScreen(
         )
     var answered by rememberSaveable { mutableStateOf(false) }
     val askNotifications = rememberNotificationPermissionAsk { answered = true }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val queued = state.outcome is Outcome.Started
+    LaunchedEffect(queued) {
+        if (!queued || asked) return@LaunchedEffect
+        asked = true
+        askNotifications()
+    }
     CloseWhenDone(state.outcome, answered, onDone)
     if (!state.ready) return
 
@@ -108,41 +116,34 @@ fun ShareScreen(
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
         BackHandler { if (!viewModel.back()) onClose() }
-        val outcome = state.outcome
+        val outcome = state.outcome.takeUnless { it is Outcome.Started && it.complete }
         val target = state.target
-        val browsing = state.browsing
+        val place = state.chooserPlace
         when {
-            outcome is Outcome.Started && outcome.leftOut.isEmpty() -> Unit
             outcome != null -> OutcomeMessage(outcome, onClose)
             target == null -> NoServer(onOpenLarder, onClose)
-            state.view == ShareView.Summary || browsing == null ->
-                Summary(
-                    state = state,
-                    target = target,
-                    opened = opened,
-                    viewModel = viewModel,
-                    onUpload = {
-                        viewModel.upload()
-                        askNotifications()
-                    },
-                    onCancel = onClose,
-                    onOpenLarder = onOpenLarder,
-                )
-            state.view == ShareView.Servers -> ServerChooser(state, browsing, viewModel)
+            state.view == ShareView.Summary || place == null ->
+                TitledPane(stringResource(R.string.share_title)) {
+                    Summary(state, target, opened, viewModel, onCancel = onClose, onOpenLarder = onOpenLarder)
+                }
+            state.view == ShareView.Servers ->
+                TitledPane(stringResource(R.string.servers_title)) { ServerChooser(state, place, viewModel) }
             else ->
-                FolderChooser(
-                    state = state,
-                    place = browsing,
-                    viewModel = viewModel,
-                    onUpload = {
-                        viewModel.uploadHere()
-                        askNotifications()
-                    },
-                    onOpenLarder = onOpenLarder,
-                )
+                TitledPane(stringResource(R.string.share_choose) + ": " + place.folderName()) {
+                    FolderChooser(state, place, viewModel, onOpenLarder)
+                }
         }
     }
 }
+
+@Composable
+private fun ColumnScope.TitledPane(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(
+    Modifier.weight(1f, fill = false).fillMaxWidth().semantics { paneTitle = title },
+    content = content,
+)
 
 @Composable
 private fun CloseWhenDone(
@@ -152,7 +153,7 @@ private fun CloseWhenDone(
 ) {
     val resources = LocalResources.current
     LaunchedEffect(outcome, answered) {
-        if (outcome !is Outcome.Started || outcome.leftOut.isNotEmpty() || !answered) return@LaunchedEffect
+        if (outcome !is Outcome.Started || !outcome.complete || !answered) return@LaunchedEffect
         val text = if (outcome.waiting) R.plurals.uploads_waiting else R.plurals.uploads_started
         onDone(resources.getQuantityString(text, outcome.uploads, outcome.uploads))
     }
@@ -199,7 +200,6 @@ private fun ColumnScope.Summary(
     target: Place,
     opened: Boolean,
     viewModel: ShareViewModel,
-    onUpload: () -> Unit,
     onCancel: () -> Unit,
     onOpenLarder: () -> Unit,
 ) {
@@ -216,11 +216,18 @@ private fun ColumnScope.Summary(
     val shown = if (opened) target else target.copy(folder = firstFolder)
     SheetLayout(
         actions = {
+            NewsPlace(hasNews = copying != null) {
+                Text(
+                    pluralStringResource(R.plurals.share_copying, state.files.size, state.files.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(bottom = Spacing.tight),
+                )
+            }
             if (copying != null) {
-                CopyProgress(state.files.size, copying)
+                CopyProgress(copying)
             } else {
-                val refused = target.pane == Pane.Revoked || target.pane == Pane.OtherKey
-                WideButton(R.string.share_upload, enabled = !refused && state.copying == null, onUpload)
+                val enabled = !target.pane.refusesUploads && state.copying == null
+                WideButton(R.string.share_upload, enabled) { viewModel.upload(shown.folder) }
             }
             TextButton(onClick = onCancel, modifier = Modifier.padding(top = Spacing.tight)) {
                 Text(stringResource(R.string.action_cancel))
@@ -230,9 +237,14 @@ private fun ColumnScope.Summary(
         Title(stringResource(R.string.share_title))
         FilesRow(state.files, state.total)
         Destination(shown, onChoose = viewModel::chooseFolder.takeIf { state.copying == null })
-        if (copying == null) {
-            Notices(state, target, opened, onRetry = viewModel::check, onOpenLarder = onOpenLarder)
-        }
+        ServerNews(
+            target = target,
+            folderGone = state.folderGone,
+            visible = opened && copying == null,
+            onRetry = viewModel::check,
+            onOpenLarder = onOpenLarder,
+        )
+        if (copying == null) FileHints(state)
     }
 }
 
@@ -279,7 +291,7 @@ private fun Destination(
             modifier = Modifier.padding(horizontal = Spacing.base, vertical = Spacing.tight),
         )
         EntryRow(
-            name = target.folder.lastOrNull() ?: stringResource(R.string.files_all),
+            name = target.folderName(),
             detail =
                 if (target.folder.isEmpty()) {
                     target.server.name
@@ -296,17 +308,17 @@ private fun Destination(
 }
 
 @Composable
-private fun Notices(
-    state: ShareUiState,
+private fun ServerNews(
     target: Place,
-    opened: Boolean,
+    folderGone: Boolean,
+    visible: Boolean,
     onRetry: () -> Unit,
     onOpenLarder: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val name = target.server.name
-    Column(Modifier.announcedWhen(true)) {
-        if (!opened) return@Column
+    val warns = target.pane.refusesUploads || target.pane == Pane.Unreachable
+    NewsPlace(hasNews = visible && (warns || folderGone)) {
         when (target.pane) {
             Pane.Unreachable ->
                 WarningBanner(
@@ -333,8 +345,12 @@ private fun Notices(
                 )
             else -> Unit
         }
-        if (state.folderGone) Hint(stringResource(R.string.share_folder_gone))
+        if (folderGone) Hint(stringResource(R.string.share_folder_gone))
     }
+}
+
+@Composable
+private fun FileHints(state: ShareUiState) {
     val losesLocation =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             state.files.any { mediaKind(it.name) in listOf(MediaKind.Photo, MediaKind.Video) }
@@ -343,7 +359,7 @@ private fun Notices(
         Text(
             stringResource(R.string.file_metered),
             style = MaterialTheme.typography.bodyMedium,
-            color = colors.tertiary,
+            color = MaterialTheme.colorScheme.tertiary,
             modifier = Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
         )
     }
@@ -359,98 +375,104 @@ private fun Hint(text: String) =
     )
 
 @Composable
-private fun CopyProgress(
-    files: Int,
-    copying: Copying,
-) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
-    val context = LocalContext.current
-    val total = copying.total
-    Text(
-        pluralStringResource(R.plurals.share_copying, files, files),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.announcedWhen(true),
-    )
-    if (total == null || total == 0L) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-    } else {
-        LinearProgressIndicator(
-            progress = { (copying.done.toFloat() / total).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
+private fun CopyProgress(copying: Copying) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+        val context = LocalContext.current
+        val total = copying.total
+        if (total == null || total == 0L) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(
+                progress = { (copying.done.toFloat() / total).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        val done = context.sizeText(copying.done)
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(
+            if (total == null) done else "$done / ${context.sizeText(total)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = muted,
         )
+        Text(stringResource(R.string.share_copying_hint), style = MaterialTheme.typography.bodyMedium, color = muted)
     }
-    val done = context.sizeText(copying.done)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(
-        if (total == null) done else "$done / ${context.sizeText(total)}",
-        style = MaterialTheme.typography.bodyMedium,
-        color = muted,
-    )
-    Text(stringResource(R.string.share_copying_hint), style = MaterialTheme.typography.bodyMedium, color = muted)
-}
 
 @Composable
 private fun ColumnScope.NoServer(
     onOpenLarder: () -> Unit,
     onClose: () -> Unit,
-) = SheetLayout(
+) = Message(
+    title = stringResource(R.string.share_no_server_title),
+    body = stringResource(R.string.share_no_server_body),
     actions = {
         WideButton(R.string.share_open_app, onOpenLarder)
         TextButton(onClick = onClose, modifier = Modifier.padding(top = Spacing.tight)) {
             Text(stringResource(R.string.action_cancel))
         }
     },
-) { Message(stringResource(R.string.share_no_server_title), stringResource(R.string.share_no_server_body)) }
+)
 
 @Composable
 private fun ColumnScope.OutcomeMessage(
     outcome: Outcome,
     onClose: () -> Unit,
-) = SheetLayout(actions = { WideButton(R.string.action_close, onClose) }) {
-    val context = LocalContext.current
+) {
+    val close: @Composable ColumnScope.() -> Unit = { WideButton(R.string.action_close, onClose) }
     when (outcome) {
         Outcome.NothingShared ->
-            Message(stringResource(R.string.share_nothing_title), stringResource(R.string.share_nothing_body))
+            Message(stringResource(R.string.share_nothing_title), stringResource(R.string.share_nothing_body), close)
         Outcome.Unreadable ->
-            Message(stringResource(R.string.share_unreadable_title), stringResource(R.string.share_unreadable_body))
+            Message(
+                stringResource(R.string.share_unreadable_title),
+                stringResource(R.string.share_unreadable_body),
+                close,
+            )
         Outcome.PhoneFilled ->
-            Message(stringResource(R.string.stop_phone_full), stringResource(R.string.share_phone_filled_body))
+            Message(stringResource(R.string.stop_phone_full), stringResource(R.string.share_phone_filled_body), close)
         is Outcome.NoRoom ->
             Message(
                 stringResource(R.string.stop_phone_full),
-                stringResource(R.string.share_phone_full_body, context.sizeText(outcome.missing)),
+                stringResource(R.string.share_phone_full_body, LocalContext.current.sizeText(outcome.missing)),
+                close,
             )
-        is Outcome.Started -> LeftOut(outcome)
-    }
-}
-
-@Composable
-private fun LeftOut(outcome: Outcome.Started) {
-    val title = if (outcome.waiting) R.plurals.uploads_waiting else R.plurals.uploads_started
-    val missing = outcome.leftOut.size
-    Message(
-        pluralStringResource(title, outcome.uploads, outcome.uploads),
-        pluralStringResource(R.plurals.share_left_out, missing, missing),
-    )
-    Column(Modifier.padding(Spacing.base), verticalArrangement = Arrangement.spacedBy(Spacing.hair)) {
-        val names = outcome.leftOut.take(NAMES_SHOWN)
-        val more = missing - names.size
-        for (name in names) Text(name, style = MaterialTheme.typography.bodyMedium)
-        if (more > 0) {
-            Text(pluralStringResource(R.plurals.share_more, more, more), style = MaterialTheme.typography.bodyMedium)
+        is Outcome.Started -> {
+            val title = if (outcome.waiting) R.plurals.uploads_waiting else R.plurals.uploads_started
+            val missing = outcome.leftOut.size
+            Message(
+                pluralStringResource(title, outcome.uploads, outcome.uploads),
+                pluralStringResource(R.plurals.share_left_out, missing, missing),
+                close,
+            ) { LeftOutNames(outcome.leftOut) }
         }
     }
 }
 
 @Composable
-private fun Message(
+private fun LeftOutNames(leftOut: List<String>) =
+    Column(Modifier.padding(Spacing.base), verticalArrangement = Arrangement.spacedBy(Spacing.hair)) {
+        val names = leftOut.take(NAMES_SHOWN)
+        val more = leftOut.size - names.size
+        for (name in names) Text(name, style = MaterialTheme.typography.bodyMedium)
+        if (more > 0) {
+            Text(pluralStringResource(R.plurals.share_more, more, more), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+
+@Composable
+private fun ColumnScope.Message(
     title: String,
     body: String,
-) {
-    Title(title)
-    Text(
-        body,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
-    )
+    actions: @Composable ColumnScope.() -> Unit,
+    details: @Composable () -> Unit = {},
+) = TitledPane("$title. $body") {
+    SheetLayout(actions) {
+        Title(title)
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
+        )
+        details()
+    }
 }

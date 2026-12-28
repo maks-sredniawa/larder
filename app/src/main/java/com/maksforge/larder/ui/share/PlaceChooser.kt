@@ -53,21 +53,27 @@ import com.maksforge.larder.ui.common.sizeText
 private const val SHORT_WINDOW_DP = 480
 
 @Composable
+internal fun Place.folderName() = folder.lastOrNull() ?: stringResource(R.string.files_all)
+
+@Composable
 internal fun ColumnScope.FolderChooser(
     state: ShareUiState,
     place: Place,
     viewModel: ShareViewModel,
-    onUpload: () -> Unit,
     onOpenLarder: () -> Unit,
 ) {
     var naming by rememberSaveable { mutableStateOf(false) }
-    val folderName = place.folder.lastOrNull() ?: stringResource(R.string.files_all)
+    val folderName = place.folderName()
     val short = LocalConfiguration.current.screenHeightDp < SHORT_WINDOW_DP
     val listed = place.pane is Pane.Listing
 
     ChooserTitle(stringResource(R.string.share_choose), onBack = { viewModel.show(ShareView.Summary) }) {
         if (short) {
-            Button(onClick = onUpload, enabled = listed, modifier = Modifier.padding(end = Spacing.tight)) {
+            Button(
+                onClick = viewModel::uploadHere,
+                enabled = listed,
+                modifier = Modifier.padding(end = Spacing.tight),
+            ) {
                 Text(stringResource(R.string.share_upload_here))
             }
         }
@@ -112,7 +118,9 @@ internal fun ColumnScope.FolderChooser(
     }
     if (!short) {
         HorizontalDivider()
-        Column(Modifier.padding(Spacing.base)) { WideButton(R.string.share_upload_here, enabled = listed, onUpload) }
+        Column(Modifier.padding(Spacing.base)) {
+            WideButton(R.string.share_upload_here, enabled = listed, viewModel::uploadHere)
+        }
     }
     if (naming) NewFolderDialog(folderName, onDismiss = { naming = false }, onCreate = viewModel::makeFolder)
 }
@@ -219,7 +227,7 @@ internal fun ColumnScope.ServerChooser(
             val status = state.statuses[server.id]
             Column(
                 Modifier.selectable(selected = chosen, role = Role.RadioButton) {
-                    viewModel.browse(server, server.shareFolder)
+                    viewModel.browse(server, server.lastShareFolder)
                 },
             ) {
                 EntryRow(
