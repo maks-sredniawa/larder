@@ -88,7 +88,8 @@ adb devices                                     # confirm the phone is attached
 
 ```
 app/src/main/java/<namespace>/
-  MainActivity.kt, MainApplication.kt, AppContainer.kt, Navigation.kt, NavigationKeys.kt
+  MainActivity.kt, ShareActivity.kt, MainApplication.kt, AppContainer.kt, Navigation.kt,
+  NavigationKeys.kt
                the app shell and Nav3 wiring stay at the package root, not under ui/ — they describe
                how the app hangs together rather than any one screen
   server/      pairing link, the phone's key, the pinned connection, the book of paired servers
