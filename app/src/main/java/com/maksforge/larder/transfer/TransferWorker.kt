@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -37,14 +38,15 @@ class TransferWorker(
     private val isRetry = RETRY in tags
 
     override suspend fun doWork(): Result {
-        if (isRetry && runner.waitingForServer().isEmpty()) return Result.success()
+        if (isRetry && runner.transfers.first().none { it.isPending }) return Result.success()
+        showWaiting(applicationContext, emptyList())
         coroutineScope {
             val notifier = launch { keepNotificationCurrent() }
             runner.drain()
             notifier.cancel()
         }
         val waiting = runner.waitingForServer()
-        if (isRetry) updateWaiting(applicationContext, waiting) else showWaiting(applicationContext, waiting)
+        showWaiting(applicationContext, waiting)
         if (waiting.isEmpty()) return Result.success()
         if (isRetry) return Result.retry()
         retryLater(applicationContext)
@@ -65,7 +67,7 @@ class TransferWorker(
     }
 
     private suspend fun foregroundInfo(): ForegroundInfo {
-        val context = applicationContext
+        val context = ContextCompat.getContextForLanguage(applicationContext)
         createChannel(context)
         val pending = runner.transfers.first().filter { it.isPending }
         val progress = runner.progress.value
@@ -132,23 +134,16 @@ class TransferWorker(
                 .enqueueUniqueWork("transfers-retry", ExistingWorkPolicy.REPLACE, request)
         }
 
-        /** Leaves a notification alone that the user swiped away. */
-        suspend fun updateWaiting(
-            context: Context,
+        /** Takes the notification away when nothing is [waiting]. */
+        suspend fun showWaiting(
+            appContext: Context,
             waiting: List<Transfer>,
         ) {
-            val manager = context.getSystemService<NotificationManager>() ?: return
-            if (manager.activeNotifications.any { it.id == WAITING_ID }) showWaiting(context, waiting)
-        }
-
-        private suspend fun showWaiting(
-            context: Context,
-            waiting: List<Transfer>,
-        ) {
+            val context = ContextCompat.getContextForLanguage(appContext)
             val manager = context.getSystemService<NotificationManager>() ?: return
             if (waiting.isEmpty()) return manager.cancel(WAITING_ID)
             val servers =
-                (context.applicationContext as MainApplication)
+                (appContext.applicationContext as MainApplication)
                     .container.servers.book.servers
                     .first()
             val names = servers.filter { server -> waiting.any { it.serverId == server.id } }.map { it.name }

@@ -157,7 +157,7 @@ class TransferRunner(
         draining.withLock {
             outOfReach.clear()
             book.edit { all ->
-                all.map { if (it.state == TransferState.Running) it.copy(state = TransferState.Waiting) else it }
+                all.map { if (it.isPending) it.copy(state = TransferState.Waiting, reason = null) else it }
             }
             while (true) {
                 val next =
