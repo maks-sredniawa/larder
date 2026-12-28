@@ -219,6 +219,25 @@ class TransferRunnerTest {
         }
 
     @Test
+    fun `an upload no longer counts as waiting for the server while others go through`() =
+        runBlocking {
+            phone.sources += mapOf("a" to "hello", "b" to "world")
+            runner.upload("away", emptyList(), listOf("a", "b"))
+            runner.drain()
+            assertEquals(2, runner.waitingForServer().size)
+            away = false
+            var waitingMeanwhile = -1
+            answer = {
+                if (it.url.encodedPath.endsWith("/a")) {
+                    waitingMeanwhile = runBlocking { runner.waitingForServer().size }
+                }
+                response(201, saved)
+            }
+            runner.drain()
+            assertEquals(0, waitingMeanwhile)
+        }
+
+    @Test
     fun `another server at the address stops an upload instead of leaving it waiting`() =
         runBlocking {
             phone.sources["a"] = "hello"
