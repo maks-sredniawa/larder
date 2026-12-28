@@ -16,6 +16,12 @@ class MediaTest {
     }
 
     @Test
+    fun `an avi always has a picture, a phone recording may not`() {
+        assertEquals(true, alwaysHasPicture("Film.AVI"))
+        assertEquals(false, alwaysHasPicture("voice.3gp"))
+    }
+
+    @Test
     fun `a large photo is read at a fraction of its size`() {
         assertEquals(1, sampleSize(4096))
         assertEquals(2, sampleSize(8000))

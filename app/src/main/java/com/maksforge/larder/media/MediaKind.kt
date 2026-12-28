@@ -14,3 +14,6 @@ internal fun mediaKindOf(mimeType: String): MediaKind? =
         "audio" -> MediaKind.Audio
         else -> null
     }
+
+/** The player leaves out a picture it does not know. Other video files may truly hold only sound, an AVI does not. */
+fun alwaysHasPicture(name: String) = name.endsWith(".avi", ignoreCase = true)
