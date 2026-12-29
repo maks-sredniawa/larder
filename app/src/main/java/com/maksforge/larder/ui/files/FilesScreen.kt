@@ -71,6 +71,7 @@ import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.transfer.percent
+import com.maksforge.larder.transfer.stoppedPercent
 import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.Breadcrumb
 import com.maksforge.larder.ui.common.EmptyState
@@ -369,7 +370,7 @@ private fun FileList(
                         stringResource(R.string.kind_upload),
                     )
                 },
-                progress = percent,
+                progress = percent ?: upload.stoppedPercent,
                 trailing = {
                     IconButton(onClick = { viewModel.cancelUpload(upload.id) }) {
                         Icon(Icons.Filled.Close, stringResource(R.string.transfers_cancel, upload.name))

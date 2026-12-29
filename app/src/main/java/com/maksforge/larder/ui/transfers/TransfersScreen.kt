@@ -51,6 +51,7 @@ import com.maksforge.larder.transfer.TransferState
 import com.maksforge.larder.transfer.isPending
 import com.maksforge.larder.transfer.mimeTypeOf
 import com.maksforge.larder.transfer.percent
+import com.maksforge.larder.transfer.stoppedPercent
 import com.maksforge.larder.transfer.waitsForServer
 import com.maksforge.larder.ui.common.EmptyState
 import com.maksforge.larder.ui.common.EntryRow
@@ -170,8 +171,6 @@ fun transfersNews(transfers: List<Transfer>): String? {
     }
 }
 
-private val Transfer.stoppedPercent get() = Progress(id, stoppedAt, size).percent
-
 private fun Transfer.icon() = if (kind == TransferKind.Upload) R.drawable.ic_upload else R.drawable.ic_download
 
 @Composable
@@ -247,7 +246,7 @@ private fun PendingRow(
                 Tile(transfer.icon(), colors.surfaceContainerHigh, colors.onSurfaceVariant, transfer.direction())
             }
         },
-        progress = progress?.percent ?: transfer.stoppedPercent.takeIf { it > 0 },
+        progress = progress?.percent ?: transfer.stoppedPercent,
     ) {
         IconButton(
             onClick = onCancel,
@@ -267,7 +266,13 @@ private fun StoppedRow(
         when (transfer.reason) {
             StopReason.NameTaken -> stringResource(R.string.stop_name_taken)
             StopReason.LostServer ->
-                if (percent > 0) stringResource(R.string.stop_lost_at, percent) else stringResource(R.string.stop_lost)
+                if (percent !=
+                    null
+                ) {
+                    stringResource(R.string.stop_lost_at, percent)
+                } else {
+                    stringResource(R.string.stop_lost)
+                }
             StopReason.Revoked -> stringResource(R.string.stop_revoked)
             StopReason.ServerFull -> stringResource(R.string.stop_server_full)
             StopReason.PhoneFull -> stringResource(R.string.stop_phone_full)

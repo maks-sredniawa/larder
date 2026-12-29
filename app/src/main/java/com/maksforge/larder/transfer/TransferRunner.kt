@@ -124,7 +124,14 @@ class TransferRunner(
     }
 
     suspend fun keepBoth(id: String) {
-        book.update(id) { it.copy(path = it.folder + nextName(it.name), state = TransferState.Waiting, reason = null) }
+        book.update(id) {
+            it.copy(
+                path = it.folder + nextName(it.name),
+                state = TransferState.Waiting,
+                reason = null,
+                stoppedAt = 0,
+            )
+        }
         wake()
     }
 
@@ -394,6 +401,9 @@ private val Transfer.unfinishedPlace
     get() = localUri.takeIf { kind == TransferKind.Download && state != TransferState.Done }
 
 private val Transfer.carriesOnFrom get() = if (kind == TransferKind.Upload) stoppedAt else 0
+
+/** How far it had got when it stopped, or null when that is nowhere yet. */
+val Transfer.stoppedPercent get() = Progress(id, stoppedAt, size).percent.takeIf { it > 0 }
 
 /** An upload that found its server out of reach, or lost it halfway. */
 val Transfer.waitsForServer get() = state == TransferState.Waiting && reason == StopReason.LostServer
