@@ -197,6 +197,7 @@ class TransferRunnerTest {
             assertEquals(TransferState.Stopped to StopReason.NameTaken, first.state to first.reason)
             assertEquals(TransferState.Done, second.state)
             runner.keepBoth(first.id)
+            assertEquals(0L, book.now().first().stoppedAt)
             runner.drain()
             assertEquals("a (2).txt" to TransferState.Done, book.now().first().let { it.name to it.state })
         }
