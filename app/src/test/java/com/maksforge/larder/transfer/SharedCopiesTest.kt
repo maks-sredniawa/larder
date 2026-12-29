@@ -2,12 +2,15 @@ package com.maksforge.larder.transfer
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -43,6 +46,19 @@ class SharedCopiesTest {
                     override fun read() = if (left-- > 0) 1 else throw IOException("gone")
                 }
             assertTrue(runCatching { copies().keep({ torn }) {} }.isFailure)
+            assertEquals(0, folder.list()!!.size)
+        }
+
+    @Test
+    fun `leaving at the very end of a copy leaves nothing`() =
+        runBlocking {
+            val sharing = Job()
+            val content =
+                object : ByteArrayInputStream("jam".toByteArray()) {
+                    override fun close() = sharing.cancel()
+                }
+            val copies = copies()
+            launch(sharing) { copies.keep({ content }) {} }.join()
             assertEquals(0, folder.list()!!.size)
         }
 

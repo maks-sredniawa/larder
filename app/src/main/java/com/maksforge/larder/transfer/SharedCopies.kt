@@ -38,19 +38,20 @@ class SharedCopies(
     suspend fun keep(
         content: () -> InputStream,
         onCopied: (bytes: Int) -> Unit,
-    ): String =
-        withContext(Dispatchers.IO) {
-            leftoversRemoved.join()
-            if (!folder.isDirectory && !folder.mkdirs()) throw IOException("No place for the copy")
-            val copy = File(folder, UUID.randomUUID().toString())
-            try {
+    ): String {
+        val copy = File(folder, UUID.randomUUID().toString())
+        try {
+            withContext(Dispatchers.IO) {
+                leftoversRemoved.join()
+                if (!folder.isDirectory && !folder.mkdirs()) throw IOException("No place for the copy")
                 content().use { from -> copy.outputStream().use { to -> copy(from, to, onCopied) } }
-            } catch (e: Throwable) {
-                copy.delete()
-                throw e
             }
-            copy.toURI().toString()
+        } catch (e: Throwable) {
+            copy.delete()
+            throw e
         }
+        return copy.toURI().toString()
+    }
 
     private suspend fun copy(
         from: InputStream,
