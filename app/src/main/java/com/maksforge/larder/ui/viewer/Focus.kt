@@ -15,12 +15,10 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -29,11 +27,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maksforge.larder.R
 import com.maksforge.larder.theme.Spacing
+import com.maksforge.larder.ui.common.usesKeyboard
 
 private val LINE = 2.dp
-
-internal val usesKeyboard: Boolean
-    @Composable get() = LocalInputModeManager.current.inputMode == InputMode.Keyboard
 
 /** Drawn outside the bounds, so nothing moves when it appears. The dark line keeps it visible on a white photo. */
 @Composable

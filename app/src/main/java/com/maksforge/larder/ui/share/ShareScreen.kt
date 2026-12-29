@@ -63,6 +63,7 @@ import com.maksforge.larder.ui.common.WarningBanner
 import com.maksforge.larder.ui.common.WideButton
 import com.maksforge.larder.ui.common.costsMobileData
 import com.maksforge.larder.ui.common.fileIcon
+import com.maksforge.larder.ui.common.keepsKeyboardFocus
 import com.maksforge.larder.ui.common.sizeText
 import com.maksforge.larder.work.rememberNotificationPermissionAsk
 import kotlinx.coroutines.delay
@@ -119,19 +120,22 @@ fun ShareScreen(
         val outcome = state.outcome.takeUnless { it is Outcome.Started && it.complete }
         val target = state.target
         val place = state.chooserPlace
-        when {
-            outcome != null -> OutcomeMessage(outcome, onClose)
-            target == null -> NoServer(onOpenLarder, onClose)
-            state.view == ShareView.Summary || place == null ->
-                TitledPane(stringResource(R.string.share_title)) {
-                    Summary(state, target, opened, viewModel, onCancel = onClose, onOpenLarder = onOpenLarder)
-                }
-            state.view == ShareView.Servers ->
-                TitledPane(stringResource(R.string.servers_title)) { ServerChooser(state, place, viewModel) }
-            else ->
-                TitledPane(stringResource(R.string.share_choose) + ": " + place.folderName()) {
-                    FolderChooser(state, place, viewModel, onOpenLarder)
-                }
+        val shown = listOf(outcome, target?.pane, state.view, place, state.copying != null, opened)
+        Column(Modifier.weight(1f, fill = false).keepsKeyboardFocus(shown)) {
+            when {
+                outcome != null -> OutcomeMessage(outcome, onClose)
+                target == null -> NoServer(onOpenLarder, onClose)
+                state.view == ShareView.Summary || place == null ->
+                    TitledPane(stringResource(R.string.share_title)) {
+                        Summary(state, target, opened, viewModel, onCancel = onClose, onOpenLarder = onOpenLarder)
+                    }
+                state.view == ShareView.Servers ->
+                    TitledPane(stringResource(R.string.servers_title)) { ServerChooser(state, place, viewModel) }
+                else ->
+                    TitledPane(stringResource(R.string.share_choose) + ": " + place.folderName()) {
+                        FolderChooser(state, place, viewModel, onOpenLarder)
+                    }
+            }
         }
     }
 }
