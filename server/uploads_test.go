@@ -237,3 +237,30 @@ func TestStoppingTheServerKeepsWhatCame(t *testing.T) {
 		t.Fatal(record, err)
 	}
 }
+
+func TestARunningServerDropsAnOldUpload(t *testing.T) {
+	store, err := openStore(t.TempDir(), t.TempDir(), 0)
+	must(t, err)
+	defer store.Close()
+	for _, key := range []string{"fresh", "old"} {
+		try := upload{key: key, stop: func() {}}
+		if _, err := store.saveUpload("a.txt", 9, time.Time{}, strings.NewReader("hello"), try, true); err != errShort {
+			t.Fatal(err)
+		}
+	}
+	before := time.Now().Add(-keepPartial - time.Hour)
+	must(t, store.root.Chtimes(partialPath("old"), before, before))
+	stop := store.tidyEvery(10 * time.Millisecond)
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := store.root.Stat(partialPath("old")); err != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the old upload is still there")
+		}
+	}
+	stop()
+	if _, err := store.received("fresh"); err != nil {
+		t.Fatal(err)
+	}
+}

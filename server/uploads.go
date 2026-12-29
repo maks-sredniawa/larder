@@ -9,6 +9,7 @@ import (
 	"hash"
 	"io"
 	"io/fs"
+	"log"
 	"maps"
 	"os"
 	"path"
@@ -200,6 +201,29 @@ func (s *store) tidyIncoming(now time.Time) error {
 		}
 	}
 	return nil
+}
+
+func (s *store) tidyEvery(pause time.Duration) (stop func()) {
+	ticker := time.NewTicker(pause)
+	stopping, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stopping:
+				return
+			case now := <-ticker.C:
+				if err := s.tidyIncoming(now); err != nil {
+					log.Print(err)
+				}
+			}
+		}
+	}()
+	return func() {
+		ticker.Stop()
+		close(stopping)
+		<-stopped
+	}
 }
 
 // bodyReader remembers whether the phone's side failed, since io.Copy gives one error for both sides.
