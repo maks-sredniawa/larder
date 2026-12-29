@@ -1,14 +1,28 @@
 package com.maksforge.larder.server
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
 
 class ServersTest {
     @get:Rule val folder = TemporaryFolder()
@@ -16,24 +30,25 @@ class ServersTest {
     private val identities = FakeIdentities()
     private val replaced = mutableListOf<Pair<List<String>, String>>()
 
-    private fun TestScope.servers(): Servers {
+    private fun servers(scope: CoroutineScope): Servers {
         val file = folder.newFile("servers.preferences_pb").also { it.delete() }
-        val book = ServerBook(PreferenceDataStoreFactory.create(scope = backgroundScope) { file })
-        return Servers(book, identities, backgroundScope) { old, new -> replaced += old to new }
+        val book = ServerBook(PreferenceDataStoreFactory.create(scope = scope) { file })
+        return Servers(book, identities, scope) { old, new -> replaced += old to new }
     }
 
     private suspend fun Servers.pair(
         id: String,
         key: String,
+        address: String = "h:1",
     ) = finishPairing(
-        PairedServer(id, "PC", key, listOf("h:1")),
-        startPairing(id, PairingLink("PC", key, "code", listOf("h:1"))),
+        PairedServer(id, "PC", key, listOf(address)),
+        startPairing(id, PairingLink("PC", key, "code", listOf(address))),
     )
 
     @Test
     fun `pairing again hands over what belonged to the old id`() =
         runTest {
-            val servers = servers()
+            val servers = servers(backgroundScope)
             servers.pair("one", "key")
             assertEquals(emptyList<Any>(), replaced)
             servers.pair("two", "key")
@@ -44,7 +59,7 @@ class ServersTest {
     @Test
     fun `a newly paired server opens at its top folder`() =
         runTest {
-            val servers = servers()
+            val servers = servers(backgroundScope)
             servers.pair("one", "key")
             servers.openFolder.value = listOf("Photos")
             servers.pair("two", "other")
@@ -56,6 +71,58 @@ class ServersTest {
                     ?.id,
             )
         }
+
+    private val realTime = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @After
+    fun stop() = realTime.cancel()
+
+    @Test
+    fun `a removed server first hears which uploads to forget`() {
+        val key = HeldCertificate.Builder().build()
+        val forgotten = CopyOnWriteArrayList<String>()
+        MockWebServer().use { server ->
+            server.useHttps(
+                HandshakeCertificates
+                    .Builder()
+                    .heldCertificate(key)
+                    .build()
+                    .sslSocketFactory(),
+            )
+            server.dispatcher =
+                object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        if (request.method == "DELETE") {
+                            Thread.sleep(300)
+                            forgotten += request.url.pathSegments.last()
+                        }
+                        return MockResponse()
+                    }
+                }
+            server.start()
+            runBlocking {
+                val servers = servers(realTime)
+                servers.pair("one", key.certificate.keyHash(), "127.0.0.1:${server.port}")
+                listOf("a", "b").forEach { servers.forgetUpload("one", it) }
+                servers.remove("one")
+                assertEquals(setOf("a", "b"), forgotten.toSet())
+                assertEquals(emptyList<PairedServer>(), servers.book.servers.first())
+            }
+        }
+    }
+
+    @Test
+    fun `a silent server does not hold up its removal`() {
+        ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { silent ->
+            runBlocking {
+                val servers = servers(realTime)
+                servers.pair("one", "key", "127.0.0.1:${silent.localPort}")
+                servers.forgetUpload("one", "a")
+                withTimeout(6_000) { servers.remove("one") }
+                assertEquals(emptyList<PairedServer>(), servers.book.servers.first())
+            }
+        }
+    }
 }
 
 class FakeIdentities : PhoneIdentities {

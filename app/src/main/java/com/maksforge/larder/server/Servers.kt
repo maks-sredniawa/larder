@@ -2,9 +2,11 @@ package com.maksforge.larder.server
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -19,6 +21,7 @@ class Servers(
     private val onReplaced: suspend (old: List<String>, new: String) -> Unit,
 ) {
     private val connections = ConcurrentHashMap<String, ServerApi>()
+    private val forgetting = ConcurrentHashMap.newKeySet<Pair<String, Job>>()
 
     /** Held here because leaving the Files tab drops that screen's ViewModel. */
     val openFolder = MutableStateFlow<List<String>>(emptyList())
@@ -60,13 +63,17 @@ class Servers(
         serverId: String,
         uploadId: String,
     ) {
-        scope.launch(Dispatchers.IO) {
-            try {
-                withTimeoutOrNull(WITHDRAW_MS) { connect(serverId)?.forgetUpload(uploadId) }
-            } catch (e: IOException) {
-                // Then the week it is.
+        val job =
+            scope.launch(Dispatchers.IO) {
+                try {
+                    withTimeoutOrNull(WITHDRAW_MS) { connect(serverId)?.forgetUpload(uploadId) }
+                } catch (e: IOException) {
+                    // Then the week it is.
+                }
             }
-        }
+        val pending = serverId to job
+        forgetting += pending
+        job.invokeOnCompletion { forgetting -= pending }
     }
 
     suspend fun choose(id: String) {
@@ -81,7 +88,9 @@ class Servers(
         return connections.getOrPut(id) { ServerApi(server.addresses, server.keyHash, identity) }
     }
 
+    /** Waits a moment for [forgetUpload], which needs the server's entry and key. */
     suspend fun remove(id: String) {
+        withTimeoutOrNull(LAST_WORDS_MS) { forgetting.filter { it.first == id }.map { it.second }.joinAll() }
         openFolder.value = emptyList()
         book.remove(id)
         drop(id)
@@ -95,5 +104,6 @@ class Servers(
 
     private companion object {
         const val WITHDRAW_MS = 10_000L
+        const val LAST_WORDS_MS = 3_000L
     }
 }
