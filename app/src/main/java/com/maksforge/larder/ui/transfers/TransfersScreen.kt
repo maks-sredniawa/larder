@@ -170,6 +170,8 @@ fun transfersNews(transfers: List<Transfer>): String? {
     }
 }
 
+private val Transfer.stoppedPercent get() = Progress(id, stoppedAt, size).percent
+
 private fun Transfer.icon() = if (kind == TransferKind.Upload) R.drawable.ic_upload else R.drawable.ic_download
 
 @Composable
@@ -184,7 +186,7 @@ private fun Summary(
 ) {
     val context = LocalContext.current
     val total = pending.sumOf { it.size }
-    val moved = progress?.done ?: 0
+    val moved = pending.sumOf { if (it.id == progress?.id) progress.done else it.stoppedAt }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.medium,
@@ -245,7 +247,7 @@ private fun PendingRow(
                 Tile(transfer.icon(), colors.surfaceContainerHigh, colors.onSurfaceVariant, transfer.direction())
             }
         },
-        progress = progress?.percent,
+        progress = progress?.percent ?: transfer.stoppedPercent.takeIf { it > 0 },
     ) {
         IconButton(
             onClick = onCancel,
@@ -260,7 +262,7 @@ private fun StoppedRow(
     onDrop: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val percent = Progress(transfer.id, transfer.stoppedAt, transfer.size).percent
+    val percent = transfer.stoppedPercent
     val reason =
         when (transfer.reason) {
             StopReason.NameTaken -> stringResource(R.string.stop_name_taken)

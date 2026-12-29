@@ -20,7 +20,8 @@ enum class StopReason { NameTaken, LostServer, Revoked, ServerFull, PhoneFull, G
 
 /**
  * [localUri] is the file on the phone: the source of an upload, and where a download went. [unfinished] is the
- * file a download made for itself, kept here so that it goes even when the process dies halfway.
+ * file a download made for itself, kept here so that it goes even when the process dies halfway. [stoppedAt] is
+ * how far it got before it lost the server; an upload carries on from about there.
  */
 @Serializable
 data class Transfer(
@@ -35,8 +36,10 @@ data class Transfer(
     val reason: StopReason? = null,
     val stoppedAt: Long = 0,
     val unfinished: String? = null,
-    /** Android cut it off in the background, where it would only start from zero again and again. */
+    /** Android cut this download off in the background, where it would only start from zero again and again. */
     val needsOpenApp: Boolean = false,
+    /** The server may have some of this upload, or all of it. */
+    val begun: Boolean = false,
 ) {
     val name get() = path.last()
     val folder get() = path.dropLast(1)
@@ -64,7 +67,7 @@ class TransferBook(
             all.map {
                 if (it.id != id || it.state != TransferState.Waiting) return@map it
                 claimed = true
-                it.copy(state = TransferState.Running, reason = null)
+                it.copy(state = TransferState.Running, reason = null, begun = true)
             }
         }
         return claimed

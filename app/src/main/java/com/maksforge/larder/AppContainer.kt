@@ -62,6 +62,7 @@ class AppContainer(
             connect = { servers.connect(it) },
             onFinished = preferences::countTransfer,
             discardCopy = { sharedCopies.discard(it) },
+            abandon = { upload -> servers.forgetUpload(upload.serverId, upload.id) },
             wake = { TransferWorker.start(appContext) },
             wakeAfresh = { TransferWorker.startAfresh(appContext) },
             onFewerHeldUp = { TransferWorker.showHeldUp(appContext, it) },

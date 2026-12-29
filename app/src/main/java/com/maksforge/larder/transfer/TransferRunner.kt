@@ -46,6 +46,7 @@ class TransferRunner(
     private val connect: suspend (serverId: String) -> ServerApi?,
     private val onFinished: suspend () -> Unit,
     private val discardCopy: (uri: String) -> Unit,
+    private val abandon: (upload: Transfer) -> Unit,
     private val wake: () -> Unit,
     private val wakeAfresh: () -> Unit,
     private val onFewerHeldUp: suspend (stillHeldUp: List<Transfer>) -> Unit,
@@ -114,7 +115,7 @@ class TransferRunner(
             it.copy(
                 state = TransferState.Waiting,
                 reason = null,
-                stoppedAt = 0,
+                stoppedAt = it.carriesOnFrom,
                 needsOpenApp = false,
                 localUri = chosen ?: it.localUri,
             )
@@ -152,7 +153,9 @@ class TransferRunner(
             }
             running?.takeIf { (id, _) -> dropped.any { it.id == id } }?.second?.cancelAndJoin()
             dropped.flatMap { listOfNotNull(it.unfinishedPlace, it.unfinished) }.forEach(files::discard)
-            dropped.filter { it.kind == TransferKind.Upload }.mapNotNull { it.localUri }.forEach(discardCopy)
+            val uploads = dropped.filter { it.kind == TransferKind.Upload }
+            uploads.mapNotNull { it.localUri }.forEach(discardCopy)
+            uploads.filter { it.begun && it.state != TransferState.Done }.forEach(abandon)
             if (dropped.any { it.isHeldUp } && !draining.isLocked) onFewerHeldUp(heldUp())
         }
 
@@ -173,6 +176,22 @@ class TransferRunner(
         if (!draining.isLocked && book.now().any { it.serverId == serverId && it.waitsForServer }) wakeAfresh()
     }
 
+    /** For while the app is open, where the user would otherwise watch an upload wait for a server that is back. */
+    suspend fun askWaitedFor() {
+        if (draining.isLocked) return
+        for (serverId in heldUp().filter { it.waitsForServer }.map { it.serverId }.distinct()) {
+            val answered =
+                try {
+                    connect(serverId)?.status() != null
+                } catch (e: ServerRefusal) {
+                    true
+                } catch (e: IOException) {
+                    false
+                }
+            if (answered) serverReached(serverId)
+        }
+    }
+
     suspend fun heldUp() = book.now().filter { it.isHeldUp }
 
     /** Leaves behind what is [heldUp]. Without [inForeground], Android may end this at any moment. */
@@ -181,7 +200,7 @@ class TransferRunner(
             outOfReach.clear()
             book.edit { all ->
                 all.map {
-                    val cutOff = it.state == TransferState.Running
+                    val cutOff = it.state == TransferState.Running && it.kind == TransferKind.Download
                     if (!it.isPending) return@map it
                     it.copy(
                         state = TransferState.Waiting,
@@ -223,7 +242,7 @@ class TransferRunner(
             running = transfer.id to job
             try {
                 if (book.claim(transfer.id)) {
-                    _progress.value = Progress(transfer.id, 0, transfer.size)
+                    _progress.value = Progress(transfer.id, transfer.carriesOnFrom, transfer.size)
                     job.join()
                 } else {
                     job.cancel()
@@ -254,9 +273,11 @@ class TransferRunner(
         val uri = checkNotNull(transfer.localUri)
         onPhone { files.open(uri).close() }
         api.upload(
+            transfer.id,
             transfer.path,
             transfer.size,
             transfer.modified,
+            transfer.begun,
             { onPhone { PhoneInput(files.open(uri), transfer.size) } },
         ) { report(transfer, it, transfer.size) }
         return uri
@@ -309,15 +330,15 @@ class TransferRunner(
                 val waitsInVain =
                     hopeless && it.serverId == transfer.serverId && it.state == TransferState.Waiting
                 if (it.id != transfer.id && !waitsInVain) return@map it
-                val begun = it.id == transfer.id && reached > 0
-                if (outOfReach && it.kind == TransferKind.Upload && !begun) {
-                    return@map it.copy(state = TransferState.Waiting, reason = reason)
+                if (outOfReach && it.kind == TransferKind.Upload) {
+                    val at = if (it.id == transfer.id) reached else it.stoppedAt
+                    return@map it.copy(state = TransferState.Waiting, reason = reason, stoppedAt = at)
                 }
                 it.unfinishedPlace?.let(places::add)
                 it.copy(
                     state = TransferState.Stopped,
                     reason = reason,
-                    stoppedAt = if (it.id == transfer.id) reached else 0,
+                    stoppedAt = if (it.id == transfer.id) reached else it.carriesOnFrom,
                     localUri = it.localUri.takeIf { _ -> it.kind == TransferKind.Upload },
                 )
             }
@@ -372,7 +393,9 @@ class TransferRunner(
 private val Transfer.unfinishedPlace
     get() = localUri.takeIf { kind == TransferKind.Download && state != TransferState.Done }
 
-/** An upload that found its server out of reach before anything was sent. */
+private val Transfer.carriesOnFrom get() = if (kind == TransferKind.Upload) stoppedAt else 0
+
+/** An upload that found its server out of reach, or lost it halfway. */
 val Transfer.waitsForServer get() = state == TransferState.Waiting && reason == StopReason.LostServer
 
 val Transfer.isHeldUp get() = waitsForServer || (state == TransferState.Waiting && needsOpenApp)

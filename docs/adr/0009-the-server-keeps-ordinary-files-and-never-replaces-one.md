@@ -30,13 +30,16 @@ no fault in the app may destroy one.
 ## Consequences
 
 - Larder is one copy, not a backup. The owner still needs a second copy of anything that matters.
-- An upload that finds the server out of reach waits and tries again by itself: when Larder is opened, when the
-  server answers, and from time to time in the background. One that has begun stops and asks, because starting
-  again from zero costs data. For the same reason one that Android cuts off in the background is not tried there again,
-  and carries on when Larder is opened.
-- An interrupted upload starts again from zero. When the address dies under it, the app first looks whether the
-  file arrived, then sends it again through an address that answers. Resuming comes with automatic photo backup, where
-  large videos make it matter.
+- An upload that finds the server out of reach waits and tries again by itself: when the server
+  answers, for which an open Larder asks every 15 seconds, and from time to time in the background. So does one that loses the server halfway.
+- An interrupted upload carries on where it stopped. The server keeps what came in `.larder-incoming`, with its
+  SHA-256, for a week after the last byte. The phone sends the rest only if its own file still begins with the same
+  bytes, and otherwise starts again, so a file that changed in between cannot arrive as a mix of two. Before
+  either, it looks whether the file arrived after all.
+- What came just before the server's computer lost power is sent again: the server records its part of an upload when
+  the upload is cut, not during it.
+- A download starts again from zero, so one that Android cuts off in the background is not tried there again, and runs
+  when Larder is opened.
 - A program on the server that creates the same name in the instant between the check and the move
   can still be overwritten; two phones cannot do that to each other.
 - On Android 8 and 9 a download that replaces a file is copied over it in place, since the system's file picker offers
