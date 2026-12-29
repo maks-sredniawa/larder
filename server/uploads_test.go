@@ -264,3 +264,20 @@ func TestARunningServerDropsAnOldUpload(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStartingOverFreesTheOldPartBeforeAskingForSpace(t *testing.T) {
+	store, err := openStore(t.TempDir(), t.TempDir(), 0)
+	must(t, err)
+	defer store.Close()
+	try := upload{key: "one", stop: func() {}}
+	if _, err := store.saveUpload("a.txt", 9, time.Time{}, strings.NewReader("hello"), try, true); err != errShort {
+		t.Fatal(err)
+	}
+	store.keepFree = 1 << 60
+	if _, err := store.saveUpload("a.txt", 9, time.Time{}, strings.NewReader("hello you"), try, true); err != errDiskFull {
+		t.Fatal(err)
+	}
+	if _, err := store.root.Stat(partialPath("one")); err == nil {
+		t.Fatal("the old part still takes up space")
+	}
+}
