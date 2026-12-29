@@ -120,14 +120,24 @@ fun ShareScreen(
         val outcome = state.outcome.takeUnless { it is Outcome.Started && it.complete }
         val target = state.target
         val place = state.chooserPlace
-        val shown = listOf(outcome, target?.pane, state.view, place, state.copying != null, opened)
+        val progress = state.copying.takeIf { lastsAWhile(state.copying != null) }
+        val shown =
+            listOf(outcome, target?.pane, state.view, place, state.copying != null, progress != null, opened)
         Column(Modifier.weight(1f, fill = false).keepsKeyboardFocus(shown)) {
             when {
                 outcome != null -> OutcomeMessage(outcome, onClose)
                 target == null -> NoServer(onOpenLarder, onClose)
                 state.view == ShareView.Summary || place == null ->
                     TitledPane(stringResource(R.string.share_title)) {
-                        Summary(state, target, opened, viewModel, onCancel = onClose, onOpenLarder = onOpenLarder)
+                        Summary(
+                            state,
+                            progress,
+                            target,
+                            opened,
+                            viewModel,
+                            onCancel = onClose,
+                            onOpenLarder = onOpenLarder,
+                        )
                     }
                 state.view == ShareView.Servers ->
                     TitledPane(stringResource(R.string.servers_title)) { ServerChooser(state, place, viewModel) }
@@ -138,6 +148,18 @@ fun ShareScreen(
             }
         }
     }
+}
+
+@Composable
+private fun lastsAWhile(copying: Boolean): Boolean {
+    var lasts by remember { mutableStateOf(false) }
+    LaunchedEffect(copying) {
+        lasts = false
+        if (!copying) return@LaunchedEffect
+        delay(COPY_SHOWS_AFTER_MS)
+        lasts = true
+    }
+    return lasts
 }
 
 @Composable
@@ -201,20 +223,13 @@ private fun Title(text: String) =
 @Composable
 private fun ColumnScope.Summary(
     state: ShareUiState,
+    copying: Copying?,
     target: Place,
     opened: Boolean,
     viewModel: ShareViewModel,
     onCancel: () -> Unit,
     onOpenLarder: () -> Unit,
 ) {
-    var showCopying by remember { mutableStateOf(false) }
-    LaunchedEffect(state.copying != null) {
-        showCopying = false
-        if (state.copying == null) return@LaunchedEffect
-        delay(COPY_SHOWS_AFTER_MS)
-        showCopying = true
-    }
-    val copying = state.copying.takeIf { showCopying }
     // A sheet whose height changes while it opens can stop at the wrong height, so the server's answer waits.
     val firstFolder = remember { target.folder }
     val shown = if (opened) target else target.copy(folder = firstFolder)
