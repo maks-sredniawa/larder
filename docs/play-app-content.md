@@ -117,7 +117,7 @@ forbids it. Answered _<date>_.
 
 **`dataSync`**, for the uploads and downloads the user starts, in the app or by sharing files to it from another
 app. The user sees a progress notification. It cannot wait, because the user has just asked for the file to move,
-and an interrupted upload starts again from zero.
+and an interrupted download starts again from zero.
 
 The declaration also wants **a video** of the service doing its job. Record its link here, and keep
 it viewable by anyone with the link for as long as the declaration is on file. `adb screenrecord`

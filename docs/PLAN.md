@@ -114,7 +114,7 @@ introduces the behaviour owns saying so.
 ## Phase 2 — Sharing in and photo backup
 
 "Share to Larder" is a sheet over the other app (`ShareActivity`, `ui/share/`), and an upload waits for a server that is
-out of reach. What is left is automatic photo backup and uploads that resume.
+out of reach and carries on where it was cut off. What is left is automatic photo backup.
 
 Automatic photo backup must upload true originals. The system pickers blank a photo's location, so backup
 needs `ACCESS_MEDIA_LOCATION` and access to the photo library (ADR-0002, the amendment).

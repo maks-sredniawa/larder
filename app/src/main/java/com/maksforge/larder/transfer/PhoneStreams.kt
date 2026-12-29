@@ -42,6 +42,8 @@ internal class PhoneInput(
             read
         }
 
+    override fun skip(count: Long): Long = onPhone { source.skip(count).also { done += it } }
+
     override fun close() = onPhone { source.close() }
 }
 

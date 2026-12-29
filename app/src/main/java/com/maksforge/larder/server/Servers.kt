@@ -55,6 +55,20 @@ class Servers(
         }
     }
 
+    /** A server out of reach forgets the upload by itself after a week. */
+    fun forgetUpload(
+        serverId: String,
+        uploadId: String,
+    ) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                withTimeoutOrNull(WITHDRAW_MS) { connect(serverId)?.forgetUpload(uploadId) }
+            } catch (e: IOException) {
+                // Then the week it is.
+            }
+        }
+    }
+
     suspend fun choose(id: String) {
         openFolder.value = emptyList()
         book.choose(id)

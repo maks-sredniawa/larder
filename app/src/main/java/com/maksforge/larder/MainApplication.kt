@@ -3,8 +3,11 @@ package com.maksforge.larder
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.Configuration
 import com.maksforge.larder.data.AppPreferences
 import com.maksforge.larder.data.ThemeMode
@@ -12,8 +15,12 @@ import com.maksforge.larder.theme.applyThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+
+private const val ASK_AGAIN_MS = 15_000L
 
 class MainApplication :
     Application(),
@@ -42,6 +49,19 @@ class MainApplication :
         startupThemeMode = runBlocking { preferences.themeModeNow() }
         applyThemeMode(startupThemeMode)
         catchUpOnEveryForeground()
+        askWaitedForServersInForeground()
+    }
+
+    private fun askWaitedForServersInForeground() {
+        val process = ProcessLifecycleOwner.get()
+        process.lifecycleScope.launch {
+            process.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(ASK_AGAIN_MS)
+                    withContext(Dispatchers.Default) { container.transfers.askWaitedFor() }
+                }
+            }
+        }
     }
 
     /** A tip paid while the app was away is acknowledged here, or Play refunds it (ADR-0007). */

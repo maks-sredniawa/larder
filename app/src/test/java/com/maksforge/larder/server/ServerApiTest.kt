@@ -10,6 +10,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.Protocol
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import okio.ByteString.Companion.encodeUtf8
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -17,6 +18,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -222,6 +224,7 @@ class ServerApiTest {
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     if ("folders" in request.url.pathSegments) return reply("""{"entries":[$saved]}""")
+                    if ("uploads" in request.url.pathSegments) return nothingKept
                     if (request.method != "PUT") return reply(status)
                     uploads.incrementAndGet()
                     return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
@@ -396,6 +399,66 @@ class ServerApiTest {
 
     private val uploads = AtomicInteger()
 
+    private val nothingKept =
+        MockResponse
+            .Builder()
+            .code(404)
+            .body("""{"error":"not-found","message":""}""")
+            .build()
+
+    private suspend fun ServerApi.upload(
+        path: List<String>,
+        size: Long,
+        modified: Long?,
+        open: () -> InputStream,
+        onProgress: (Long) -> Unit,
+    ) = upload("id", path, size, modified, false, open, onProgress)
+
+    /** Answers an upload that began earlier, of which the server kept [kept], and returns the request that sends it. */
+    private fun carryOn(
+        content: String,
+        kept: String,
+    ): RecordedRequest {
+        val digest = kept.encodeUtf8().sha256().hex()
+        var sent: RecordedRequest? = null
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    when {
+                        "uploads" in request.url.pathSegments ->
+                            reply("""{"received":${kept.length},"sha256":"$digest"}""")
+                        "folders" in request.url.pathSegments -> reply("""{"entries":[]}""")
+                        request.method == "PUT" -> reply(saved).also { sent = request }
+                        else -> reply(status)
+                    }
+            }
+        val progress = mutableListOf<Long>()
+        runBlocking {
+            api().upload("id", listOf("a"), content.length.toLong(), 1, true, { content.byteInputStream() }) {
+                progress += it
+            }
+        }
+        val request = checkNotNull(sent)
+        assertEquals("id", request.headers["Larder-Upload"])
+        assertEquals(request.headers["Larder-From"]?.toLong(), progress.first())
+        assertEquals(content.length.toLong(), progress.last())
+        return request
+    }
+
+    @Test
+    fun `an upload cut off earlier sends only what the server does not have`() {
+        val request = carryOn("hello larder", kept = "hello ")
+        assertEquals("6" to "larder", request.headers["Larder-From"] to request.body?.utf8())
+        assertEquals("", carryOn("hello", kept = "hello").body?.utf8().orEmpty())
+    }
+
+    @Test
+    fun `a file that changed since the upload was cut is sent from its start`() {
+        val request = carryOn("jello larder", kept = "hello ")
+        assertEquals("0" to "jello larder", request.headers["Larder-From"] to request.body?.utf8())
+        assertEquals("0", carryOn("he", kept = "hello").headers["Larder-From"])
+    }
+
     private fun reply(body: String) =
         MockResponse
             .Builder()
@@ -406,6 +469,7 @@ class ServerApiTest {
     private val everyWay =
         object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if ("uploads" in request.url.pathSegments) return nothingKept
                 if (request.method == "PUT") uploads.incrementAndGet()
                 return reply(if (request.method == "PUT") saved else status)
             }

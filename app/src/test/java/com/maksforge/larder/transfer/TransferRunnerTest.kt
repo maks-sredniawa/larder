@@ -54,6 +54,8 @@ class TransferRunnerTest {
     private var finished = 0
     private var queued = 0
     private val copiesDiscarded = mutableListOf<String>()
+    private val abandoned = mutableListOf<String>()
+    private var listed = ""
     private var woken = 0
     private var stillHeldUp = -1
     private var away = true
@@ -71,7 +73,12 @@ class TransferRunnerTest {
         server.dispatcher =
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest) =
-                    if (request.url.encodedPath == "/v1/pair") response(200) else answer(request)
+                    when (request.url.pathSegments[1]) {
+                        "pair" -> response(200)
+                        "uploads" -> response(404, """{"error":"not-found","message":""}""")
+                        "folders" -> response(200, """{"entries":[$listed]}""")
+                        else -> answer(request)
+                    }
             }
         server.start()
         val file = temporary.newFile("transfers.preferences_pb").also { it.delete() }
@@ -99,6 +106,7 @@ class TransferRunnerTest {
                 },
                 { finished++ },
                 { copiesDiscarded += it },
+                { abandoned += it.name },
                 wake = { queued++ },
                 wakeAfresh = { woken++ },
                 onFewerHeldUp = { stillHeldUp = it.size },
@@ -263,15 +271,17 @@ class TransferRunnerTest {
         }
 
     @Test
-    fun `a transfer cut off in the background runs again only once the app is open`() =
+    fun `a download cut off in the background runs again only once the app is open`() =
         runBlocking {
             var triesOfBig = 0
             answer = {
-                if (it.url.encodedPath.endsWith("/big")) triesOfBig++
-                response(201, saved)
+                val big = it.url.encodedPath.endsWith("/big")
+                if (big) triesOfBig++
+                if (big) response(200, "hello") else response(201, saved)
             }
-            phone.sources += mapOf("big" to "hello", "small" to "1")
-            runner.upload("s", emptyList(), listOf("big", "small"))
+            phone.sources["small"] = "1"
+            runner.download("s", listOf("big"), 5, null)
+            runner.upload("s", emptyList(), listOf("small"))
             val big = book.now().first().id
             book.update(big) { it.copy(state = TransferState.Running) }
             runner.drain { false }
@@ -284,6 +294,68 @@ class TransferRunnerTest {
         }
 
     @Test
+    fun `an upload cut off in the background carries on there`() =
+        runBlocking {
+            answer = { response(201, saved) }
+            phone.sources["a"] = "hello"
+            runner.upload("s", emptyList(), listOf("a"))
+            book.edit { all -> all.map { it.copy(state = TransferState.Running) } }
+            runner.drain { false }
+            assertEquals(TransferState.Done, book.now().single().state)
+        }
+
+    @Test
+    fun `an upload that arrived before the app died is not a taken name`() =
+        runBlocking {
+            var puts = 0
+            answer = { response(409, """{"error":"exists","message":""}""").also { puts++ } }
+            listed = """{"name":"a","folder":false,"size":5,"modified":1}"""
+            phone.sources["a"] = "hello"
+            runner.upload("s", emptyList(), listOf("a", "a"))
+            book.update(book.now().first().id) { it.copy(state = TransferState.Running, begun = true) }
+            runner.drain()
+            assertEquals(listOf(null, StopReason.NameTaken), book.now().map { it.reason })
+            assertEquals(1, puts)
+        }
+
+    @Test
+    fun `an upload that loses the server halfway waits for it`() =
+        runBlocking {
+            answer = { response(201, saved).also { server.close() } }
+            phone.sources += mapOf("a" to "hello", "b" to "world")
+            runner.upload("s", emptyList(), listOf("a", "b"))
+            withTimeout(30_000) { runner.drain() }
+            assertEquals(listOf("a", "b"), runner.heldUp().map { it.name })
+            assertEquals(listOf(5L, 0L), book.now().map { it.stoppedAt })
+        }
+
+    @Test
+    fun `an open app notices that the server is back`() =
+        runBlocking {
+            phone.sources["a"] = "hello"
+            runner.upload("away", emptyList(), listOf("a"))
+            runner.drain()
+            runner.askWaitedFor()
+            assertEquals(0, woken)
+            away = false
+            answer = { response(200, """{"name":"PC","freeBytes":1,"totalBytes":1}""") }
+            runner.askWaitedFor()
+            assertEquals(1, woken)
+        }
+
+    @Test
+    fun `the server is told of an upload that began and is given up`() =
+        runBlocking {
+            phone.sources += mapOf("a" to "1", "b" to "2", "c" to "3")
+            answer = { response(if (it.url.encodedPath.endsWith("/c")) 201 else 500, saved) }
+            runner.upload("s", emptyList(), listOf("a", "c"))
+            runner.drain()
+            runner.upload("s", emptyList(), listOf("b"))
+            runner.forgetServer("s")
+            assertEquals(listOf("a"), abandoned)
+        }
+
+    @Test
     fun `opening the app during a background pass runs what the pass leaves held up`() =
         runBlocking {
             var opening: Job? = null
@@ -291,8 +363,9 @@ class TransferRunnerTest {
                 opening = scope.launch(start = CoroutineStart.UNDISPATCHED) { runner.resume() }
                 response(201, saved)
             }
-            phone.sources += mapOf("big" to "hello", "small" to "1")
-            runner.upload("s", emptyList(), listOf("big", "small"))
+            phone.sources["small"] = "1"
+            runner.download("s", listOf("big"), 5, null)
+            runner.upload("s", emptyList(), listOf("small"))
             book.update(book.now().first().id) { it.copy(state = TransferState.Running) }
             val before = queued
             runner.drain { false }

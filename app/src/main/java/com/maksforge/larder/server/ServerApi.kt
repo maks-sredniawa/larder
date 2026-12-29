@@ -25,9 +25,11 @@ import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 import okio.BufferedSink
 import java.io.Closeable
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.util.concurrent.TimeUnit
 
@@ -205,34 +207,95 @@ class ServerApi(
             RemoteStream(response) { working = null }
         }
 
+    /**
+     * Carries on from what the server kept when the connection goes away, for as long as each try gets further.
+     * [id] names this upload to the server, and [begun] says that an earlier call with it may have sent something.
+     */
     suspend fun upload(
+        id: String,
         path: List<String>,
         size: Long,
         modified: Long?,
+        begun: Boolean,
         open: () -> InputStream,
         onProgress: (done: Long) -> Unit,
     ): RemoteEntry {
-        suspend fun send(body: StreamBody): RemoteEntry =
-            call({
-                url("v1", "files", *path.toTypedArray())
-                    .put(body)
-                    .apply { modified?.let { header("Larder-Modified", it.toString()) } }
-            }) { json.decodeFromString(it.body.string()) }
-
-        val body = StreamBody(size, open, onProgress)
-        try {
-            return send(body)
-        } catch (e: IOException) {
-            currentCoroutineContext().ensureActive()
-            if (e is ServerRefusal || e is ServerUnreachable || body.onPhone) throw e
-        }
-        val there = list(path.dropLast(1)).firstOrNull { it.name == path.last() }
-        return when {
-            there == null -> send(StreamBody(size, open, onProgress))
-            !there.folder && there.size == size && there.modified == modified -> there
-            else -> throw ServerRefusal("exists", "Something with this name is already there")
+        var from = 0L
+        var failures = 0
+        var mayBeThere = begun
+        while (true) {
+            if (mayBeThere) {
+                val kept = keptOf(id, size, open)
+                arrived(path, size, modified)?.let { return it }
+                if (kept > from) failures = 0
+                from = kept
+            }
+            val body = StreamBody(size, from, open, onProgress)
+            try {
+                return call({
+                    url("v1", "files", *path.toTypedArray())
+                        .put(body)
+                        .header("Larder-Upload", id)
+                        .header("Larder-From", from.toString())
+                        .apply { modified?.let { header("Larder-Modified", it.toString()) } }
+                }) { json.decodeFromString(it.body.string()) }
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                val refused = e is ServerRefusal && e.code !in CUT_SHORT
+                if (refused || e is ServerUnreachable || body.onPhone || ++failures > 1) throw e
+            }
+            mayBeThere = true
         }
     }
+
+    /** How much of an upload the server kept, or 0 when the phone's file no longer begins with it. */
+    private suspend fun keptOf(
+        id: String,
+        size: Long,
+        open: () -> InputStream,
+    ): Long {
+        val kept =
+            try {
+                call({ url("v1", "uploads", id) }) { json.decodeFromString<Kept>(it.body.string()) }
+            } catch (e: ServerRefusal) {
+                if (e.code == "not-found" || e.code == "http-404") return 0
+                throw e
+            }
+        if (kept.received !in 1..size) return 0
+        val digest = withContext(Dispatchers.IO) { open().use { digestOf(it, kept.received) } }
+        return if (digest == kept.sha256) kept.received else 0
+    }
+
+    private suspend fun digestOf(
+        input: InputStream,
+        length: Long,
+    ): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(BUFFER)
+        var left = length
+        while (left > 0) {
+            currentCoroutineContext().ensureActive()
+            val read = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+            left -= read
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** The answer to an upload can be lost after the file is in place. */
+    private suspend fun arrived(
+        path: List<String>,
+        size: Long,
+        modified: Long?,
+    ): RemoteEntry? {
+        val there = list(path.dropLast(1)).firstOrNull { it.name == path.last() } ?: return null
+        if (!there.folder && there.size == size && there.modified == modified) return there
+        throw ServerRefusal("exists", "Something with this name is already there")
+    }
+
+    /** Lets the server delete what it kept of an upload that will not carry on. */
+    suspend fun forgetUpload(id: String): Unit = call({ url("v1", "uploads", id).delete() }) { }
 
     suspend fun withdraw(): Unit = call({ url("v1", "pair").delete() }) { }
 
@@ -425,6 +488,11 @@ class ServerApi(
         val entries: List<RemoteEntry>,
     )
 
+    @Serializable private data class Kept(
+        val received: Long,
+        val sha256: String,
+    )
+
     @Serializable private data class Problem(
         val error: String,
         val message: String,
@@ -434,6 +502,9 @@ class ServerApi(
         const val CONNECT_SECONDS = 5L
         const val STALL_SECONDS = 60L
         const val HTTP_PARTIAL = 206
+
+        /** What the server answers when the connection, not the upload, was at fault. */
+        val CUT_SHORT = setOf("short-upload", "replaced", "cannot-resume")
         val JSON_TYPE = "application/json".toMediaType()
         val json = Json { ignoreUnknownKeys = true }
     }
@@ -500,6 +571,7 @@ private class Delivery {
 
 private class StreamBody(
     private val size: Long,
+    private val from: Long,
     private val open: () -> InputStream,
     private val onProgress: (Long) -> Unit,
 ) : RequestBody() {
@@ -511,15 +583,17 @@ private class StreamBody(
 
     override fun contentType() = "application/octet-stream".toMediaType()
 
-    override fun contentLength() = size
+    override fun contentLength() = size - from
 
     override fun isOneShot() = true
 
     override fun writeTo(sink: BufferedSink) {
         onPhone = true
         open().use { input ->
+            input.skipFully(from)
             val buffer = ByteArray(BUFFER)
-            var done = 0L
+            var done = from
+            onProgress(done)
             while (true) {
                 val read = input.read(buffer)
                 if (read < 0) break
@@ -532,6 +606,15 @@ private class StreamBody(
             }
         }
         onPhone = false
+    }
+}
+
+private fun InputStream.skipFully(count: Long) {
+    var left = count
+    while (left > 0) {
+        val skipped = skip(left)
+        if (skipped <= 0 && read() < 0) throw EOFException()
+        left -= skipped.coerceAtLeast(1)
     }
 }
 
