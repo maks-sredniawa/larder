@@ -112,6 +112,7 @@ func serve(args []string) error {
 		return err
 	}
 	defer store.Close()
+	defer store.tidyEvery(24 * time.Hour)()
 
 	pairing := &pairingDesk{
 		devices: devices,
