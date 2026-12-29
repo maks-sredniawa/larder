@@ -147,7 +147,6 @@ func (s *store) writeRecord(key string, received int64, digest hash.Hash) error 
 func (s *store) openPartial(key string, from int64) (*os.File, hash.Hash, error) {
 	digest := sha256.New()
 	if from == 0 {
-		s.removePartial(key)
 		file, err := s.root.OpenFile(partialPath(key), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		return file, digest, err
 	}

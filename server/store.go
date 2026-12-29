@@ -323,6 +323,9 @@ func (s *store) saveUpload(
 		return entry{}, err
 	}
 	defer s.claim(try.key, try.stop)()
+	if try.from == 0 {
+		s.removePartial(try.key)
+	}
 	space, err := s.reserve(size)
 	if err != nil {
 		return entry{}, err
