@@ -60,7 +60,7 @@ Errors are `{"error": code, "message": text}`:
 | `401` | `not-paired` | this phone is not paired, or was revoked, even during an upload |
 | `403` | `bad-code` | the pairing code is wrong, used or expired |
 | `403` | `no-access` | the server may not touch this file or folder, or it leads out of the shared folder |
-| `404` | `not-found` | the file or folder is not there |
+| `404` | `not-found` | the file or folder is not there, or nothing was kept of this upload |
 | `409` | `exists` | the name is taken |
 | `409` | `cannot-resume` | the server kept another number of bytes than `Larder-From` |
 | `409` | `replaced` | the phone asked about this upload on another connection |
