@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -82,13 +84,43 @@ func phoneHandler(name string, devices *deviceBook, pairing *pairingDesk, files 
 			}
 			modified = time.UnixMilli(millis)
 		}
-		body := &stallGuard{body: r.Body, control: http.NewResponseController(w)}
-		saved, err := files.save(r.PathValue("path"), r.ContentLength, modified, &pairedReader{body, devices, callerKey(r)})
+		guard := &stallGuard{body: r.Body, control: http.NewResponseController(w)}
+		body := &pairedReader{guard, devices, callerKey(r)}
+		var saved entry
+		var err error
+		if id := r.Header.Get("Larder-Upload"); id == "" {
+			saved, err = files.save(r.PathValue("path"), r.ContentLength, modified, body)
+		} else {
+			from, problem := strconv.ParseInt(cmp.Or(r.Header.Get("Larder-From"), "0"), 10, 64)
+			if problem != nil || from < 0 {
+				reply(w, http.StatusBadRequest, apiError{"bad-request", "Larder-From must be a number of bytes"})
+				return
+			}
+			if from == 0 {
+				if err := files.tidyIncoming(time.Now()); err != nil {
+					log.Print(err)
+				}
+			}
+			try := upload{uploadKey(callerKey(r), id), from, guard.stop}
+			saved, err = files.saveUpload(r.PathValue("path"), r.ContentLength, modified, body, try, true)
+		}
 		if err != nil {
 			fail(w, err)
 			return
 		}
 		reply(w, http.StatusCreated, saved)
+	})
+	paired.HandleFunc("GET /v1/uploads/{id}", func(w http.ResponseWriter, r *http.Request) {
+		record, err := files.received(uploadKey(callerKey(r), r.PathValue("id")))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		reply(w, http.StatusOK, map[string]any{"received": record.Received, "sha256": record.Digest})
+	})
+	paired.HandleFunc("DELETE /v1/uploads/{id}", func(w http.ResponseWriter, r *http.Request) {
+		files.forget(uploadKey(callerKey(r), r.PathValue("id")))
+		w.WriteHeader(http.StatusNoContent)
 	})
 
 	all := http.NewServeMux()
@@ -145,13 +177,41 @@ func callerKey(r *http.Request) string {
 type stallGuard struct {
 	body    io.Reader
 	control *http.ResponseController
+	mu      sync.Mutex
+	stopped bool
 }
 
 func (g *stallGuard) Read(p []byte) (int, error) {
-	if err := g.control.SetReadDeadline(time.Now().Add(stalledAfter)); err != nil {
+	if err := g.wait(); err != nil {
 		return 0, err
 	}
-	return g.body.Read(p)
+	n, err := g.body.Read(p)
+	if err != nil && g.isStopped() {
+		err = errReplaced
+	}
+	return n, err
+}
+
+func (g *stallGuard) wait() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.stopped {
+		return errReplaced
+	}
+	return g.control.SetReadDeadline(time.Now().Add(stalledAfter))
+}
+
+func (g *stallGuard) isStopped() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.stopped
+}
+
+func (g *stallGuard) stop() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.stopped = true
+	g.control.SetReadDeadline(time.Now())
 }
 
 type pairedReader struct {
@@ -195,6 +255,8 @@ func fail(w http.ResponseWriter, err error) {
 		{errDiskFull, http.StatusInsufficientStorage, "disk-full", errDiskFull.Error()},
 		{syscall.ENOSPC, http.StatusInsufficientStorage, "disk-full", errDiskFull.Error()},
 		{errShort, http.StatusBadRequest, "short-upload", errShort.Error()},
+		{errReplaced, http.StatusConflict, "replaced", errReplaced.Error()},
+		{errCannotResume, http.StatusConflict, "cannot-resume", errCannotResume.Error()},
 		{io.ErrUnexpectedEOF, http.StatusBadRequest, "short-upload", errShort.Error()},
 		{fs.ErrExist, http.StatusConflict, "exists", "something with this name is already there"},
 		{fs.ErrNotExist, http.StatusNotFound, "not-found", "this is no longer there"},

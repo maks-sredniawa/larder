@@ -51,6 +51,7 @@ type store struct {
 	keepFree int64
 	mu       sync.Mutex
 	pending  int64
+	running  map[string]*runningUpload
 }
 
 func checkDataDir(dir, dataDir string) error {
@@ -90,12 +91,12 @@ func openStore(dir, dataDir string, keepFree int64) (*store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &store{root: root, dir: dir, keepFree: keepFree}
+	s := &store{root: root, dir: dir, keepFree: keepFree, running: map[string]*runningUpload{}}
 	if err = s.checkMarker(filepath.Join(dataDir, "folders.json")); err == nil {
 		err = s.takeLock()
 	}
 	if err == nil {
-		err = s.clearIncoming()
+		err = s.prepareIncoming()
 	}
 	if err != nil {
 		s.Close()
@@ -137,11 +138,11 @@ func (s *store) checkMarker(knownPath string) error {
 	return writeFileAtomically(knownPath, encoded)
 }
 
-func (s *store) clearIncoming() error {
-	if err := s.root.RemoveAll(incomingDir); err != nil {
+func (s *store) prepareIncoming() error {
+	if err := s.root.Mkdir(incomingDir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	return s.root.Mkdir(incomingDir, 0o700)
+	return s.tidyIncoming(time.Now())
 }
 
 func (s *store) takeLock() (err error) {
@@ -156,6 +157,7 @@ func (s *store) takeLock() (err error) {
 }
 
 func (s *store) Close() error {
+	s.endUploads()
 	if s.lock != nil {
 		s.lock.Close()
 	}
@@ -306,6 +308,13 @@ func (r *reservation) shrink(size int64) {
 }
 
 func (s *store) save(raw string, size int64, modified time.Time, body io.Reader) (entry, error) {
+	return s.saveUpload(raw, size, modified, body, upload{key: rand.Text(), stop: func() {}}, false)
+}
+
+// saveUpload takes the last size bytes of a file. When the phone is cut off and may resume, what came is kept.
+func (s *store) saveUpload(
+	raw string, size int64, modified time.Time, body io.Reader, try upload, mayResume bool,
+) (entry, error) {
 	name, err := cleanPath(raw)
 	if err != nil || name == "." {
 		return entry{}, errBadPath
@@ -313,24 +322,39 @@ func (s *store) save(raw string, size int64, modified time.Time, body io.Reader)
 	if err := s.checkFree(name); err != nil {
 		return entry{}, err
 	}
+	defer s.claim(try.key, try.stop)()
 	space, err := s.reserve(size)
 	if err != nil {
 		return entry{}, err
 	}
 	defer space.release()
 
-	incoming := path.Join(incomingDir, rand.Text())
-	file, err := s.root.OpenFile(incoming, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	incoming := partialPath(try.key)
+	file, digest, err := s.openPartial(try.key, try.from)
 	if err != nil {
 		return entry{}, err
 	}
-	defer s.root.Remove(incoming)
-	written, err := io.Copy(io.MultiWriter(file, space), io.LimitReader(body, size))
-	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
+	keep := false
+	defer func() {
+		if !keep {
+			s.removePartial(try.key)
+		}
+	}()
+	source := &bodyReader{source: body}
+	written, err := io.Copy(io.MultiWriter(file, space, digest), io.LimitReader(source, size))
+	if err == nil && written != size {
+		err = errShort
+	}
+	stored := errors.Join(file.Sync(), file.Close())
+	if err != nil {
+		cut := source.err != nil || errors.Is(err, errShort)
+		if mayResume && cut && stored == nil && !errors.Is(err, errNotPaired) {
+			keep = s.writeRecord(try.key, try.from+written, digest) == nil
+		}
 		return entry{}, err
 	}
-	if written != size {
-		return entry{}, errShort
+	if stored != nil {
+		return entry{}, stored
 	}
 	if !modified.IsZero() {
 		if err := s.root.Chtimes(incoming, modified, modified); err != nil {
