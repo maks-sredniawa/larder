@@ -459,6 +459,44 @@ class ServerApiTest {
         assertEquals("0", carryOn("he", kept = "hello").headers["Larder-From"])
     }
 
+    private val sentFrom = CopyOnWriteArrayList<String?>()
+
+    /** Cuts the first [cuts] tries. [keptAfter] says how many bytes the server has once that many tries were made. */
+    private fun uploadThroughCuts(
+        cuts: Int,
+        keptAfter: (tries: Int) -> Int,
+    ) = runBlocking {
+        val content = "hello larder"
+        server.protocols = listOf(Protocol.HTTP_1_1)
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if ("folders" in request.url.pathSegments) return reply("""{"entries":[]}""")
+                    if ("uploads" in request.url.pathSegments) {
+                        val kept = content.take(keptAfter(sentFrom.size))
+                        return reply("""{"received":${kept.length},"sha256":"${kept.encodeUtf8().sha256().hex()}"}""")
+                    }
+                    if (request.method != "PUT") return reply(status)
+                    sentFrom += request.headers["Larder-From"]
+                    if (sentFrom.size > cuts) return reply(saved)
+                    return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
+                }
+            }
+        api().upload(listOf("a"), content.length.toLong(), 1, { content.byteInputStream() }) { }
+    }
+
+    @Test
+    fun `an upload cut again and again carries on for as long as it gets further`() {
+        assertEquals("a", uploadThroughCuts(cuts = 3) { tries -> tries * 3 }.name)
+        assertEquals(listOf("0", "3", "6", "9"), sentFrom)
+    }
+
+    @Test
+    fun `an upload that gets no further is given up at the second cut`() {
+        assertThrows(IOException::class.java) { uploadThroughCuts(cuts = 9) { 0 } }
+        assertEquals(listOf("0", "0"), sentFrom)
+    }
+
     private fun reply(body: String) =
         MockResponse
             .Builder()
