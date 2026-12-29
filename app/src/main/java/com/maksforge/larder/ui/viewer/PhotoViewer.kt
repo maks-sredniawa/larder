@@ -58,6 +58,7 @@ import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.OpenedFile
 import com.maksforge.larder.ui.common.onMobileData
 import com.maksforge.larder.ui.common.sizeText
+import com.maksforge.larder.ui.common.usesKeyboard
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

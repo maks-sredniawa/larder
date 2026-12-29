@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -201,8 +202,7 @@ class ShareViewModel(
         }
         _state.update { it.copy(copying = Copying(0, total)) }
         viewModelScope.launch {
-            val checked = _state.first { it.target?.pane != Pane.Loading }.target
-            val outcome = uploadTarget(shownFolder, checked)?.let { copyAndQueue(it) }
+            val outcome = _state.uploadTarget(shownFolder)?.let { copyAndQueue(it) }
             val closing = outcome is Outcome.Started && outcome.complete
             _state.update { it.copy(copying = it.copying.takeIf { closing }, outcome = outcome) }
         }
@@ -252,11 +252,11 @@ class ShareViewModel(
 
 internal val Pane.refusesUploads get() = this == Pane.Revoked || this == Pane.OtherKey
 
-/** Null when the server's answer changed what the sheet shows, so the user has to look before uploading. */
-internal fun uploadTarget(
-    shownFolder: List<String>,
-    checked: Place?,
-): Place? = checked?.takeIf { it.folder == shownFolder && !it.pane.refusesUploads }
+/** Waits for the server's answer, and is null when that changed what the sheet shows, so the user has to look before uploading. */
+internal suspend fun Flow<ShareUiState>.uploadTarget(shownFolder: List<String>): Place? =
+    first { it.target?.pane != Pane.Loading }
+        .target
+        ?.takeIf { it.folder == shownFolder && !it.pane.refusesUploads }
 
 private const val SPARE_ROOM = 200_000_000L
 
