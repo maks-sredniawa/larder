@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PhotoBackupUiState(
     val status: BackupStatus,
@@ -77,6 +78,7 @@ class PhotoBackupViewModel(
         viewModelScope.launch {
             library.changes().collect {
                 backup.look()
+                readAlbums()
                 delay(LOOK_AT_MOST_EVERY_MS)
             }
         }
@@ -84,11 +86,16 @@ class PhotoBackupViewModel(
 
     /** Coming back, perhaps from Android's settings. */
     fun look() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch {
             backup.look()
-            albums.value = if (library.access() == LibraryAccess.None) emptyList() else library.albums()
+            readAlbums()
         }
     }
+
+    private suspend fun readAlbums() =
+        withContext(Dispatchers.IO) {
+            albums.value = if (library.access() == LibraryAccess.None) emptyList() else library.albums()
+        }
 
     /** False when nothing is there to ask about. */
     suspend fun asks(): Boolean {
