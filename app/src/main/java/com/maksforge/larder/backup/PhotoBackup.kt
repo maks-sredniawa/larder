@@ -32,6 +32,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /** [current] is null between two photos, and [giveWay] says that the user's own transfers go first. */
@@ -39,6 +40,12 @@ data class BackupProgress(
     val current: Photo? = null,
     val done: Long = 0,
     val giveWay: Boolean = false,
+)
+
+/** What a server does not have yet of the photos already on this phone. */
+data class OlderPhotos(
+    val count: Int,
+    val bytes: Long,
 )
 
 /** Uploads what the chosen albums hold and the server does not have yet, one photo at a time. */
@@ -75,8 +82,26 @@ class PhotoBackup(
     private val running = Mutex()
     val isRunning get() = running.isLocked
 
+    /** Null when there is nothing to ask about before it is switched on. */
+    suspend fun olderFor(server: PairedServer): OlderPhotos? =
+        withContext(Dispatchers.IO) {
+            val setup = book.now()
+            if (setup.since != null || server.id == DEMO_ID) return@withContext null
+            val had = backedUp(server.id)
+            val missing =
+                try {
+                    library.photos(setup.albums ?: library.cameraAlbums()).filter { had == null || it !in had }
+                } catch (e: SecurityException) {
+                    emptyList()
+                }
+            if (missing.isEmpty()) null else OlderPhotos(missing.size, missing.sumOf { it.size })
+        }
+
     /** Switches it on, or moves it to another server. */
-    suspend fun turnOn(server: PairedServer) {
+    suspend fun turnOn(
+        server: PairedServer,
+        onlyNew: Boolean = false,
+    ) {
         val before = book.now()
         val albums = before.albums ?: withContext(Dispatchers.IO) { library.cameraAlbums() }
         val elsewhere = before.serverId != server.id
@@ -86,6 +111,7 @@ class PhotoBackup(
                 serverId = server.id,
                 folder = folderOn(server, it),
                 albums = albums,
+                since = if (onlyNew) now() else it.since,
                 begun = it.begun.takeUnless { elsewhere },
                 trouble = null,
                 leftOut = 0,
@@ -111,6 +137,28 @@ class PhotoBackup(
         book.update { it.copy(albums = if (on) it.albums.orEmpty() + id else it.albums.orEmpty() - id) }
         look()
         nudge()
+    }
+
+    suspend fun setOlder(included: Boolean) {
+        val before = book.now()
+        if (included == (before.since == null)) return
+        book.update { it.copy(since = if (included) null else now(), begun = null) }
+        look()
+        schedule()
+        before.begun?.let { abandon(before.serverId, it) }
+    }
+
+    /** For what is uploaded from now on. The rest stays where it is on the computer. */
+    suspend fun setFolder(
+        server: PairedServer,
+        folder: List<String>,
+    ) {
+        book.update {
+            val elsewhere = it.serverId != server.id
+            it.copy(serverId = server.id, folder = folder, completedAt = if (elsewhere) 0 else it.completedAt)
+        }
+        look()
+        if (book.now().on) schedule()
     }
 
     suspend fun setMobileData(allowed: Boolean) {
@@ -178,7 +226,8 @@ class PhotoBackup(
         setup: BackupSetup,
         had: BackedUp?,
     ): List<Photo> {
-        val all = library.photos(setup.albums.orEmpty())
+        val since = setup.since?.let(TimeUnit.MILLISECONDS::toSeconds) ?: 0
+        val all = library.photos(setup.albums.orEmpty()).filter { it.added >= since }
         return if (setup.serverId == DEMO_ID && had != null) fitInDemo(all, had::contains, had.bytes()) else all
     }
 
@@ -251,7 +300,7 @@ class PhotoBackup(
                 val state = BackupProgress()
                 seen.update { it?.copy(total = photos.size, left = left.size - index + skipped.size) }
                 waitForTransfers(state)
-                if (book.now().let { !it.on || it.albums != setup.albums || it.serverId != setup.serverId }) break
+                if (book.now().chosen() != setup.chosen()) break
                 _progress.value = state.copy(current = photo)
                 try {
                     upload(api, folders, setup.folder, photo)
@@ -353,6 +402,9 @@ class PhotoBackup(
     companion object {
         private const val TOP = "Photos"
 
+        /** The server keeps its own files under names like this. */
+        private const val RESERVED = ".larder-"
+
         fun folderOn(
             server: PairedServer,
             setup: BackupSetup,
@@ -371,6 +423,17 @@ class PhotoBackup(
 
         private val ENDS_A_PASS = setOf("not-paired", "disk-full")
         private val FOLDER_CHANGED = setOf("exists", "not-found")
+
+        private fun BackupSetup.chosen() = listOf(on, serverId, albums, since, folder)
+
+        /** Null when some computer could not store it under this name. */
+        fun folderNamed(path: String): List<String>? =
+            path
+                .trim()
+                .trim('/')
+                .split('/')
+                .map { it.trim() }
+                .takeIf { parts -> parts.all { it == safeName(it) && !it.startsWith(RESERVED, ignoreCase = true) } }
 
         internal fun uploadId(photo: Photo) = UUID.nameUUIDFromBytes("backup ${photo.key}".toByteArray()).toString()
 

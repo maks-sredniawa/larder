@@ -201,7 +201,8 @@ private fun queueNews(transfers: List<Transfer>): String? {
 }
 
 /** Nothing moves and nothing is wrong. */
-private val SILENT_STATES = setOf(BackupState.Off, BackupState.Done, BackupState.NoAlbum, BackupState.Empty)
+private val SILENT_STATES =
+    setOf(BackupState.Off, BackupState.Done, BackupState.NoAlbum, BackupState.Empty, BackupState.NothingNew)
 
 private fun Transfer.icon() = if (kind == TransferKind.Upload) R.drawable.ic_upload else R.drawable.ic_download
 

@@ -26,6 +26,7 @@ enum class BackupTrouble(
 /**
  * What the user chose, and where the last pass left off. [folder] is fixed when the backup is switched on, so a
  * renamed phone does not start over in a new one. [albums] is null until the first time. [begun] names the upload the server may have a part of.
+ * With [since], in milliseconds, only what came onto the phone from then on is backed up.
  */
 @Serializable
 data class BackupSetup(
@@ -33,6 +34,7 @@ data class BackupSetup(
     val serverId: String = "",
     val folder: List<String> = emptyList(),
     val albums: Set<String>? = null,
+    val since: Long? = null,
     val onMobileData: Boolean = false,
     val begun: String? = null,
     val trouble: BackupTrouble? = null,

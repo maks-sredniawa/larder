@@ -52,6 +52,7 @@ class PhotoBackupTest {
     private var busy = false
     private var scheduled = 0
     private var nudged = 0
+    private var clock = 77L
     private lateinit var list: File
     private lateinit var backup: PhotoBackup
 
@@ -94,7 +95,7 @@ class PhotoBackupTest {
                 unschedule = { scheduled = 0 },
                 nudge = { nudged++ },
                 zone = { ZoneOffset.UTC },
-                now = { 77 },
+                now = { clock },
             )
     }
 
@@ -163,7 +164,8 @@ class PhotoBackupTest {
         content: String = name,
         album: String = "camera",
         size: Int = content.length,
-    ) = library.add(name, Instant.parse(at).toEpochMilli(), content, album, size)
+        added: String = at,
+    ) = library.add(name, Instant.parse(at).toEpochMilli(), content, album, size, Instant.parse(added).epochSecond)
 
     private fun on(server: String = "s") = runBlocking { backup.turnOn(paired(server)) }
 
@@ -486,6 +488,93 @@ class PhotoBackupTest {
         assertEquals(Triple(BackupState.Done, 1, 0), status().run { Triple(state, total, left) })
     }
 
+    private fun at(time: String) {
+        clock = Instant.parse(time).toEpochMilli()
+    }
+
+    @Test
+    fun `only new photos leaves out what was there, and takes an old one that was edited since`() {
+        photo("old.jpg", "2026-07-01T10:00:00Z")
+        at("2026-07-02T10:00:00.700Z")
+        runBlocking { backup.turnOn(paired("s"), onlyNew = true) }
+        assertEquals(BackupState.NothingNew, status().state)
+        photo("same-second.jpg", "2026-07-02T10:00:00Z")
+        photo("new.jpg", "2026-07-03T10:00:00Z")
+        photo("edited.jpg", "2026-07-01T10:00:00Z", added = "2026-07-03T11:00:00Z")
+        assertEquals(null, run())
+        assertEquals(setOf("$july/same-second.jpg", "$july/new.jpg", "$july/edited.jpg"), computer.keys)
+        assertEquals(BackupState.Done, status().state)
+        assertEquals(3, status().total)
+    }
+
+    @Test
+    fun `older photos can be left out later, and taken in again`() {
+        photo("old.jpg", "2026-07-01T10:00:00Z")
+        on()
+        at("2026-07-02T10:00:00Z")
+        runBlocking { backup.setOlder(false) }
+        run()
+        assertEquals(emptyList<String>(), uploads)
+        runBlocking { backup.setOlder(true) }
+        run()
+        assertEquals(listOf("$july/old.jpg"), uploads)
+    }
+
+    @Test
+    fun `leaving older photos out during a pass ends it at the next photo, and drops the part`() =
+        runBlocking {
+            repeat(3) { photo("$it.jpg", "2026-07-0${it + 1}T10:00:00Z") }
+            on()
+            at("2026-07-09T10:00:00Z")
+            refuse = {
+                if (uploads.size == 1) runBlocking { backup.setOlder(false) }
+                null
+            }
+            withTimeout(20_000) { backup.run() }
+            assertEquals(2, uploads.size)
+            assertEquals(1, abandoned.size)
+        }
+
+    @Test
+    fun `it asks about older photos only when some are not on that server yet`() =
+        runBlocking {
+            assertEquals(null, backup.olderFor(paired("s")))
+            photo("a.jpg", "2026-07-01T10:00:00Z", size = 5, content = "12345")
+            photo("b.jpg", "2026-07-02T10:00:00Z", size = 3, content = "123")
+            photo("c.jpg", "2026-07-02T10:00:00Z", album = "other")
+            assertEquals(OlderPhotos(2, 8), backup.olderFor(paired("s")))
+            assertEquals(null, backup.olderFor(paired(DEMO_ID)))
+            on()
+            withTimeout(20_000) { backup.run() }
+            backup.turnOff()
+            assertEquals(null, backup.olderFor(paired("s")))
+            photo("d.jpg", "2026-07-03T10:00:00Z")
+            assertEquals(1, backup.olderFor(paired("s"))?.count)
+            backup.turnOn(paired("s"), onlyNew = true)
+            backup.turnOff()
+            assertEquals(null, backup.olderFor(paired("s")))
+        }
+
+    @Test
+    fun `another folder is for the next photos, and nothing goes up twice`() {
+        photo("a.jpg", "2026-07-01T10:00:00Z")
+        runBlocking { backup.setFolder(paired("s"), listOf("Family", "Phone")) }
+        on()
+        run()
+        runBlocking { backup.setFolder(paired("s"), listOf("Pictures")) }
+        photo("b.jpg", "2026-07-02T10:00:00Z")
+        run()
+        assertEquals(listOf("Family/Phone/2026/07/a.jpg", "Pictures/2026/07/b.jpg"), uploads)
+    }
+
+    @Test
+    fun `a folder's name is taken as typed or not at all`() {
+        assertEquals(listOf("Photos", "My phone"), PhotoBackup.folderNamed(" /Photos / My phone/ "))
+        for (bad in listOf("", "/", "a//b", "a/..", ".", "a:b", "a\\b", "a.", "x/.Larder-1")) {
+            assertEquals(bad, null, PhotoBackup.folderNamed(bad))
+        }
+    }
+
     @Test
     fun `a list cut off in the middle of a line keeps the rest`() {
         val photos = List(3) { Photo("u$it", "$it.jpg", 5, 1, 1) }
@@ -521,8 +610,9 @@ class PhotoBackupTest {
             content: String,
             album: String,
             size: Int,
+            added: Long,
         ): Photo {
-            val photo = Photo("photo-${photos.size}", name, size.toLong(), taken / 1000, taken)
+            val photo = Photo("photo-${photos.size}", name, size.toLong(), taken / 1000, taken, added)
             photos += album to photo
             contents[photo.uri] = content
             return photo
