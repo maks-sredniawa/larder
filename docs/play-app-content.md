@@ -17,9 +17,10 @@ Two rules keep this file honest:
 
 ## What the artifact carries
 
-Read at **versionCode _, versionName _** by `publish-play.yml`'s verify step on _<date>_:
+Read at **versionCode 95, versionName 0.2.0** with `aab-permissions.py` on 2026-12-30:
 
-> _paste the summary line `aab-permissions.py` prints_
+> 15 permissions, all accounted for; none of the 4 forbidden ones present; 6 `<uses-feature>` declared; 0 of the 6
+> activities lock their orientation, every one of them expected
 
 | Permission | Whose | What it is for | Console consequence |
 | --- | --- | --- | --- |
@@ -153,8 +154,9 @@ forbids it. Answered 2026-12-30.
 app. The user sees a progress notification. It cannot wait, because the user has just asked for the file to move,
 and an interrupted download starts again from zero.
 
-The declaration also wants **a video** of the service doing its job. Record its link here, and keep
-it viewable by anyone with the link for as long as the declaration is on file. `adb screenrecord`
+**Declared 2026-12-30**: *Backing up, restoring*, and under network processing *Other* for uploads and downloads. The
+[video](https://drive.google.com/file/d/1LmP_L6P7Ui69FVBdYHNRc-kJrPhBMT-B/view) must stay viewable by anyone with the link for
+as long as the declaration is on file. `adb screenrecord`
 captures no audio, so say so in the declaration if the service's job is a sound.
 
 The declaration must name photo backup too: the user switches it on, a notification shows its progress, and it uses
@@ -162,9 +164,15 @@ the service only once the app has been opened. In the background it runs as ordi
 
 ## Photo and video permissions
 
-**Not answered yet.** Play allows `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` only where broad access is part of the app's
-core purpose and the photo picker cannot do the job. The answer: automatic backup has to see photos taken later, while the
-app is closed, and the picker hands over only what the user picks by hand. Everything else in the app uses the picker.
+**Answered 2026-12-30**, sent for review with 0.2.0. Play allows `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` only where broad access is part of the app's
+core purpose and the photo picker cannot do the job. The answers, word for word:
+
+```text
+Images: Core feature: automatic photo backup to the user's own computer, which they switch on. Photos taken later upload by themselves while the app is closed. A picker returns only what is picked by hand, so they would be missed. All else uses the picker.
+
+Videos: The same automatic backup covers videos: ones recorded later upload by themselves to the user's own computer while the app is closed. A picker returns only what is picked by hand, so they would be missed. All else in the app uses the picker.
+```
+
 The listing has to show photo backup as a main feature, or this answer has nothing to stand on.
 
 Would change: deleting photo backup, which deletes the permissions with it.
