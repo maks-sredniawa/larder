@@ -167,7 +167,7 @@ class PhotoBackup(
 
     private suspend fun pass(): BackupTrouble? {
         val started = book.now()
-        if (!started.on) return null
+        if (!started.on || started.albums.isNullOrEmpty()) return null
         val skipped = mutableSetOf<String>()
         val trouble =
             try {

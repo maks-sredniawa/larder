@@ -49,7 +49,7 @@ class MainApplication :
         preferences = AppPreferences(preferencesStore)
         startupThemeMode = runBlocking { preferences.themeModeNow() }
         applyThemeMode(startupThemeMode)
-        applicationScope.launch { BackupWorker.catchUp(this@MainApplication) }
+        applicationScope.launch { BackupWorker.schedule(this@MainApplication) }
         catchUpOnEveryForeground()
         askWaitedForServersInForeground()
     }

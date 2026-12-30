@@ -180,7 +180,7 @@ class AndroidPhotoLibrary(
             return albums.map {
                 val path = paths[it.id].orEmpty()
                 when {
-                    it.name.isBlank() -> it.copy(name = path)
+                    it.name.isBlank() || path.endsWith("/emulated/0") -> it.copy(name = path)
                     uses.getValue(it.name) > 1 -> it.copy(name = "${it.name} ($path)")
                     else -> it
                 }
