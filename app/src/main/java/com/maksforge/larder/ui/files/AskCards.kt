@@ -23,12 +23,43 @@ import com.maksforge.larder.theme.Spacing
 internal fun TipAskCard(
     onTip: () -> Unit,
     onDecline: () -> Unit,
+) = AskCard(
+    title = stringResource(R.string.tip_ask_title),
+    body = stringResource(R.string.tip_ask_body),
+    accept = stringResource(R.string.tip_ask_accept),
+    decline = stringResource(R.string.tip_ask_decline),
+    onAccept = onTip,
+    onDecline = onDecline,
+)
+
+/** Offers photo backup once per install. Android's question comes only from the switch on its own screen. */
+@Composable
+internal fun BackupAskCard(
+    onSetUp: () -> Unit,
+    onDecline: () -> Unit,
+) = AskCard(
+    title = stringResource(R.string.backup_ask_title),
+    body = stringResource(R.string.backup_ask_body),
+    accept = stringResource(R.string.backup_ask_accept),
+    decline = stringResource(R.string.backup_ask_decline),
+    onAccept = onSetUp,
+    onDecline = onDecline,
+)
+
+@Composable
+private fun AskCard(
+    title: String,
+    body: String,
+    accept: String,
+    decline: String,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.tight)) {
         Column(modifier = Modifier.padding(Spacing.base)) {
-            Text(stringResource(R.string.tip_ask_title), style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = stringResource(R.string.tip_ask_body),
+                text = body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.hair),
@@ -37,8 +68,8 @@ internal fun TipAskCard(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
                 modifier = Modifier.padding(top = Spacing.tight),
             ) {
-                TextButton(onClick = onTip) { Text(stringResource(R.string.tip_ask_accept)) }
-                TextButton(onClick = onDecline) { Text(stringResource(R.string.tip_ask_decline)) }
+                TextButton(onClick = onAccept) { Text(accept) }
+                TextButton(onClick = onDecline) { Text(decline) }
             }
         }
     }

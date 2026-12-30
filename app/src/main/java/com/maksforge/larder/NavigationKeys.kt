@@ -29,6 +29,10 @@ data class Viewer(
     val file: OpenedFile,
 ) : NavKey
 
+@Serializable data object PhotoBackup : NavKey
+
+@Serializable data object PhotoBackupAlbums : NavKey
+
 @Serializable data object Support : NavKey
 
 @Serializable data object Licences : NavKey

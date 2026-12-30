@@ -1,7 +1,6 @@
 package com.maksforge.larder.ui.servers
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -21,9 +20,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
+import com.maksforge.larder.backup.BackupSetup
 import com.maksforge.larder.server.ServerStatus
-import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.common.DetailScaffold
+import com.maksforge.larder.ui.common.FactRow
 import com.maksforge.larder.ui.common.LinkRow
 import com.maksforge.larder.ui.common.LinkTarget
 import com.maksforge.larder.ui.common.dateText
@@ -35,6 +35,7 @@ import java.io.IOException
 fun ServerDetailsScreen(
     serverId: String,
     onBack: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as MainApplication).container
@@ -50,12 +51,15 @@ fun ServerDetailsScreen(
                     null
                 }
         }
+    val setup by container.backup.book.setup
+        .collectAsStateWithLifecycle(initialValue = BackupSetup())
+    val holdsBackup = setup.on && setup.serverId == serverId
     var confirming by rememberSaveable { mutableStateOf(false) }
 
     DetailScaffold(title = server?.name.orEmpty(), onBack = onBack) { modifier ->
         if (server == null) return@DetailScaffold
         Column(modifier.verticalScroll(rememberScrollState())) {
-            Fact(
+            FactRow(
                 stringResource(R.string.server_space),
                 status?.let {
                     stringResource(
@@ -65,22 +69,36 @@ fun ServerDetailsScreen(
                     )
                 } ?: stringResource(R.string.reach_last, context.dateText(server.lastReached)),
             )
-            Fact(stringResource(R.string.server_phone_name), server.phoneName)
-            Fact(stringResource(R.string.server_paired), context.dateText(server.pairedAt))
-            Fact(stringResource(R.string.server_addresses), server.addresses.joinToString("\n"))
+            FactRow(stringResource(R.string.server_phone_name), server.phoneName)
+            FactRow(stringResource(R.string.server_paired), context.dateText(server.pairedAt))
+            FactRow(stringResource(R.string.server_addresses), server.addresses.joinToString("\n"))
+            if (holdsBackup) {
+                LinkRow(
+                    stringResource(R.string.backup_title),
+                    LinkTarget.Inside,
+                    onClick = onOpenBackup,
+                    subtitle = stringResource(R.string.backup_here_hint),
+                )
+            }
             LinkRow(stringResource(R.string.remove_action), LinkTarget.Here, onClick = { confirming = true })
         }
         if (confirming) {
             AlertDialog(
                 onDismissRequest = { confirming = false },
                 title = { Text(stringResource(R.string.remove_title, server.name)) },
-                text = { Text(stringResource(R.string.remove_body)) },
+                text = {
+                    Text(
+                        stringResource(if (holdsBackup) R.string.remove_body_backup else R.string.remove_body),
+                        Modifier.verticalScroll(rememberScrollState()),
+                    )
+                },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             confirming = false
                             // Outlives the screen, which leaves at once.
                             container.applicationScope.launch {
+                                container.backup.forgetServer(serverId)
                                 container.transfers.forgetServer(serverId)
                                 container.servers.remove(serverId)
                             }
@@ -95,13 +113,4 @@ fun ServerDetailsScreen(
             )
         }
     }
-}
-
-@Composable
-private fun Fact(
-    title: String,
-    value: String,
-) = Column(Modifier.padding(horizontal = Spacing.base, vertical = Spacing.snug)) {
-    Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, style = MaterialTheme.typography.bodyLarge)
 }

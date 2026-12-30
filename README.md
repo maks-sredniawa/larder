@@ -8,7 +8,7 @@ Your files go to your computer and nowhere else. No account, no ads, no company 
 ## Status
 
 In development. The [server](server/README.md) and the app work together: pair, browse, upload, download,
-view photos and play videos. Not yet: automatic photo backup, delete and rename. Nothing is on Play yet.
+view photos, play videos and back up new photos. Not yet: delete and rename. Nothing is on Play yet.
 
 ## Contributing
 

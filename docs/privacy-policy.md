@@ -5,7 +5,7 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: 28 December 2026_
+_Last updated: 30 December 2026_
 
 Larder is an Android app that opens a folder on a computer you own, through the Larder server you run
 there. This policy describes what the app does with your files and information.
@@ -26,9 +26,14 @@ The app sends a file exactly as Android hands it over. On Android 10 and newer, 
 removes the place where a photo was taken, and may give the photo another name. On Android 8 and 9 the photo
 can keep its place.
 
+**Photo backup is off until you switch it on.** From then on the app uploads the photos and videos in the albums you
+chose, those already there and every new one, to the one server you picked. It uploads the original, with everything
+your camera saved in it, including the place where it was taken.
+
 ## What the app keeps on your phone
 
-The names, addresses and keys of your paired servers, a list of your transfers, and your settings. A file
+The names, addresses and keys of your paired servers, a list of your transfers, and your settings. If you use photo backup, also
+your choices for it and a list of what was uploaded (name, size and date of each photo). A file
 you download is saved in your phone's Downloads folder, or where you choose on Android 9 and older.
 
 Looking at a photo or playing a video or a recording does not save it: it comes from the server while you
@@ -41,12 +46,15 @@ cancel the upload.
 ## What the app can access, and why
 
 - **Network access**, to reach your paired servers. The app also checks whether you are on mobile data, to
-  tell you before a large download, a large upload shared from another app, or a video.
+  tell you before a large download, a large upload shared from another app, or a video, and to keep photo backup
+  on Wi-Fi unless you allow mobile data.
 - **The camera**, only while you scan a pairing code. The picture is read on your phone and not kept. You
   can paste the link instead.
 - **Photos and files you choose**, through Android's own pickers or by sharing them to Larder from another
-  app. The app cannot see the rest.
-- **Notifications**, to show the progress of a transfer.
+  app. Without photo backup, the app cannot see the rest.
+- **Your photo library, and the place saved in your photos**, only if you switch on photo backup, and only for it.
+  Android asks you first. You can take this back in Android's settings at any time.
+- **Notifications**, to show the progress of a transfer or a photo backup, and to tell you when the backup needs you.
 - **Google Play billing.** Lets the app ask the Google Play app for the price of a tip and open its
   payment sheet. It gives the app nothing about you. The billing library is Google's, and it sends usage
   logs of its own to Google.
@@ -54,7 +62,7 @@ cancel the upload.
 ## What happens outside the app
 
 1. **Android's automatic backup.** If it is on, Android backs up the app's settings to your own Google
-   Drive. Paired servers, keys and transfers are never part of it.
+   Drive. Paired servers, keys, transfers and photo backup are never part of it.
 2. **Your way to the server.** If you use a service such as Tailscale to reach your computer, it has its own
    privacy policy.
 3. **Google Play.** Installing and updating an app is a transaction between your phone and Google,

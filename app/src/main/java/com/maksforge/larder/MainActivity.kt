@@ -29,6 +29,7 @@ import com.maksforge.larder.theme.AppTheme
 class MainActivity : AppCompatActivity() {
     private var pairingLink by mutableStateOf<String?>(null)
     private var openTransfers by mutableStateOf(false)
+    private var openBackup by mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -37,6 +38,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun take(intent: Intent) {
         if (intent.getBooleanExtra(OPEN_TRANSFERS, false)) openTransfers = true
+        if (intent.getBooleanExtra(OPEN_BACKUP, false)) openBackup = true
         val link = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         if (PairingLink.parse(link) != null) pairingLink = link
     }
@@ -88,6 +90,8 @@ class MainActivity : AppCompatActivity() {
                         onPairingLinkOpened = { pairingLink = null },
                         openTransfers = openTransfers,
                         onTransfersOpened = { openTransfers = false },
+                        openBackup = openBackup,
+                        onBackupOpened = { openBackup = false },
                     )
                 }
             }
@@ -96,5 +100,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val OPEN_TRANSFERS = "com.maksforge.larder.OPEN_TRANSFERS"
+        const val OPEN_BACKUP = "com.maksforge.larder.OPEN_BACKUP"
     }
 }

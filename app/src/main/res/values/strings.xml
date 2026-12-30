@@ -52,7 +52,7 @@
     <string name="settings_restore">Restore default settings</string>
     <string name="settings_restore_hint">Theme, colours and language</string>
     <string name="settings_restore_confirm_title">Restore default settings?</string>
-    <string name="settings_restore_confirm_body">The theme, colours and language go back to how the app came. Your servers and transfers stay as they are. This cannot be undone.</string>
+    <string name="settings_restore_confirm_body">The theme, colours and language go back to how the app came. Your servers, transfers and photo backup stay as they are. This cannot be undone.</string>
     <string name="settings_restore_confirm">Restore</string>
 
     <!-- Backup -->
@@ -167,7 +167,7 @@
     <string name="add_action">Add</string>
     <string name="add_to">Add to %1$s</string>
     <string name="add_photos">Upload photos and videos</string>
-    <string name="add_photos_hint">Android usually removes the location saved in them.</string>
+    <string name="add_photos_hint">Android usually removes the location saved in them. Photo backup keeps it.</string>
     <string name="add_files">Upload files</string>
     <string name="add_files_hint">Android can remove the location from photos picked here too.</string>
     <string name="add_folder">New folder</string>
@@ -322,5 +322,91 @@
     <plurals name="share_more">
         <item quantity="one">and %1$d more</item>
         <item quantity="other">and %1$d more</item>
+    </plurals>
+
+    <!-- Photo backup. Never "sync": nothing here is two-way. -->
+    <string name="backup_title">Photo backup</string>
+    <string name="settings_backup">Backup</string>
+    <string name="backup_off">Off</string>
+    <string name="backup_ask_title">Larder can back up this phone’s photos</string>
+    <string name="backup_ask_body">New photos and videos then upload to your computer by themselves, unchanged and with their location. It stays off until you switch it on, and you can always find it in Settings.</string>
+    <string name="backup_ask_accept">Set up</string>
+    <string name="backup_ask_decline">No thanks</string>
+    <string name="backup_switch">Back up photos and videos</string>
+    <string name="backup_switch_hint">Uploads them to your computer by itself, unchanged and with their location.</string>
+    <string name="backup_about_start">It starts with the photos and videos taken with this phone’s camera, older ones included, newest first. You can add other albums once it is on.</string>
+    <string name="backup_about_wifi">It uses Wi-Fi only, unless you allow mobile data.</string>
+    <string name="backup_about_keeps">Larder never deletes anything, on this phone or on the computer.</string>
+    <string name="backup_about_ask">Android will ask if Larder may see your photos and videos. Backup needs all of them, not a selection.</string>
+    <string name="backup_no_server">Pair with a server on the Files tab first. Backup uploads to your own computer.</string>
+    <string name="backup_denied_title">Backup was not switched on</string>
+    <string name="backup_no_access_settings_body">Larder is not allowed to see the photos and videos on this phone, and Android no longer asks. Allow it in this app’s Android settings, under Permissions, then Photos and videos.</string>
+    <string name="backup_open_settings">Open Android settings</string>
+    <string name="backup_allow">Allow</string>
+    <string name="backup_where">Where it goes</string>
+    <string name="backup_server">Server</string>
+    <string name="backup_folder_hint">Inside it, Larder makes a folder for each year and month.</string>
+    <string name="backup_change_server">Choose another server</string>
+    <string name="backup_change_title">Back up to %1$s instead?</string>
+    <string name="backup_change_body">Larder then uploads there everything in the chosen albums that it has not backed up there yet. What is already on the other computer stays there.</string>
+    <string name="backup_change_confirm">Change</string>
+    <string name="backup_state_running">Backing up</string>
+    <string name="backup_state_wifi">Waiting for Wi-Fi</string>
+    <string name="backup_state_paused">Waiting for your other transfers</string>
+    <string name="backup_state_refused">The computer could not store them</string>
+    <string name="backup_state_done">All backed up</string>
+    <string name="backup_state_no_access">Larder can’t see your photos</string>
+    <string name="backup_state_partial">Larder can see only the photos you picked</string>
+    <string name="backup_state_no_album">No album is chosen</string>
+    <string name="backup_state_empty">Nothing in the chosen albums yet</string>
+    <string name="backup_progress">%1$d of %2$d backed up</string>
+    <string name="backup_running_hint">A large backup goes much faster while Larder is open. In the background, Android allows about ten minutes at a time.</string>
+    <string name="backup_wifi_body">It carries on by itself on Wi-Fi. A hotspot or other metered Wi-Fi counts as mobile data.</string>
+    <string name="backup_server_body">It carries on by itself when the computer can be reached.</string>
+    <string name="backup_paused_body">Your own uploads and downloads go first. Backup carries on after them.</string>
+    <string name="backup_refused_body">Larder tries again by itself. The server’s log on the computer says what went wrong.</string>
+    <string name="backup_no_album_body">Nothing is backed up until an album is on.</string>
+    <string name="backup_choose_albums">Choose albums</string>
+    <string name="backup_last_done">Last finished: %1$s</string>
+    <string name="backup_no_access_body">Nothing is backed up until Larder may see the photos and videos on this phone.</string>
+    <string name="backup_partial_body">Backup needs all of them, or it misses the photos you take next. In this app’s Android settings, open Permissions, then Photos and videos, and allow all.</string>
+    <string name="backup_full_body">Make room on the computer, and backup carries on where it stopped.</string>
+    <string name="backup_silent_title">Larder can’t tell you when backup stops</string>
+    <string name="backup_silent_body">Notifications are off, so a backup that needs you stays silent until you open Larder.</string>
+    <string name="backup_what">What is backed up</string>
+    <string name="backup_albums">Albums</string>
+    <string name="backup_albums_none">None chosen</string>
+    <string name="backup_deleted_note">A photo you delete or move on the computer is not uploaded again. Deleting one on this phone leaves its copy on the computer.</string>
+    <string name="backup_when">When it runs</string>
+    <string name="backup_mobile">Use mobile data</string>
+    <string name="backup_mobile_hint">When off, backup waits for Wi-Fi. Videos can use a lot of data.</string>
+    <string name="backup_runs_note">Backup runs by itself: soon after you take a photo, every few hours, and whenever you open Larder.</string>
+    <string name="backup_autostart">If backup stops running by itself</string>
+    <string name="backup_autostart_hint">This phone can stop apps in the background unless they may start by themselves. Larder can’t check that. Opens Android settings, where you can allow autostart for Larder.</string>
+    <string name="backup_albums_intro">Photos and videos in the albums that are on get backed up, the older ones too. Switching an album off deletes nothing.</string>
+    <string name="backup_albums_empty">No photos or videos on this phone yet. Take one, and its album shows here.</string>
+    <string name="backup_stopped">Photo backup has stopped</string>
+    <string name="backup_notification_to">To %1$s</string>
+    <string name="backup_here_hint">This phone’s photos are backed up here.</string>
+    <string name="remove_body_backup">This phone forgets the server and its transfers, and photo backup is switched off. Your files stay on the computer, the backed-up photos too, and it keeps this phone listed until you revoke it there.</string>
+    <plurals name="backup_running_left">
+        <item quantity="one">Backing up · %1$d left</item>
+        <item quantity="other">Backing up · %1$d left</item>
+    </plurals>
+    <plurals name="backup_skipped">
+        <item quantity="one">%1$d could not be read or stored this time. Larder tries it again next time.</item>
+        <item quantity="other">%1$d could not be read or stored this time. Larder tries them again next time.</item>
+    </plurals>
+    <plurals name="backup_albums_chosen">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="backup_album_count">
+        <item quantity="one">%1$d photo or video</item>
+        <item quantity="other">%1$d photos and videos</item>
+    </plurals>
+    <plurals name="backup_notification_running">
+        <item quantity="one">Backing up %1$d photo or video</item>
+        <item quantity="other">Backing up %1$d photos and videos</item>
     </plurals>
 </resources>

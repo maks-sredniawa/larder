@@ -4,8 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -14,8 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import com.maksforge.larder.R
 import com.maksforge.larder.server.PairedServer
+import com.maksforge.larder.server.ServerStatus
 import com.maksforge.larder.theme.Spacing
 
 private const val TAILSCALE = "com.tailscale.ipn"
@@ -71,6 +77,38 @@ internal fun isTailscale(address: String): Boolean {
     val host = address.substringBeforeLast(':')
     val parts = host.split('.').map { it.toIntOrNull() }
     return host.endsWith(".ts.net") || (parts.size == 4 && parts[0] == 100 && parts[1] in 64..127)
+}
+
+/** One server among several to pick from. */
+@Composable
+fun ServerChoice(
+    server: PairedServer,
+    status: ServerStatus?,
+    chosen: Boolean,
+    onChoose: () -> Unit,
+) = Column(Modifier.selectable(selected = chosen, role = Role.RadioButton, onClick = onChoose)) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    EntryRow(
+        name = server.name,
+        detail =
+            if (status == null) {
+                stringResource(R.string.reach_last, context.dateText(server.lastReached))
+            } else {
+                stringResource(
+                    R.string.files_free_of,
+                    context.sizeText(status.freeBytes),
+                    context.sizeText(status.totalBytes),
+                )
+            },
+        tile = {
+            if (chosen) {
+                Tile(R.drawable.ic_computer, colors.primaryContainer, colors.onPrimaryContainer)
+            } else {
+                Tile(R.drawable.ic_computer, colors.surfaceContainerHigh, colors.onSurfaceVariant)
+            }
+        },
+    ) { if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary) }
 }
 
 @Composable

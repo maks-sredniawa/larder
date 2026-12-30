@@ -261,6 +261,26 @@ fun LinkRow(
     }
 }
 
+/** Something the user can read here and not change. */
+@Composable
+fun FactRow(
+    title: String,
+    value: String,
+    hint: String? = null,
+) = Column(Modifier.padding(horizontal = Spacing.base, vertical = Spacing.snug)) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(title, style = MaterialTheme.typography.bodyMedium, color = quiet)
+    Text(value, style = MaterialTheme.typography.bodyLarge)
+    if (hint != null) {
+        Text(
+            hint,
+            style = MaterialTheme.typography.bodyMedium,
+            color = quiet,
+            modifier = Modifier.padding(top = Spacing.hair),
+        )
+    }
+}
+
 @Composable
 private fun RowText(
     title: String,

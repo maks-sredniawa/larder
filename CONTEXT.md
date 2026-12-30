@@ -17,6 +17,8 @@ user-facing word genuinely differ, both are written here with the difference sta
 | **Pair** | make a server and a phone know each other's keys, by QR and the owner's approval (ADR-0008) | log in, connect, register |
 | **Revoke** | make the server forget a phone | unpair, block |
 | **Transfer** | one file on its way, up or down, or stopped or done | job, sync |
+| **Photo backup** | the phone uploading the photos and videos of chosen albums to one server by itself (ADR-0010). Says nothing about a second copy: Larder keeps one | sync, auto-upload |
+| **Album** | a folder of photos as the phone groups them | bucket, gallery folder |
 | **Remove** | make the phone forget a server; the server still lists the phone | delete, unpair, log out |
 | **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The home screen mentions it once per install; Help and feedback offers it for good | donation, support the project, premium, supporter |
 

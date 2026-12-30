@@ -26,7 +26,11 @@ Read at **versionCode _, versionName _** by `publish-play.yml`'s verify step on 
 | `INTERNET` | ours | the paired servers | Data safety, below |
 | `CAMERA` | ours | scanning the pairing QR | none; the privacy policy names it |
 | `POST_NOTIFICATIONS` | ours | the progress of a transfer | none |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ours, through WorkManager | uploads and downloads that outlive the screen | **a declaration with a video**, below |
+| `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` | ours | photo backup, once switched on (ADR-0010) | **the Photo and video permissions declaration**, below; Data safety |
+| `READ_MEDIA_VISUAL_USER_SELECTED` | ours | tells "selected photos" from full access on Android 14+ | none of its own |
+| `READ_EXTERNAL_STORAGE` (up to Android 12) | ours | the same on older phones | none of its own |
+| `ACCESS_MEDIA_LOCATION` | ours | the backup uploads the original, place included | Data safety; the privacy policy names it |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ours, through WorkManager | uploads, downloads and photo backup that outlive the screen | **a declaration with a video**, below |
 | `ACCESS_NETWORK_STATE` | ours, WorkManager, billing | warns before a large download, video or upload shared from another app on mobile data | none |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager | picks up a transfer after a restart | none |
 | `com.android.vending.BILLING` | Play Billing Library | the tip (ADR-0007) | the listing shows *Contains in-app purchases* |
@@ -101,7 +105,11 @@ listing. Would change: copy or a tag that sells the app as good for you.
 - Play's "collect" means *transmitting data off the device*, whoever receives it, so an upload has to be
   weighed against the form's exemptions (user-initiated transfer, and data only the sender and the recipient
   can read) in their wording on the day. Do not carry over an offline app's "No data collected".
-- The app reads only the photos and files the user picks, or shares to Larder from another app. A shared file is
+- Without photo backup, the app reads only the photos and files the user picks, or shares to Larder from another app.
+- Photo backup is off by default. Switched on, it uploads every photo and video in the chosen albums by itself, with the
+  place in them, to the server the user picked. That is not a transfer the user starts one by one, so weigh it as
+  photos, videos and location on its own.
+- A shared file is
   uploaded only after the user taps Upload.
 - A shared file is first copied into the app's private storage, because Android lets the app read the original
   only for a moment. The copy is deleted once it is uploaded or the user cancels the upload.
@@ -122,6 +130,18 @@ and an interrupted download starts again from zero.
 The declaration also wants **a video** of the service doing its job. Record its link here, and keep
 it viewable by anyone with the link for as long as the declaration is on file. `adb screenrecord`
 captures no audio, so say so in the declaration if the service's job is a sound.
+
+The declaration must name photo backup too: the user switches it on, a notification shows its progress, and it uses
+the service only once the app has been opened. In the background it runs as ordinary scheduled work.
+
+## Photo and video permissions
+
+**Not answered yet.** Play allows `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` only where broad access is part of the app's
+core purpose and the photo picker cannot do the job. The answer: automatic backup has to see photos taken later, while the
+app is closed, and the picker hands over only what the user picks by hand. Everything else in the app uses the picker.
+The listing has to show photo backup as a main feature, or this answer has nothing to stand on.
+
+Would change: deleting photo backup, which deletes the permissions with it.
 
 ## Store settings (not App content, recorded here because it is asked for the same reason)
 

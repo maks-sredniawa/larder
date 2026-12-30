@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -43,12 +41,12 @@ import com.maksforge.larder.ui.common.EntryRow
 import com.maksforge.larder.ui.common.NewFolderDialog
 import com.maksforge.larder.ui.common.Pane
 import com.maksforge.larder.ui.common.ProblemPane
+import com.maksforge.larder.ui.common.ServerChoice
 import com.maksforge.larder.ui.common.StatusLine
 import com.maksforge.larder.ui.common.Tile
 import com.maksforge.larder.ui.common.UnreachablePane
 import com.maksforge.larder.ui.common.WideButton
 import com.maksforge.larder.ui.common.dateText
-import com.maksforge.larder.ui.common.sizeText
 
 private const val SHORT_WINDOW_DP = 480
 
@@ -218,38 +216,11 @@ internal fun ColumnScope.ServerChooser(
     place: Place,
     viewModel: ShareViewModel,
 ) {
-    val context = LocalContext.current
-    val colors = MaterialTheme.colorScheme
     ChooserTitle(stringResource(R.string.servers_title), onBack = { viewModel.show(ShareView.Folders) })
     LazyColumn(Modifier.weight(1f)) {
         items(state.servers, key = { it.id }) { server ->
-            val chosen = server.id == place.server.id
-            val status = state.statuses[server.id]
-            Column(
-                Modifier.selectable(selected = chosen, role = Role.RadioButton) {
-                    viewModel.browse(server, server.lastShareFolder)
-                },
-            ) {
-                EntryRow(
-                    name = server.name,
-                    detail =
-                        if (status == null) {
-                            stringResource(R.string.reach_last, context.dateText(server.lastReached))
-                        } else {
-                            stringResource(
-                                R.string.files_free_of,
-                                context.sizeText(status.freeBytes),
-                                context.sizeText(status.totalBytes),
-                            )
-                        },
-                    tile = {
-                        if (chosen) {
-                            Tile(R.drawable.ic_computer, colors.primaryContainer, colors.onPrimaryContainer)
-                        } else {
-                            Tile(R.drawable.ic_computer, colors.surfaceContainerHigh, colors.onSurfaceVariant)
-                        }
-                    },
-                ) { if (chosen) Icon(Icons.Filled.Check, contentDescription = null, tint = colors.primary) }
+            ServerChoice(server, state.statuses[server.id], chosen = server.id == place.server.id) {
+                viewModel.browse(server, server.lastShareFolder)
             }
         }
     }

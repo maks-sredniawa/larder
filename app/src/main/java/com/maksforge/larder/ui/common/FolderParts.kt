@@ -46,7 +46,7 @@ import com.maksforge.larder.R
 import com.maksforge.larder.server.ServerStatus
 import com.maksforge.larder.theme.Spacing
 
-private enum class Mark { Dot, Ring, Square }
+enum class Mark { Dot, Ring, Square }
 
 /** The shape says the state too, for anyone who cannot tell the colours apart. */
 private data class Status(
@@ -85,13 +85,7 @@ private fun StatusLine(status: Status) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.hair),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val shape =
-            when (status.mark) {
-                Mark.Dot -> Modifier.background(status.color, CircleShape)
-                Mark.Ring -> Modifier.border(2.dp, status.color, CircleShape)
-                Mark.Square -> Modifier.background(status.color, RectangleShape)
-            }
-        Box(Modifier.size(8.dp).then(shape))
+        StatusMark(status.mark, status.color)
         Text(
             status.text,
             style = MaterialTheme.typography.bodySmall,
@@ -99,6 +93,20 @@ private fun StatusLine(status: Status) {
             modifier = Modifier.announcedWhen(true),
         )
     }
+}
+
+@Composable
+fun StatusMark(
+    mark: Mark,
+    color: Color,
+) {
+    val shape =
+        when (mark) {
+            Mark.Dot -> Modifier.background(color, CircleShape)
+            Mark.Ring -> Modifier.border(2.dp, color, CircleShape)
+            Mark.Square -> Modifier.background(color, RectangleShape)
+        }
+    Box(Modifier.size(8.dp).then(shape))
 }
 
 @Composable
