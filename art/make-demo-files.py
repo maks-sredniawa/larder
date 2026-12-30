@@ -5,7 +5,6 @@
 # ///
 """Draws and synthesises the demo's sample files into app/src/main/assets/demo. Needs ffmpeg."""
 
-import datetime as dt
 import math
 import random
 import shutil
@@ -25,12 +24,11 @@ FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 RATE = 44_100
 TRIP = "Photos/2026 Lake trip"
 
-entries: list[tuple[int, str]] = []
+entries: list[tuple[str, str]] = []
 
 
 def place(path: str, when: str) -> Path:
-    moment = dt.datetime.fromisoformat(when).replace(tzinfo=dt.timezone.utc)
-    entries.append((int(moment.timestamp() * 1000), path))
+    entries.append((when, path))
     target = FILES / path
     target.parent.mkdir(parents=True, exist_ok=True)
     return target

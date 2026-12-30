@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -483,11 +486,12 @@ private fun ServersSheet(
     onPaste: () -> Unit,
     onPairFromDemo: () -> Unit,
     onLeaveDemo: () -> Unit,
-) = ModalBottomSheet(onDismissRequest = onDismiss) {
+) = ScrollingSheet(onDismiss) {
+    val inDemo = state.current?.isDemo == true
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     Text(
-        stringResource(R.string.servers_title),
+        stringResource(if (inDemo) R.string.demo_card_title else R.string.servers_title),
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(horizontal = Spacing.base).semantics { heading() },
     )
@@ -525,13 +529,23 @@ private fun ServersSheet(
         }
     }
     HorizontalDivider(Modifier.padding(vertical = Spacing.tight))
-    if (state.current?.isDemo == true) {
+    if (inDemo) {
         SheetRow(stringResource(R.string.demo_pair), onPairFromDemo, stringResource(R.string.demo_pair_hint))
         SheetRow(stringResource(R.string.demo_leave), onLeaveDemo)
     } else {
         SheetRow(stringResource(R.string.servers_add), onAdd)
         SheetRow(stringResource(R.string.first_paste), onPaste)
     }
+}
+
+/** In landscape a sheet is lower than its rows. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScrollingSheet(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) = ModalBottomSheet(onDismissRequest = onDismiss) {
+    Column(Modifier.verticalScroll(rememberScrollState()), content = content)
 }
 
 @Composable
@@ -562,7 +576,7 @@ private fun AddSheet(
     onPhotos: () -> Unit,
     onFiles: () -> Unit,
     onFolder: () -> Unit,
-) = ModalBottomSheet(onDismissRequest = onDismiss) {
+) = ScrollingSheet(onDismiss) {
     Text(
         stringResource(R.string.add_to, folderName),
         style = MaterialTheme.typography.labelLarge,

@@ -148,6 +148,9 @@
     <string name="demo_upload_note">In the demo, an upload is a copy kept on this phone. Nothing is sent anywhere.</string>
     <!-- %1$s is a size, such as "50 MB". -->
     <string name="demo_backup_note">In the demo, backup copies only your newest photos and videos, up to %1$s in all, and keeps them on this phone. With your own server it uploads all of them to your computer.</string>
+    <string name="demo_backup_switch_hint">Copies them by itself, unchanged and with their location.</string>
+    <!-- Under "All backed up". %1$s is a size, such as "50 MB". -->
+    <string name="demo_backup_done">The demo copies at most %1$s.</string>
     <string name="demo_backup_mobile_hint">The demo uses no network.</string>
     <!-- %1$s is the name of the demo, %2$s the size and the date of the file. -->
     <string name="viewer_facts_from">%1$s · %2$s</string>

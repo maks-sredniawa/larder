@@ -105,7 +105,7 @@
     <string name="demo_name">Demo</string>
     <string name="demo_status">Przykładowe pliki w telefonie</string>
     <string name="demo_card_title">To jest demo</string>
-    <string name="demo_card_body">Te pliki to przykłady dołączone do aplikacji. Wszystko, co dodasz, zostaje w tym telefonie. Larder służy do folderu na Twoim własnym komputerze: sparuj telefon z komputerem, a demo się zakończy.</string>
+    <string name="demo_card_body">Te pliki to przykłady dołączone do aplikacji. Wszystko, co dodasz, zostaje w tym telefonie. Larder służy do folderu na twoim własnym komputerze: sparuj telefon z komputerem, a demo się zakończy.</string>
     <string name="demo_pair">Sparuj ze swoim serwerem</string>
     <string name="demo_pair_hint">Kończy demo.</string>
     <string name="demo_leave">Wyjdź z demo</string>
@@ -113,9 +113,11 @@
     <string name="demo_leave_body">Usunie to przykładowe pliki i kopie wszystkiego, co jest w demo. Twoje zdjęcia i pliki zostaną tam, gdzie są.</string>
     <string name="demo_leave_body_backup">Usunie to przykładowe pliki i kopie wszystkiego, co jest w demo, oraz wyłączy kopię zdjęć. Twoje zdjęcia i pliki zostaną tam, gdzie są.</string>
     <string name="demo_leave_confirm">Wyjdź</string>
-    <string name="demo_details_note">Demo to folder wewnątrz aplikacji Larder w tym telefonie. Żaden komputer nie bierze w tym udziału i nic nie jest nigdzie wysyłane.</string>
-    <string name="demo_upload_note">W demo wysłany plik to kopia, która zostaje w tym telefonie. Nic nie jest nigdzie wysyłane.</string>
-    <string name="demo_backup_note">W demo kopiowane są tylko najnowsze zdjęcia i filmy, łącznie do %1$s, i zostają w tym telefonie. Z Twoim serwerem wszystkie trafią na Twój komputer.</string>
+    <string name="demo_details_note">Demo to folder wewnątrz aplikacji Larder w tym telefonie. Żaden komputer nie bierze w tym udziału i nic nie jest nigdzie przesyłane.</string>
+    <string name="demo_upload_note">W demo przesłany plik to kopia, która zostaje w tym telefonie. Nic nie jest nigdzie przesyłane.</string>
+    <string name="demo_backup_note">W demo kopiowane są tylko najnowsze zdjęcia i filmy, łącznie do %1$s, i zostają w tym telefonie. Z twoim serwerem wszystkie trafią na twój komputer.</string>
+    <string name="demo_backup_switch_hint">Same się kopiują, bez zmian i z lokalizacją.</string>
+    <string name="demo_backup_done">Demo kopiuje najwyżej %1$s.</string>
     <string name="demo_backup_mobile_hint">Demo nie korzysta z sieci.</string>
     <string name="viewer_facts_from">%1$s · %2$s</string>
     <string name="paste_title">Wklej link do parowania</string>
