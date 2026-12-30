@@ -264,6 +264,9 @@ func fail(w http.ResponseWriter, err error) {
 	}
 	for _, answer := range answers {
 		if errors.Is(err, answer.cause) {
+			if answer.cause == fs.ErrPermission {
+				log.Print(err)
+			}
 			reply(w, answer.status, apiError{answer.code, answer.text})
 			return
 		}

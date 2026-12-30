@@ -346,7 +346,7 @@ private fun StatusCard(
         if (status.total > 0) Quiet(stringResource(R.string.backup_progress, status.done, status.total))
         if (sentence != null) Quiet(stringResource(sentence))
         val leftOut = status.setup.leftOut
-        if (leftOut > 0) {
+        if (leftOut > 0 && status.state != BackupState.Refused) {
             Text(
                 pluralStringResource(R.plurals.backup_skipped, leftOut, leftOut),
                 style = MaterialTheme.typography.bodyMedium,
