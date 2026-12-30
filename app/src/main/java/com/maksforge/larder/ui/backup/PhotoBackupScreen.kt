@@ -178,7 +178,7 @@ fun PhotoBackupScreen(
                     )
                 }
                 if (state.server == null) Note(stringResource(R.string.backup_no_server))
-                About()
+                About(mayAsk = !librarySpent)
                 if (state.server != null) Where(state, viewModel::chooseServer)
             }
             Spacer(Modifier.height(Spacing.section))
@@ -207,17 +207,17 @@ private fun Card(
 ) { Column(Modifier.padding(Spacing.base), verticalArrangement = spacing, content = content) }
 
 @Composable
-private fun About() =
+private fun About(mayAsk: Boolean) =
     Card(
         Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
         Arrangement.spacedBy(Spacing.snug),
     ) {
         val lines =
-            listOf(
+            listOfNotNull(
                 R.string.backup_about_start,
                 R.string.backup_about_wifi,
                 R.string.backup_about_keeps,
-                R.string.backup_about_ask,
+                R.string.backup_about_ask.takeIf { mayAsk },
             )
         for (line in lines) Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
     }
