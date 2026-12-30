@@ -324,6 +324,18 @@ production has its own workflow after it. Both are manual: neither happens witho
 **Internal testers are the Play Console email list `only-me-Tester`, which holds the owner alone**
 (owner's rule, 2026-10-31). Never a per-app list.
 
+## Releasing the server
+
+The server has versions of its own. Push a tag from `main`, and `server-release.yml` tests it, builds it for every system
+and publishes the files that [`setup.md`](setup.md) links to:
+
+```bash
+git tag server-v0.1.0 && git push origin server-v0.1.0
+```
+
+It never becomes the repository's *latest* release, and `publish-play.yml` skips it. `server/release.sh OUT` makes the same
+files by hand.
+
 ## Reaching closed testing (manual, promotes)
 
 `.github/workflows/publish-play-closed.yml` — **Run workflow**, never automatic, for the same reason

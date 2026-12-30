@@ -21,12 +21,12 @@ was extracted from and the first app built from it settled on exactly this split
 
 ## Status
 
-- [ ] **Phase 1** — Server, pairing, and an app that browses, uploads and downloads
-- [ ] **Phase 2** — "Share to Larder" and automatic photo backup, with uploads that resume
+- [x] **Phase 1** — Server, pairing, and an app that browses, uploads and downloads
+- [x] **Phase 2** — "Share to Larder" and automatic photo backup, with uploads that resume
 - [ ] **Phase P** — The pipeline: upload key, Play entry, secrets, a green internal upload
-- [ ] **Phase 3** — Larder in Android's own file picker, and a demo mode for people without a server
+- [ ] **Phase 3** — A demo mode for people without a server, and a guide for setting one up
   ← **the door: closed testing opens here**
-- [ ] **Phase 4** — Ship shape: listing, screenshots, the App content answers, server downloads
+- [ ] **Phase 4** — Ship shape: listing, screenshots, the App content answers, Larder in Android's own file picker
 
 ---
 
