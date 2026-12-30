@@ -526,4 +526,11 @@ class PhotoBackupTest {
             return contents.getValue(uri).byteInputStream()
         }
     }
+
+    @Test
+    fun `the list remembers how much was uploaded, whatever the phone still has`() {
+        BackedUp(list).add(Photo("u", "a.jpg", 40, 1, 1))
+        BackedUp(list).add(Photo("v", "b b.jpg", 2, 1, 1))
+        assertEquals(42L, BackedUp(list).bytes())
+    }
 }

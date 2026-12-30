@@ -93,10 +93,10 @@ class DemoServer(
                 val copied =
                     open().use { source ->
                         val sink = onPhone { part.outputStream() }
-                        sink.use { source.pour(it, onProgress) }
+                        sink.use { out -> source.pour(out, onProgress).also { onPhone { out.fd.sync() } } }
                     }
                 if (copied != size) throw ServerRefusal("short-upload", "The upload stopped before the end")
-                modified?.let(part::setLastModified)
+                modified?.let { part.setLastModified(it.coerceAtLeast(0)) }
                 filing.withLock {
                     if (target.exists()) throw taken()
                     if (!part.renameTo(target)) throw ServerRefusal("failed", "The file could not be put in place")
@@ -107,8 +107,10 @@ class DemoServer(
             }
         }
 
-    /** Nothing is kept of an upload that was cut. */
-    override suspend fun forgetUpload(id: String) = Unit
+    /** What a killed app left of it. */
+    override suspend fun forgetUpload(id: String) {
+        withContext(Dispatchers.IO) { File(incoming, id).delete() }
+    }
 
     override fun close() = Unit
 

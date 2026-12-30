@@ -90,6 +90,13 @@ class DemoServerTest {
     }
 
     @Test
+    fun `cancelling deletes what a killed app left of an upload`() {
+        val part = File(home, "incoming/id").apply { parentFile?.mkdirs() }.apply { writeText("half") }
+        runBlocking { demo.forgetUpload("id") }
+        assertFalse(part.exists())
+    }
+
+    @Test
     fun `nothing outside the demo can be reached`() {
         File(temporary.root, "secret").writeText("x")
         for (path in listOf(listOf("..", "secret"), listOf("../secret"), listOf(""), listOf("."))) {
@@ -124,11 +131,11 @@ class DemoServerTest {
     @Test
     fun `backup takes the newest that fit, and stops there`() {
         val photos = listOf(photo("new", 40), photo("huge", 90), photo("mid", 30), photo("old", 30), photo("tiny", 5))
-        val first = fitInDemo(photos, had = { false }, limit = 100)
+        val first = fitInDemo(photos, had = { false }, spent = 0, limit = 100)
         assertEquals(listOf("new", "mid", "old"), first.map { it.name })
         val had = first.toSet()
-        assertEquals(first, fitInDemo(photos, had::contains, limit = 100))
-        val later = listOf(photo("newest", 20)) + photos
-        assertEquals(first, fitInDemo(later, had::contains, limit = 100))
+        assertEquals(first, fitInDemo(photos, had::contains, spent = 100, limit = 100))
+        val elsewhere = listOf(photo("other album", 20))
+        assertEquals(emptyList<Photo>(), fitInDemo(elsewhere, had::contains, spent = 100, limit = 100))
     }
 }

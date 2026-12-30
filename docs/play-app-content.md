@@ -51,10 +51,10 @@ arriving through a dependency.
 ## App access
 
 **All functionality is available without special access.** Answered 2026-12-30: *No*, no part of the app is restricted. There is no account. The app
-is for the user's own server, and the demo (ADR-0011) shows all of it without one. Text for the reviewer's instructions:
+is for the user's own server, and the demo (ADR-0011) shows all but the pairing without one. Text for the reviewer's instructions:
 
 ```text
-No login is needed. On the first screen, tap "Try the demo". It opens sample files stored on the phone, and every feature works on them without a server.
+No login is needed. On the first screen, tap "Try the demo". It opens sample files stored on the phone, and everything except pairing works on them without a server.
 Photo backup: tap Settings, then Photo backup, and turn on "Back up photos and videos". In the demo it copies only the newest photos and videos, up to 50 MB, and keeps them on the phone.
 ```
 
@@ -126,9 +126,10 @@ Play's definitions, from its help page (support.google.com, answer 10787469), re
 
 One fact per route data could take:
 
-1. **Files, photos, videos and the location in them go only to the user's own computer, end to end encrypted.** The phone and
+1. **Files, photos, videos and the location in them go only to the computer the phone was paired with, end to end encrypted.** The phone and
    the server pin each other's key (ADR-0008), so a router, a VPN or the developer in between can read nothing, and a proxy that
-   opens the encryption is refused. The recipient is a computer the user runs and approved by hand. This holds for a
+   opens the encryption is refused. The recipient is a computer that the user, or
+   someone they trust, runs, and whose owner approved the phone by hand. This holds for a
    transfer the user starts and for photo backup, which uploads by itself. **The encryption carries this answer.**
 2. **The billing library's logs do not leave** (ADR-0007, amendment). Its only sender is excluded from the build, and
    `aab-permissions.py` refuses an artifact that has one.
@@ -265,7 +266,7 @@ What a reviewer can still ask about, and the answer:
 - **The *Contains in-app purchases* label** on a free app: the tip unlocks nothing, and the Support
   section says so in the user's language.
 - **The content rating**: re-answered above, with Brazil at 14+.
-- **Data safety**: point 5 above.
+- **Data safety**: point 3 above.
 - **Financial features**: unchanged. A tip is an in-app purchase, not a financial feature.
 
 ---
