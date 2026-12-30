@@ -108,6 +108,7 @@
     <string name="demo_card_body">Te pliki to przykłady dołączone do aplikacji. Wszystko, co dodasz, zostaje w tym telefonie. Larder służy do folderu na twoim własnym komputerze: sparuj telefon z komputerem, a demo się zakończy.</string>
     <string name="demo_pair">Sparuj ze swoim serwerem</string>
     <string name="demo_pair_hint">Kończy demo.</string>
+    <string name="demo_pair_ends">Sparowanie kończy demo i usuwa wszystko, co do niego dodano.</string>
     <string name="demo_leave">Wyjdź z demo</string>
     <string name="demo_leave_title">Wyjść z demo?</string>
     <string name="demo_leave_body">Usunie to przykładowe pliki i kopie wszystkiego, co jest w demo. Twoje zdjęcia i pliki zostaną tam, gdzie są.</string>

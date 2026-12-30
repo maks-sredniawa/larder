@@ -44,8 +44,9 @@ latter (BIND_JOB_SERVICE, and DUMP twice) that are not requests at all. So the
 protobuf gets walked properly.
 
 Exits non-zero if the artifact's <uses-permission> set differs from EXPECTED, if it
-declares a <uses-feature> not accounted for in EXPECTED_FEATURES, or if the screen
-locks it carries are not exactly EXPECTED_ORIENTATION.
+declares a <uses-feature> not accounted for in EXPECTED_FEATURES, if the screen
+locks it carries are not exactly EXPECTED_ORIENTATION, or if it carries a `backend:`
+meta-data entry, through which the billing library would send its logs (ADR-0007).
 """
 
 import sys
@@ -293,7 +294,7 @@ def main():
     if root is None:
         sys.exit("no root element in base/manifest/AndroidManifest.xml")
 
-    requested, guards, features, oriented, handled, activities = [], [], [], [], [], []
+    requested, guards, features, oriented, handled, activities, backends = [], [], [], [], [], [], []
     for tag, attrs, raw in walk(root):
         name = attrs.get("name")
         if tag in ("uses-permission", "uses-permission-sdk-23") and name:
@@ -302,6 +303,8 @@ def main():
             features.append((name, required_attribute(attrs, raw)))
         elif tag in ("service", "receiver", "provider", "activity") and attrs.get("permission"):
             guards.append((name or "?", attrs["permission"]))
+        elif tag == "meta-data" and name and name.startswith("backend:"):
+            backends.append(name)
 
         # Not part of that chain: an orientation lock is worth finding on an activity
         # that also carries a permission guard, and those two branches are exclusive.
@@ -355,6 +358,11 @@ def main():
     absent_orientation = [(c, v) for c, (v, _) in EXPECTED_ORIENTATION.items() if (c, v) not in oriented]
 
     problems = []
+    if backends:
+        problems.append(
+            "a datatransport backend, which sends the billing library's logs to Google (ADR-0007):\n"
+            + "\n".join(f"    {b}" for b in backends)
+        )
     if unexpected:
         problems.append(
             "NEW permissions not accounted for in docs/play-app-content.md:\n"

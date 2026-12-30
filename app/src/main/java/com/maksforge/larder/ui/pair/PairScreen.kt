@@ -38,9 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.appViewModelExtras
+import com.maksforge.larder.ui.demo.DemoNote
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +63,11 @@ fun PairScreen(
         if (context.usesTalkBack()) delay(TIME_TO_SAY_PAIRED_MS)
         onPaired()
     }
+
+    val container = (context.applicationContext as MainApplication).container
+    val servers by container.servers.book.servers
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val endsDemo = servers.any { it.isDemo }
 
     val news = state.step.news()
     Scaffold(
@@ -92,7 +100,7 @@ fun PairScreen(
                 modifier = Modifier.semantics { heading() },
             )
             when (val step = state.step) {
-                PairStep.Confirm -> Confirm(state.addresses, onPair = viewModel::start, onClose = onClose)
+                PairStep.Confirm -> Confirm(state.addresses, endsDemo, onPair = viewModel::start, onClose = onClose)
                 PairStep.Finding, PairStep.Paired -> Progress(news, null)
                 is PairStep.Waiting -> Waiting(step.number, state.phoneName)
                 is PairStep.Failed -> Failed(step.why, onRetry = viewModel::start, onClose = onClose)
@@ -127,6 +135,7 @@ private val PairFailure.message
 @Composable
 private fun Confirm(
     addresses: List<String>,
+    endsDemo: Boolean,
     onPair: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -142,6 +151,7 @@ private fun Confirm(
         modifier = Modifier.padding(top = Spacing.section),
     )
     Text(addresses.joinToString("\n"), style = MaterialTheme.typography.bodyLarge)
+    if (endsDemo) DemoNote(stringResource(R.string.demo_pair_ends), Modifier.padding(top = Spacing.section))
     Button(onClick = onPair, modifier = Modifier.fillMaxWidth().padding(top = Spacing.section)) {
         Text(stringResource(R.string.paste_pair))
     }

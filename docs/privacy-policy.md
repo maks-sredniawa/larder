@@ -59,8 +59,8 @@ it, stay in the app's private storage until you leave the demo or pair a server.
   Android asks you first. You can take this back in Android's settings at any time.
 - **Notifications**, to show the progress of a transfer or a photo backup, and to tell you when the backup needs you.
 - **Google Play billing.** Lets the app ask the Google Play app for the price of a tip and open its
-  payment sheet. It gives the app nothing about you. The billing library is Google's, and it sends usage
-  logs of its own to Google.
+  payment sheet. It gives the app nothing about you. The part of Google's billing library that would
+  send usage logs is left out of the app.
 
 ## What happens outside the app
 

@@ -241,7 +241,8 @@ def garden_plan(w=2000, h=1400):
                 d.ellipse([cx - 18, cy - 18, cx + 18, cy + 18], fill=(120, 160, 96), outline=(62, 104, 58), width=3)
         d.text((x + 20, y + 350), f"{name}, {plants * 4} plants, 2.7 × 2.0 m", font=small, fill=ink)
     d.line([(100, 1260), (600, 1260)], fill=ink, width=4)
-    d.text((100, 1280), "0          2.5 m", font=small, fill=ink)
+    d.text((92, 1280), "0", font=small, fill=ink)
+    d.text((565, 1280), "2.5 m", font=small, fill=ink)
     d.text((1700, 1280), "North ↑", font=small, fill=ink)
     return im.quantize(48, dither=Image.Dither.NONE)
 

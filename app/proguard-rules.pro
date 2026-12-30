@@ -45,3 +45,6 @@
 #
 # `./gradlew assembleDebug -PreleaseShapedDebug` builds the debug variant through R8 with these
 # rules, keeping the debug applicationId — which is how you find this out before uploading.
+
+# transport-backend-cct is excluded from billing (ADR-0007), whose logger skips every log without it.
+-dontwarn com.google.android.datatransport.cct.**

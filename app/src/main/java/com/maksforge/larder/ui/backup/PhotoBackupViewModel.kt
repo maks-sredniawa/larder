@@ -62,11 +62,10 @@ class PhotoBackupViewModel(
 
     init {
         viewModelScope.launch {
-            val inDemo =
+            val server =
                 container.servers.book.current
                     .first()
-                    ?.isDemo == true
-            if (!inDemo) container.preferences.markBackupAskAnswered()
+            if (server?.isDemo == false) container.preferences.markBackupAskAnswered()
         }
         viewModelScope.launch {
             library.changes().collect {

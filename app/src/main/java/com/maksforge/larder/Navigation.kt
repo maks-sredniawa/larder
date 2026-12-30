@@ -25,10 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -159,6 +161,10 @@ fun MainNavigation(
                 ?: TopLevelDestination.FilesTab
         }
     val onDetailScreen = backStack.size > 1
+
+    // Android 8 can leave the height of another app's keyboard in the insets after a download from the player.
+    val view = LocalView.current
+    LaunchedEffect(backStack.size) { ViewCompat.requestApplyInsets(view) }
 
     Scaffold(
         modifier = modifier,

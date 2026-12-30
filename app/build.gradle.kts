@@ -295,7 +295,10 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     // The tip (ADR-0007). Its transitive telemetry merges INTERNET, which the manifest removes again.
-    implementation(libs.billing.ktx)
+    // Without its only sender, billing's usage logging stays on the phone (ADR-0007).
+    implementation(libs.billing.ktx) {
+        exclude(group = "com.google.android.datatransport", module = "transport-backend-cct")
+    }
     // Consumes a cleared tip whenever the app comes to the foreground — see MainApplication.
     implementation(libs.androidx.lifecycle.process)
 
