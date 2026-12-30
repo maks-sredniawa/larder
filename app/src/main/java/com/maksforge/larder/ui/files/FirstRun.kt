@@ -57,6 +57,7 @@ import com.maksforge.larder.ui.common.LinkTarget
 import com.maksforge.larder.ui.common.SectionHeader
 import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.startActivitySafely
+import com.maksforge.larder.ui.demo.DemoNote
 import com.maksforge.larder.ui.support.SupportConfig
 
 /** The two ways to hand the app a pairing link. */
@@ -175,12 +176,13 @@ private fun PasteDialog(
 @Composable
 fun FirstRun(
     entry: PairingEntry,
-    /** Null where the demo is not offered. */
+    /** Null inside the demo, which pairing ends. */
     onDemo: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.section)) {
+        if (onDemo == null) DemoNote(stringResource(R.string.demo_pair_ends), Modifier.padding(bottom = Spacing.base))
         Column(Modifier.padding(horizontal = Spacing.base)) {
             Box(
                 contentAlignment = Alignment.Center,
