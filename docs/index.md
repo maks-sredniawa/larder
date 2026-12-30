@@ -22,6 +22,8 @@ The [Larder server](https://github.com/maks-sredniawa/larder/tree/main/server) o
 reach that computer from outside, such as [Tailscale](https://tailscale.com). At home, the same Wi-Fi is
 enough.
 
+**[Set up your server, step by step](setup.md)**: Linux, macOS and Windows, in about ten minutes.
+
 ## It is not a backup
 
 Larder keeps one copy, on one computer. If that drive dies, the files are gone. Keep a second copy of

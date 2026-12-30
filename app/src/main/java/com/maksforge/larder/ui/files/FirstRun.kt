@@ -226,7 +226,7 @@ fun FirstRun(
             title = stringResource(R.string.first_no_server),
             subtitle = stringResource(R.string.first_get_server),
             target = LinkTarget.Outside,
-            onClick = { context.startActivitySafely(Intent(Intent.ACTION_VIEW, SupportConfig.SITE_URL.toUri())) },
+            onClick = { context.startActivitySafely(Intent(Intent.ACTION_VIEW, SupportConfig.SETUP_URL.toUri())) },
             modifier = Modifier.padding(top = Spacing.section),
         )
     }

@@ -97,7 +97,7 @@
     <string name="first_scan">Zeskanuj kod QR</string>
     <string name="first_paste">Wklej link</string>
     <string name="first_no_server">Nie masz jeszcze serwera?</string>
-    <string name="first_get_server">Pobierz go z maksforge.com/larder</string>
+    <string name="first_get_server">Uruchom go krok po kroku: maksforge.com/larder/setup</string>
     <string name="paste_title">Wklej link do parowania</string>
     <string name="paste_label">Link</string>
     <string name="paste_wrong">To nie jest link Lardera.</string>
