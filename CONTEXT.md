@@ -16,7 +16,7 @@ user-facing word genuinely differ, both are written here with the difference sta
 | **Owner** | the person at the server, who approves phones | admin, user |
 | **Pair** | make a server and a phone know each other's keys, by QR and the owner's approval (ADR-0008) | log in, connect, register |
 | **Revoke** | make the server forget a phone | unpair, block |
-| **Transfer** | one file on its way, up or down, or stopped or done | job, sync |
+| **Transfer** | one file on its way, up or down, or stopped or done | job, sync; a photo that backup uploads |
 | **Photo backup** | the phone uploading the photos and videos of chosen albums to one server by itself (ADR-0010). Says nothing about a second copy: Larder keeps one | sync, auto-upload |
 | **Album** | a folder of photos as the phone groups them | bucket, gallery folder |
 | **Remove** | make the phone forget a server; the server still lists the phone | delete, unpair, log out |
@@ -24,8 +24,9 @@ user-facing word genuinely differ, both are written here with the difference sta
 
 ## Words we deliberately avoid
 
-<For example: "'delete' is reserved for something irreversible; anything recoverable is 'archived'."
-The value here is in the distinctions, not the definitions.>
+- **Sync.** It promises that a deletion on one side reaches the other. Photo backup deletes nothing anywhere.
+- **Automatically**, in the app. It says "by itself".
+- **Safe, secured**, about a backed-up photo. It was uploaded once, and Larder keeps one copy.
 
 ## Naming conventions in code
 

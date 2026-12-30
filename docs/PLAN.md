@@ -84,8 +84,12 @@ to settings screens whose result cannot be read back reliably — `appops` has b
 **Every ask waits for the moment the feature needing it is switched on. The phase that introduces an
 ask owns its hand-off, its re-read, and what the user sees when the answer is no.**
 
-Write the table for your app — the ask, the moment it is made, the phase that owns it — and put it
-here, so a later phase cannot quietly move an ask forward to "get it out of the way".
+| Ask | The moment | Phase |
+| --- | --- | --- |
+| Camera | the user taps *Scan QR code* | 1 |
+| Notifications | the first upload, download or photo backup | 1 |
+| Photo library and media location | photo backup is switched on | 2 |
+| Autostart on Xiaomi | never, only a row that leads there | 2 |
 
 **The third clause is the one that gets left out, and it is the one that generates support mail.**
 These denials nearly all fail *silently*: a denied notification permission leaves a foreground

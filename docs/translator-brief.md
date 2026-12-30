@@ -3,7 +3,7 @@
 Hand this to whoever translates the app — including yourself with a machine translator, which is a
 legitimate first pass and never a last one.
 
-**Sections 1 and 2 are yours to write** for this app. Everything from section 3 on is craft that
+**Section 1 is still to write** for this app. Everything from section 3 on is craft that
 transfers between apps unchanged, and is the reason this file is worth having rather than a one-line
 "please translate `strings.xml`".
 
@@ -18,16 +18,11 @@ reads differently from copy for a productivity tool.>
 
 ## 2. The rules that outrank fluency
 
-<Write these. They are the promises the copy makes that a translator must not soften, sharpen, or
-"improve". Number them, and say what each one protects — a translator will follow a rule they
-understand the reason for and will helpfully fix one they do not. Shapes that recur:
-
-- *Never state something the app does not know.* Where a value is absent because nobody entered it,
-  the copy says so — it does not say everything is fine.
-- *The app observes; it never advises.* A verb that becomes an imperative in translation changes what
-  the app claims to be, and in some domains that is a regulatory question rather than a stylistic one.
-- *A unit that is always shown one way stays that way*, however unnatural it reads, because the whole
-  point is that a small change stays visible.>
+1. **Photo backup is never "sync"**, nor any word that promises both directions. Nothing here deletes or brings back.
+2. **"Never deletes anything" stays absolute.** It is a promise, not a manner of speaking.
+3. **"Backed up" means uploaded once.** Not safe, not secured: Larder keeps one copy.
+4. **What the app cannot know stays open.** The autostart row says "can" and "can’t check", because no app can read it.
+5. **Names of Android's own screens** ("Permissions", "Photos and videos") use Android's wording in that language.
 
 ## 3. Register
 
