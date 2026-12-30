@@ -113,14 +113,15 @@ fun TransfersScreen(
         val pending = transfers.filter { it.isPending }.sortedByDescending { it.state == TransferState.Running }
         val stopped = transfers.filter { it.state == TransferState.Stopped }
         val done = transfers.filter { it.state == TransferState.Done }.asReversed()
-        if (transfers.isEmpty() &&
-            shownBackup == null
-        ) {
-            EmptyState(stringResource(R.string.transfers_empty), Modifier.padding(insets))
-        }
-
         LazyColumn(Modifier.padding(insets)) {
-            if (servers.any { it.isDemo }) item("demo") { DemoNote(stringResource(R.string.demo_upload_note)) }
+            val inDemo = servers.any { it.isDemo }
+            if (inDemo) item("demo") { DemoNote(stringResource(R.string.demo_upload_note)) }
+            if (transfers.isEmpty() && shownBackup == null) {
+                item("empty") {
+                    val height = if (inDemo) Modifier else Modifier.fillParentMaxHeight()
+                    EmptyState(stringResource(R.string.transfers_empty), height)
+                }
+            }
             if (shownBackup != null) {
                 item("backup") { BackupRow(shownBackup, names[shownBackup.setup.serverId].orEmpty(), onOpenBackup) }
             }
