@@ -14,6 +14,7 @@ import com.maksforge.larder.backup.LibraryAccess
 import com.maksforge.larder.backup.PhotoBackup
 import com.maksforge.larder.server.PairedServer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,12 @@ class PhotoBackupViewModel(
 
     init {
         viewModelScope.launch { container.preferences.markBackupAskAnswered() }
+        viewModelScope.launch {
+            library.changes().collect {
+                backup.look()
+                delay(LOOK_AT_MOST_EVERY_MS)
+            }
+        }
     }
 
     /** Coming back, perhaps from Android's settings. */
@@ -92,6 +99,8 @@ class PhotoBackupViewModel(
     }
 
     companion object {
+        private const val LOOK_AT_MOST_EVERY_MS = 2_000L
+
         val Factory: ViewModelProvider.Factory =
             viewModelFactory {
                 initializer { PhotoBackupViewModel((this[APPLICATION_KEY] as MainApplication).container) }

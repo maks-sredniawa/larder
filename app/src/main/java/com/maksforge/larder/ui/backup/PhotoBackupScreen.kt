@@ -83,7 +83,7 @@ fun PhotoBackupScreen(
     val shown by viewModel.state.collectAsStateWithLifecycle()
     val pairing = rememberPairingEntry(onPair)
     var notified by remember { mutableStateOf(context.notificationsAllowed()) }
-    var notificationsSpent by rememberSaveable { mutableStateOf(false) }
+    var notificationsSpent by rememberSaveable { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
     var librarySpent by rememberSaveable { mutableStateOf(false) }
     var wantsOn by rememberSaveable { mutableStateOf(false) }
 

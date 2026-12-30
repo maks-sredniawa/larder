@@ -3,12 +3,17 @@ package com.maksforge.larder.backup
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import java.io.IOException
 import java.io.InputStream
 import java.text.Collator
@@ -87,6 +92,19 @@ class AndroidPhotoLibrary(
         return told(found.values.toList(), paths)
             .sortedWith(compareByDescending<Album> { it.isCamera }.thenBy(Collator.getInstance()) { it.name })
     }
+
+    /** Says that something was added, changed or deleted, not what. */
+    fun changes(): Flow<Unit> =
+        callbackFlow {
+            val observer =
+                object : ContentObserver(null) {
+                    override fun onChange(selfChange: Boolean) {
+                        trySend(Unit)
+                    }
+                }
+            COLLECTIONS.forEach { resolver.registerContentObserver(it, true, observer) }
+            awaitClose { resolver.unregisterContentObserver(observer) }
+        }.conflate()
 
     override fun cameraAlbums() = albums().filter { it.isCamera }.map { it.id }.toSet() + CAMERA
 
