@@ -104,6 +104,13 @@ Leave the server running, and open a second terminal:
 larder pair
 ```
 
+On Windows, a new PowerShell window opens in another folder, so there:
+
+```powershell
+cd $HOME\Larder
+.\larder pair
+```
+
 1. It shows a QR code. In the app, tap **Scan QR code** and point the camera at it. No camera? Copy the link below the
    code to the phone and tap **Paste the link instead**.
 2. The phone and the computer now show a number. If it is the same one, type `y` at the computer.
