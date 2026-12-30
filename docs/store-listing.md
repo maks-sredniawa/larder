@@ -35,7 +35,7 @@ Play counts characters, not words, and rejects at the limit rather than truncati
 in the heading and update it when you edit: it is the only warning you get before the Console
 refuses a paste.
 
-### App name — 0/30
+### App name — 6/30
 
 **The app name is not translated, in any locale.** `app_name` is `translatable="false"` for the same
 reason, so every listing carries the same name.
@@ -44,14 +44,15 @@ reason, so every listing carries the same name.
 Larder
 ```
 
-### Short description — 0/80
+### Short description — 70/80
 
 The line that appears under the name in search results, and the most-read text in the listing.
 
 ```
+Your files on your own computer, from anywhere. Photo backup included.
 ```
 
-### Full description — 0/4000
+### Full description — 2097/4000
 
 **No health or safety claims**, here or on any page the listing links to — Play's enforcement reads a
 linked page as part of the listing. Say what the app cannot do instead.
@@ -68,24 +69,105 @@ renders no markup. The block below is what `play-metadata.py` uploads, so the ou
 6. A last line pointing at the source: `github.com/maks-sredniawa/larder`.
 
 ```
+Larder opens one folder on your own computer from your phone, wherever you are. Your files go to your computer and nowhere else: there is no account, no cloud and no company in between.
+
+PHOTO BACKUP
+Switch it on, and the photos and videos you take upload to your computer by themselves, in their original quality and with their location. Larder sorts them into a folder for each year and month. You choose the albums, and whether mobile data may be used. New photos follow while the app is closed.
+
+YOUR FILES
+• Browse the folder, and make new ones in it
+• Look at photos and play videos and music straight from your computer
+• Upload photos and files, or share them to Larder from any app
+• Download files to your phone
+• An upload that was cut off carries on where it stopped
+• Nothing is ever overwritten
+
+HOW IT WORKS
+1. Run the free Larder server on a computer with Linux, macOS or Windows.
+2. Scan the QR code it shows, and approve your phone at the computer.
+3. That is all. For access away from home, a private network such as Tailscale does the job.
+
+A step-by-step guide is at maksforge.com/larder/setup
+
+NO SERVER YET?
+Tap "Try the demo" on the first screen. It opens sample files on your phone, and nothing leaves it.
+
+PRIVATE BY DESIGN
+Your phone and your computer know each other's keys, and talk over an encrypted connection to each other only. No ads, no analytics, no account. Larder has no servers of its own.
+
+WHAT IT CANNOT DO
+• The computer has to be on, and awake, for you to reach your files
+• It keeps one copy on your computer. Keep a second one of what you cannot lose
+• It does not delete, rename or edit files on the computer
+• Some phones stop apps in the background, and backup then carries on when you open Larder
+
+PERMISSIONS
+• Photos and videos: only for photo backup, and only once you switch it on
+• Location saved in photos: so that the backup is the original
+• Camera: to scan the pairing code
+• Notifications: progress, and when the backup needs you
+
+Free. A tip is possible and unlocks nothing.
+The source is public to read: github.com/maks-sredniawa/larder
 ```
 
 ## Polish
 
-### App name — 0/30
+### App name — 6/30
 
 ```
 Larder
 ```
 
-### Short description — 0/80
+### Short description — 66/80
 
 ```
+Twoje pliki na twoim komputerze, z każdego miejsca. Z kopią zdjęć.
 ```
 
-### Full description — 0/4000
+### Full description — 2154/4000
 
 ```
+Larder otwiera w telefonie jeden folder na twoim własnym komputerze, gdziekolwiek jesteś. Pliki trafiają na twój komputer i nigdzie indziej: bez konta, bez chmury i bez żadnej firmy po drodze.
+
+KOPIA ZDJĘĆ
+Włącz ją, a zdjęcia i filmy będą same przesyłać się na twój komputer, w oryginalnej jakości i z lokalizacją. Larder układa je w folderach na każdy rok i miesiąc. Wybierasz albumy i to, czy wolno używać danych komórkowych. Nowe zdjęcia przesyłają się także przy zamkniętej aplikacji.
+
+TWOJE PLIKI
+• Przeglądaj folder i twórz w nim nowe
+• Oglądaj zdjęcia, odtwarzaj filmy i muzykę prosto z komputera
+• Przesyłaj zdjęcia i pliki albo udostępniaj je do Larder z dowolnej aplikacji
+• Pobieraj pliki na telefon
+• Przerwane przesyłanie rusza od miejsca, w którym stanęło
+• Nic nigdy nie jest nadpisywane
+
+JAK TO DZIAŁA
+1. Uruchom darmowy serwer Larder na komputerze z systemem Linux, macOS lub Windows.
+2. Zeskanuj kod QR, który pokaże, i zatwierdź telefon przy komputerze.
+3. To wszystko. Do dostępu spoza domu wystarczy sieć prywatna, na przykład Tailscale.
+
+Instrukcja krok po kroku (po angielsku): maksforge.com/larder/setup
+
+NIE MASZ JESZCZE SERWERA?
+Na pierwszym ekranie dotknij „Wypróbuj demo”. Otworzy przykładowe pliki w telefonie i nic go nie opuści.
+
+PRYWATNOŚĆ Z ZAŁOŻENIA
+Telefon i komputer znają swoje klucze i łączą się szyfrowanym połączeniem tylko ze sobą. Bez reklam, bez analityki, bez konta. Larder nie ma żadnych własnych serwerów.
+
+CZEGO NIE POTRAFI
+• Komputer musi być włączony i nie może być uśpiony
+• Na komputerze jest jedna kopia. Tego, czego nie możesz stracić, trzymaj też drugą
+• Nie usuwa plików na komputerze, nie zmienia ich nazw ani treści
+• Niektóre telefony zatrzymują aplikacje w tle, a kopia rusza wtedy dalej po otwarciu Larder
+
+UPRAWNIENIA
+• Zdjęcia i filmy: tylko do kopii zdjęć i dopiero po jej włączeniu
+• Lokalizacja zapisana w zdjęciach: żeby kopia była oryginałem
+• Aparat: do zeskanowania kodu parowania
+• Powiadomienia: postęp oraz gdy kopia czegoś od ciebie potrzebuje
+
+Za darmo. Można zostawić napiwek, który niczego nie odblokowuje.
+Kod źródłowy jest publiczny do wglądu: github.com/maks-sredniawa/larder
 ```
 
 ## Release notes (Play's "What's new", 500 chars per locale)
