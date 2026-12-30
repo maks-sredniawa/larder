@@ -1,14 +1,15 @@
 #!/bin/sh
-# Builds the server for every system into the folder given: release.sh OUT
+# Builds the server for every system into the folder given: release.sh OUT VERSION
 set -eu
 out=$1
+version=$2
 mkdir -p "$out"
 for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
 	system=${target%-*}
 	ending=
 	[ "$system" = windows ] && ending=.exe
 	GOOS=$system GOARCH=${target#*-} CGO_ENABLED=0 \
-		go build -buildvcs=false -trimpath -ldflags='-s -w' -o "$out/larder-$target$ending" .
+		go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$version" -o "$out/larder-$target$ending" .
 done
 {
 	for module in golang.org/x/sys rsc.io/qr; do

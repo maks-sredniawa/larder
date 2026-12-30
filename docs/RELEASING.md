@@ -333,8 +333,9 @@ and publishes the files that [`setup.md`](setup.md) links to:
 git tag server-v0.1.0 && git push origin server-v0.1.0
 ```
 
-It never becomes the repository's *latest* release, and `publish-play.yml` skips it. `server/release.sh OUT` makes the same
-files by hand.
+It never becomes the repository's *latest* release, and `publish-play.yml` skips it. `server/release.sh OUT VERSION` makes the same
+files by hand. The Go version is the `toolchain` line in `server/go.mod`: raise it to the newest patch before a release,
+since the standard library is built into the server.
 
 ## Reaching closed testing (manual, promotes)
 

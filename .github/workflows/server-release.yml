@@ -1,7 +1,6 @@
 name: Release the server
 
-# A tag server-vX.Y.Z builds the server for every system and publishes the files that docs/setup.md links to. The app has
-# versions of its own (release-please), so this release is never marked as the latest.
+# docs/RELEASING.md, Releasing the server
 on:
   push:
     tags: ['server-v*']
@@ -29,7 +28,7 @@ jobs:
         run: go test -race -count=1 ./...
 
       - name: Build
-        run: ./release.sh "$RUNNER_TEMP/out"
+        run: ./release.sh "$RUNNER_TEMP/out" "${GITHUB_REF_NAME#server-v}"
 
       - name: Publish
         env:

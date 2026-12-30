@@ -19,7 +19,8 @@ It takes about ten minutes. The computer has to be on, and awake, whenever you w
 ## 1. Get the server
 
 Download the file for your computer from the
-[newest server release](https://github.com/maks-sredniawa/larder/releases?q=server-v&expanded=true):
+newest release named **Larder server** on the
+[download page](https://github.com/maks-sredniawa/larder/releases?q=%22Larder+server%22&expanded=true):
 
 | Computer | File |
 | --- | --- |
@@ -29,7 +30,9 @@ Download the file for your computer from the
 | Mac with an Intel chip | `larder-darwin-amd64` |
 | Windows | `larder-windows-amd64.exe` |
 
-**Linux.** Put it where your own programs live, and let it run:
+### Linux
+
+Put it where your own programs live, and let it run:
 
 ```bash
 install -D ~/Downloads/larder-linux-amd64 ~/.local/bin/larder
@@ -37,17 +40,33 @@ install -D ~/Downloads/larder-linux-amd64 ~/.local/bin/larder
 
 If the terminal then answers "command not found" to `larder`, log out and in again, or write `~/.local/bin/larder`.
 
-**macOS.** The file is not signed with an Apple certificate, so macOS blocks it until you say that you trust it:
+### macOS
+
+The file is not signed with an Apple certificate, so macOS blocks it until you say that you trust it, which is what the last
+line does. On a Mac with an Intel chip, write `amd64` instead of `arm64`:
 
 ```bash
-mkdir -p ~/.local/bin && mv ~/Downloads/larder-darwin-arm64 ~/.local/bin/larder && chmod +x ~/.local/bin/larder && xattr -d com.apple.quarantine ~/.local/bin/larder
+mkdir -p ~/.local/bin
+mv ~/Downloads/larder-darwin-arm64 ~/.local/bin/larder
+chmod +x ~/.local/bin/larder
+xattr -d com.apple.quarantine ~/.local/bin/larder
 ```
 
 In the steps below, write `~/.local/bin/larder` instead of `larder`.
 
-**Windows.** Make a folder `C:\Larder`, move the file there and rename it to `larder.exe`. Open that folder in a terminal
-(right-click in it, *Open in Terminal*), and write `.\larder` instead of `larder` in the steps below. The file is not signed, so
-Windows may warn you the first time: *More info*, then *Run anyway*.
+### Windows
+
+Press the Windows key, type `powershell` and press Enter. Then:
+
+```powershell
+mkdir $HOME\Larder
+mv $HOME\Downloads\larder-windows-amd64.exe $HOME\Larder\larder.exe
+cd $HOME\Larder
+```
+
+In that window, write `.\larder` instead of `larder` in the steps below. The file is not signed, so Windows may warn you the first
+time: *More info*, then *Run anyway*. If there is no such button, **Smart App Control** is on. It allows no exceptions, so on
+that computer Larder cannot run unless you switch it off for good, which is yours to weigh.
 
 ## 2. Pick a folder and start it
 
@@ -61,13 +80,16 @@ mkdir -p ~/Larder && larder serve --files ~/Larder
 On Windows, for example:
 
 ```powershell
-mkdir C:\Larder\Files; .\larder serve --files C:\Larder\Files
+mkdir Files
+.\larder serve --files $HOME\Larder\Files
 ```
 
-It prints the addresses where phones can reach it, and runs until you close the window or press Ctrl+C.
+If the folder's name has a space in it, put the name in quotes. The server prints the addresses where phones can reach it, and
+runs until you close the window or press Ctrl+C.
 
 If the computer has a firewall, let the server through on port **8790** (TCP). Windows asks by itself the first time: allow
-it on *private networks*. On Ubuntu with its firewall switched on:
+it on *private networks*. Then see that your home network counts as private: *Settings*, *Network & internet*, your
+Wi-Fi's or cable's properties, *Private network*. On Ubuntu with its firewall switched on:
 
 ```bash
 sudo ufw allow 8790/tcp
@@ -97,15 +119,17 @@ and its own terms.
 
 1. Install Tailscale on the computer and on the phone, and sign in to the same account on both.
 2. Restart the server. A Tailscale address, one that starts with `100.`, is now among those it prints.
-3. **Pair the phone again.** It learns the server's addresses while pairing, so one that was paired earlier does not know the
-   new one. Your files, transfers and settings stay as they are.
+3. **Pair the phone again:** in the app, tap the server's name at the top of Files, then **Pair another server**. The phone
+   learns the server's addresses while pairing, so one that was paired earlier does not know the new one. The server is replaced,
+   not listed twice, and your files, transfers and settings stay as they are.
 
 At home and away, the app then finds the server by itself.
 
-Another VPN works too. If the server does not find the right address, tell it, and pair again:
+Another VPN works too. If the server does not find the right address, tell it, and pair again. It then uses only what you
+tell it, so name the one for home as well:
 
 ```bash
-larder serve --files ~/Larder --address my-computer.example:8790
+larder serve --files ~/Larder --address my-computer.example --address 192.168.1.20
 ```
 
 A tunnel or proxy that opens the encryption on the way, such as Cloudflare Tunnel, does not work: the app talks only to
@@ -113,7 +137,17 @@ the exact server it was paired with.
 
 ## 5. Start it with the computer
 
-**Linux.** Save this as `~/.config/systemd/user/larder.service`, with your own folder in it:
+First stop the server from step 2 with Ctrl+C. Only one can run at a time.
+
+### Linux: start at boot
+
+Open a new file:
+
+```bash
+mkdir -p ~/.config/systemd/user && nano ~/.config/systemd/user/larder.service
+```
+
+Paste this, with your own folder in it, then press Ctrl+O, Enter and Ctrl+X:
 
 ```ini
 [Unit]
@@ -140,7 +174,15 @@ loginctl enable-linger
 
 What it says is in `journalctl --user -u larder`.
 
-**macOS.** Save this as `~/Library/LaunchAgents/com.maksforge.larder.plist`, with your own user name in it:
+### macOS: start when you log in
+
+Open a new file:
+
+```bash
+mkdir -p ~/Library/LaunchAgents && nano ~/Library/LaunchAgents/com.maksforge.larder.plist
+```
+
+Paste this, with your own user name instead of `YOU`, then press Ctrl+O, Enter and Ctrl+X:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -166,17 +208,22 @@ What it says is in `journalctl --user -u larder`.
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maksforge.larder.plist
 ```
 
-It runs while you are logged in.
+### Windows: start when you log in
 
-**Windows.** Press Win+R, type `shell:startup` and press Enter. In the folder that opens, make a new shortcut to:
+In PowerShell, this puts a shortcut among the programs that Windows starts:
 
-```text
-C:\Larder\larder.exe serve --files C:\Larder\Files
+```powershell
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\Larder.lnk")
+$link.TargetPath = "$HOME\Larder\larder.exe"
+$link.Arguments = "serve --files `"$HOME\Larder\Files`""
+$link.Save()
 ```
 
-It starts when you log in, in a window that has to stay open.
+It runs in a window that has to stay open.
 
-**On every system**, switch off automatic sleep, or the phone finds nobody home.
+### Keep it awake
+
+Switch off automatic sleep, or the phone finds nobody home.
 
 ## When the phone cannot reach it
 
@@ -192,7 +239,12 @@ It starts when you log in, in a window that has to stay open.
   second copy of what you cannot lose.
 - The server refuses uploads that would leave less than 5 GB free. `--keep-free` changes that.
 - If the folder is on a drive that is not connected, the server does not start, so that nothing fills the wrong disk.
-- **To update**, stop the server, replace the file with the new one and start it again. Your phones stay paired.
+- **To update**, stop the server, put the new file in place of the old one as in step 1, and start it again. Your phones stay
+  paired. `larder version` says which one you have. If the computer starts the server by itself:
+  - Linux: `systemctl --user stop larder`, later `systemctl --user start larder`.
+  - macOS: `launchctl bootout gui/$(id -u)/com.maksforge.larder`, later the `launchctl bootstrap` command from step 5.
+  - Windows: close its window, later double-click *Larder* in the folder that `shell:startup` opens (Win+R).
+- `SHA256SUMS`, among the downloads, is for checking that a file arrived whole.
 - The server's key and the list of phones are in `~/.config/larder` on Linux, `~/Library/Application Support/larder` on
   macOS and `%AppData%\larder` on Windows. Never share them. Without them, every phone has to pair again.
 

@@ -20,12 +20,16 @@ import (
 
 const stopGrace = 5 * time.Second
 
+// Set by release.sh.
+var version = "a build of your own"
+
 const usage = `Larder keeps your files on your own computer and lets paired phones reach them.
 
   larder serve --files DIR   run the server
   larder pair                pair a phone (the server must be running)
   larder devices             list paired phones
   larder revoke ID           cut a phone off
+  larder version             say which version this is
 
 Run "larder COMMAND -h" for the options of a command.
 `
@@ -36,7 +40,7 @@ func main() {
 		os.Exit(2)
 	}
 	commands := map[string]func([]string) error{
-		"serve": serve, "pair": pair, "devices": listDevices, "revoke": revoke,
+		"serve": serve, "pair": pair, "devices": listDevices, "revoke": revoke, "version": showVersion,
 	}
 	command, known := commands[os.Args[1]]
 	if !known {
@@ -47,6 +51,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "larder:", err)
 		os.Exit(1)
 	}
+}
+
+func showVersion([]string) error {
+	fmt.Println("Larder server", version)
+	return nil
 }
 
 type stringList []string
