@@ -20,7 +20,8 @@ user picked and wants to see.
 - **Originals.** Photos are read with `setRequireOriginal`, and videos without Android's conversion. Without
   `ACCESS_MEDIA_LOCATION` nothing is uploaded, rather than photos that silently lost their place.
 - **Transfers the user started go first.** The backup waits between two photos while any is running.
-- **Three things start a pass**: a new photo (a content trigger), every six hours, and opening the app. The pass itself
+- **Three things start a pass**: a new photo (a content trigger), every six hours, and opening the app. So does every
+  start of the process, because WorkManager can lose the trigger that caused it. The pass itself
   waits for Wi-Fi unless the user allowed mobile data. A foreground service is used only while Android allows one,
   which means once the app has been opened.
 
