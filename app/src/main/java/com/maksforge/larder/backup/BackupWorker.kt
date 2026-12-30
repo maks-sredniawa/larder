@@ -30,16 +30,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
-/**
- * One pass of [PhotoBackup]. Without the app open Android ends it after ten minutes and then makes the next one wait ever
- * longer, so it ends by itself just before and asks for another.
- */
+/** One pass of [PhotoBackup], which ends itself before Android does (ADR-0010). */
 class BackupWorker(
     context: Context,
     parameters: WorkerParameters,
 ) : CoroutineWorker(context, parameters) {
     private val container = (context.applicationContext as MainApplication).container
     private val backup = container.backup
+
+    /** From before the service is asked for: stopping it before it has shown its notification crashes the app. */
+    @Volatile private var needsService = false
 
     override suspend fun doWork(): Result =
         try {
@@ -63,7 +63,6 @@ class BackupWorker(
         var trouble: BackupTrouble? = null
         var outOfTime = false
         var networks = 0
-        var inForeground = false
         coroutineScope {
             val pass = launch { trouble = backup.run() }
             val watcher = launch { applicationContext.networkKinds().collect { networks++ } }
@@ -73,7 +72,6 @@ class BackupWorker(
                         outOfTime = true
                         pass.cancel()
                     } else {
-                        inForeground = true
                         keepNotificationCurrent()
                     }
                 }
@@ -83,7 +81,7 @@ class BackupWorker(
             notifier.cancel()
             watcher.cancel()
         }
-        if (!inForeground) applicationContext.endLeftoverForeground(caller = id)
+        if (!needsService) applicationContext.endLeftoverForeground(caller = id)
         val lostNetwork = trouble == BackupTrouble.LostServer && networks > 1
         if (outOfTime || lostNetwork) {
             start(applicationContext, afterThis = true)
@@ -122,10 +120,13 @@ class BackupWorker(
 
     private suspend fun enterForeground(): Boolean =
         try {
-            setForeground(foregroundInfo())
+            val info = foregroundInfo()
+            needsService = true
+            setForeground(info)
             true
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
+            needsService = false
             false
         }
 
@@ -163,10 +164,7 @@ class BackupWorker(
         private const val SETTLE_SECONDS = 10L
         private const val SETTLE_AT_MOST_SECONDS = 120L
 
-        /**
-         * For every start of the process and every return to the app. A force-stop cancels all work, and a new photo may be
-         * what started the process: WorkManager, busy putting its work back in order, then drops the job that it fired.
-         */
+        /** For every start of the process (ADR-0010) and every return to the app. */
         suspend fun schedule(context: Context) {
             if (!setup(context).on) return
             watchForPhotos(context, ExistingWorkPolicy.KEEP)
