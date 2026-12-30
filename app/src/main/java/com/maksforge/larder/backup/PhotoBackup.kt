@@ -134,13 +134,13 @@ class PhotoBackup(
     suspend fun forgetServer(serverId: String) {
         if (book.now().serverId != serverId) return forgetList(serverId)
         if (book.now().on) turnOff()
-        forgetList(serverId)
+        // The pass that was just cancelled may still write to the list once.
+        running.withLock { forgetList(serverId) }
         book.update { it.copy(serverId = "", folder = emptyList(), completedAt = 0) }
     }
 
-    /** After a pass that was just cancelled, which would write to it once more. */
     private suspend fun forgetList(serverId: String) {
-        running.withLock { withContext(Dispatchers.IO) { backedUp(serverId)?.forget() } }
+        withContext(Dispatchers.IO) { backedUp(serverId)?.forget() }
     }
 
     /** Pairing again gave the server a new id. */
