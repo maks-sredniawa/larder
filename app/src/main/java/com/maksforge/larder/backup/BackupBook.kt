@@ -36,6 +36,8 @@ data class BackupSetup(
     val onMobileData: Boolean = false,
     val begun: String? = null,
     val trouble: BackupTrouble? = null,
+    /** What the last notification was about. Not every pass that finds a trouble lives to tell it. */
+    val told: BackupTrouble? = null,
     val leftOut: Int = 0,
     val completedAt: Long = 0,
 )

@@ -60,7 +60,6 @@ class BackupWorker(
     }
 
     private suspend fun pass(): Result {
-        val before = backup.book.now().trouble
         var trouble: BackupTrouble? = null
         var outOfTime = false
         var networks = 0
@@ -90,12 +89,16 @@ class BackupWorker(
             start(applicationContext, afterThis = true)
             return Result.success()
         }
-        val needsUser = trouble?.needsUser == true
-        when {
-            !needsUser -> BackupNotifications.showStopped(applicationContext, null)
-            trouble != before && !isOpen() -> BackupNotifications.showStopped(applicationContext, trouble)
-        }
-        return if (trouble == null || needsUser) Result.success() else Result.retry()
+        val stopped = trouble?.takeIf { it.needsUser }
+        tell(stopped)
+        return if (trouble == null || stopped != null) Result.success() else Result.retry()
+    }
+
+    /** Once for each trouble, and not to someone who has the app open. */
+    private suspend fun tell(stopped: BackupTrouble?) {
+        if (stopped != null && (isOpen() || stopped == backup.book.now().told)) return
+        BackupNotifications.showStopped(applicationContext, stopped)
+        backup.book.update { it.copy(told = stopped) }
     }
 
     /** Android 12+ refuses a foreground service until the app is opened. */

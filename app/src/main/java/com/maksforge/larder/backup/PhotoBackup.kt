@@ -95,7 +95,7 @@ class PhotoBackup(
 
     suspend fun turnOff() {
         val before = book.now()
-        book.update { it.copy(on = false, begun = null, trouble = null, leftOut = 0) }
+        book.update { it.copy(on = false, begun = null, trouble = null, told = null, leftOut = 0) }
         unschedule()
         before.begun?.let { abandon(before.serverId, it) }
     }
@@ -149,7 +149,7 @@ class PhotoBackup(
         new: String,
     ) {
         if (book.now().serverId !in old) return
-        book.update { it.copy(serverId = new, begun = null, trouble = null) }
+        book.update { it.copy(serverId = new, begun = null, trouble = null, told = null) }
         nudge()
     }
 
