@@ -83,7 +83,7 @@ fun PairFromDemoScreen(
     onPair: (String) -> Unit,
 ) {
     val entry = rememberPairingEntry(onPair)
-    DetailScaffold(title = stringResource(R.string.demo_pair), onBack = onBack) { modifier ->
+    DetailScaffold(title = stringResource(R.string.pair_title), onBack = onBack) { modifier ->
         FirstRun(entry, onDemo = null, modifier)
     }
 }

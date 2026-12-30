@@ -131,7 +131,10 @@ fun PhotoBackupScreen(
             if (inDemo) DemoNote(stringResource(R.string.demo_backup_note, context.sizeText(DEMO_BACKUP_BYTES)))
             SwitchRow(
                 title = stringResource(R.string.backup_switch),
-                subtitle = stringResource(R.string.backup_switch_hint),
+                subtitle =
+                    stringResource(
+                        if (inDemo) R.string.demo_backup_switch_hint else R.string.backup_switch_hint,
+                    ),
                 checked = state.on,
                 enabled = state.server != null,
                 onChange = { on ->
@@ -189,7 +192,7 @@ fun PhotoBackupScreen(
                     )
                 }
                 if (state.server == null) Note(stringResource(R.string.backup_no_server))
-                About(mayAsk = !librarySpent, usesNetwork = !inDemo)
+                About(mayAsk = !librarySpent, inDemo = inDemo)
                 if (state.server != null) Where(state, viewModel::chooseServer)
             }
             Spacer(Modifier.height(Spacing.section))
@@ -220,7 +223,7 @@ private fun Card(
 @Composable
 private fun About(
     mayAsk: Boolean,
-    usesNetwork: Boolean,
+    inDemo: Boolean,
 ) = Card(
     Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
     Arrangement.spacedBy(Spacing.snug),
@@ -228,8 +231,8 @@ private fun About(
     val lines =
         listOfNotNull(
             R.string.backup_about_start,
-            R.string.backup_about_wifi.takeIf { usesNetwork },
-            R.string.backup_about_keeps,
+            R.string.backup_about_wifi.takeIf { !inDemo },
+            R.string.backup_about_keeps.takeIf { !inDemo },
             R.string.backup_about_ask.takeIf { mayAsk },
         )
     for (line in lines) Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
@@ -358,6 +361,9 @@ private fun StatusCard(
         }
         if (status.total > 0) Quiet(stringResource(R.string.backup_progress, status.done, status.total))
         if (sentence != null) Quiet(stringResource(sentence))
+        if (status.state == BackupState.Done && state.server?.isDemo == true) {
+            Quiet(stringResource(R.string.demo_backup_done, LocalContext.current.sizeText(DEMO_BACKUP_BYTES)))
+        }
         val leftOut = status.setup.leftOut
         if (leftOut > 0 && status.state != BackupState.Refused) {
             Text(
@@ -421,7 +427,7 @@ private fun What(
                 else -> pluralStringResource(R.plurals.backup_albums_chosen, chosen.size, chosen.size)
             },
     )
-    Note(stringResource(R.string.backup_deleted_note))
+    if (state.server?.isDemo != true) Note(stringResource(R.string.backup_deleted_note))
 }
 
 @Composable
@@ -433,7 +439,9 @@ private fun Where(
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
 
     SectionHeader(stringResource(R.string.backup_where))
-    FactRow(stringResource(R.string.backup_server), state.server?.name.orEmpty())
+    if (state.server?.isDemo != true) {
+        FactRow(stringResource(R.string.backup_server), state.server?.name.orEmpty())
+    }
     FactRow(stringResource(R.string.kind_folder), state.folder, stringResource(R.string.backup_folder_hint))
     if (state.servers.size > 1) {
         LinkRow(stringResource(R.string.backup_change_server), LinkTarget.Here, onClick = { choosing = true })

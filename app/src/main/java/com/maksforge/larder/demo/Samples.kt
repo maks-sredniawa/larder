@@ -2,6 +2,8 @@ package com.maksforge.larder.demo
 
 import android.content.res.AssetManager
 import java.io.File
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 private const val SAMPLES = "demo"
 
@@ -12,11 +14,17 @@ internal fun copySamples(
 ) {
     val list = assets.open("$SAMPLES/list.txt").bufferedReader().use { it.readLines() }
     for (line in list.filter { it.isNotBlank() }) {
-        val (modified, path) = line.split(' ', limit = 2)
+        val (taken, path) = line.split(' ', limit = 2)
         val file = File(folder, path)
         file.parentFile?.mkdirs()
         assets.open("$SAMPLES/files/$path").use { sample -> file.outputStream().use(sample::copyTo) }
-        file.setLastModified(modified.toLong())
+        file.setLastModified(
+            LocalDateTime
+                .parse(taken)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli(),
+        )
     }
     folder.walkBottomUp().filter { it.isDirectory }.forEach { it.setLastModified(it.newestInside()) }
 }
