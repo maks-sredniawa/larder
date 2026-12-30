@@ -293,10 +293,10 @@ it is asked for.
 
 | | |
 | --- | --- |
-| File | `~/.keystores/<app>-upload.jks` — **outside the repo**; `*.jks` is gitignored as a second line of defence |
+| File | `~/.keystores/larder-upload.jks` — **outside the repo**; `*.jks` is gitignored as a second line of defence |
 | Type / alias | PKCS12, alias `upload`. PKCS12 keeps **one** password, so `upload.storePassword` and `upload.keyPassword` are the same string |
-| Key | *(algorithm, size, valid until)* |
-| SHA-256 | *(fingerprint)* |
+| Key | created 2026-12-30, valid until 2054-05-17 |
+| SHA-256 | `88:3C:2B:08:A6:A9:86:6B:B0:F5:17:4E:1E:B5:79:5A:45:38:F8:8E:4F:2B:52:45:68:D3:F7:59:77:ED:90:EC` |
 | Backed up to | *(somewhere that is not this machine)* |
 
 ```bash
