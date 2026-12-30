@@ -43,7 +43,8 @@ ART = Path(__file__).parent
 # Edit them; everything else is layout. Translate from the English, per docs/translator-brief.md.
 APP_NAME = "Larder"
 COPY = {
-    None: ("One line about your app", "Private  ·  Offline  ·  No ads  ·  Free"),
+    None: ("Your files, on your computer", "Photo backup  ·  No cloud  ·  No account  ·  Free"),
+    "pl": ("Twoje pliki, twój komputer", "Kopia zdjęć  ·  Bez chmury  ·  Za darmo"),
 }
 BACKGROUND = ART / "feature-background.png"
 W, H = 1024, 500
