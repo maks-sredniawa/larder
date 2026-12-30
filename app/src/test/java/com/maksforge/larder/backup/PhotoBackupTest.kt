@@ -568,6 +568,20 @@ class PhotoBackupTest {
     }
 
     @Test
+    fun `another folder during a pass waits for the photo on its way`() {
+        repeat(3) { photo("$it.jpg", "2026-07-0${it + 1}T10:00:00Z") }
+        on()
+        val asked = scheduled
+        refuse = {
+            if (uploads.isEmpty()) runBlocking { backup.setFolder(paired("s"), listOf("New")) }
+            null
+        }
+        run()
+        assertEquals(listOf("$july/2.jpg", "New/2026/07/1.jpg", "New/2026/07/0.jpg"), uploads)
+        assertEquals(asked, scheduled)
+    }
+
+    @Test
     fun `a folder's name is taken as typed or not at all`() {
         assertEquals(listOf("Photos", "My phone"), PhotoBackup.folderNamed(" /Photos / My phone/ "))
         for (bad in listOf("", "/", "a//b", "a/..", ".", "a:b", "a\\b", "a.", "x/.Larder-1")) {

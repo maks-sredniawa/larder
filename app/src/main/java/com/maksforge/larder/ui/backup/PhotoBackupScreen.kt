@@ -395,7 +395,7 @@ private fun StatusCard(
                 color = colors.tertiary,
             )
         }
-        if (status.setup.completedAt > 0) Quiet(lastDone(status))
+        if (status.setup.completedAt > 0 && status.state != BackupState.NothingNew) Quiet(lastDone(status))
         when (status.state) {
             BackupState.WaitsForServer, BackupState.Refused, BackupState.SomeLeftOut ->
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
@@ -569,7 +569,6 @@ private fun FolderDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Spacing.base),
             ) {
-                Text(stringResource(R.string.backup_folder_body))
                 OutlinedTextField(
                     value = path,
                     onValueChange = { path = it },
@@ -585,6 +584,7 @@ private fun FolderDialog(
                         )
                     },
                 )
+                Text(stringResource(R.string.backup_folder_body))
             }
         },
         confirmButton = {

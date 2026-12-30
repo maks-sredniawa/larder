@@ -148,7 +148,10 @@ class PhotoBackup(
         before.begun?.let { abandon(before.serverId, it) }
     }
 
-    /** For what is uploaded from now on. The rest stays where it is on the computer. */
+    /**
+     * For what is uploaded from now on. The rest stays where it is on the computer. A photo on its way still arrives in the old
+     * folder: cut off just as the server stored it, it would go up again into the new one.
+     */
     suspend fun setFolder(
         server: PairedServer,
         folder: List<String>,
@@ -158,7 +161,7 @@ class PhotoBackup(
             it.copy(serverId = server.id, folder = folder, completedAt = if (elsewhere) 0 else it.completedAt)
         }
         look()
-        if (book.now().on) schedule()
+        nudge()
     }
 
     suspend fun setMobileData(allowed: Boolean) {
