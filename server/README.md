@@ -12,7 +12,7 @@ larder serve --files /path/to/folder
 larder pair
 ```
 
-`larder devices` lists paired phones and `larder revoke ID` cuts one off. `larder serve -h` lists the
+`larder devices` lists paired phones, `larder revoke ID` cuts one off and `larder version` says which version this is. `larder serve -h` lists the
 options. The server listens on port 8790 and keeps its key and the paired phones in `~/.config/larder`
 on Linux (`--data` changes that). That folder must not be the shared folder or inside it.
 
