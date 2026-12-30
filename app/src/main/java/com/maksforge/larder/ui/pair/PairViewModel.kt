@@ -1,8 +1,5 @@
 package com.maksforge.larder.ui.pair
 
-import android.app.Application
-import android.os.Build
-import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -16,6 +13,7 @@ import com.maksforge.larder.server.PairingState
 import com.maksforge.larder.server.ServerApi
 import com.maksforge.larder.server.ServerRefusal
 import com.maksforge.larder.server.Servers
+import com.maksforge.larder.server.phoneName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,9 +141,5 @@ class PairViewModel(
                     PairViewModel(parsed, app.phoneName(), app.container.servers, askFirst)
                 }
             }
-
-        private fun Application.phoneName(): String =
-            Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
-                ?: Build.MODEL
     }
 }

@@ -52,6 +52,7 @@ class MainApplication :
         applyThemeMode(startupThemeMode)
         applicationScope.launch { BackupWorker.schedule(this@MainApplication) }
         applicationScope.launch { endLeftoverForegroundAfterStart() }
+        applicationScope.launch { container.endLeftoverDemo() }
         catchUpOnEveryForeground()
         askWaitedForServersInForeground()
     }

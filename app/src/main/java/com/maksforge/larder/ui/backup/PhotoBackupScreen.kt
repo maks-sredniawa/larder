@@ -41,6 +41,8 @@ import com.maksforge.larder.R
 import com.maksforge.larder.backup.BackupState
 import com.maksforge.larder.backup.BackupStatus
 import com.maksforge.larder.backup.LibraryAccess
+import com.maksforge.larder.demo.DEMO_BACKUP_BYTES
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.transfer.Progress
@@ -61,6 +63,8 @@ import com.maksforge.larder.ui.common.Tile
 import com.maksforge.larder.ui.common.WarningBanner
 import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.dateText
+import com.maksforge.larder.ui.common.sizeText
+import com.maksforge.larder.ui.demo.DemoNote
 import com.maksforge.larder.ui.files.rememberPairingEntry
 import com.maksforge.larder.work.NotificationPermissionOutcome
 import com.maksforge.larder.work.PhotoLibraryOutcome
@@ -122,7 +126,9 @@ fun PhotoBackupScreen(
 
     DetailScaffold(title = stringResource(R.string.backup_title), onBack = onBack) { modifier ->
         val state = shown ?: return@DetailScaffold
+        val inDemo = state.server?.isDemo == true
         Column(modifier.verticalScroll(rememberScrollState())) {
+            if (inDemo) DemoNote(stringResource(R.string.demo_backup_note, context.sizeText(DEMO_BACKUP_BYTES)))
             SwitchRow(
                 title = stringResource(R.string.backup_switch),
                 subtitle = stringResource(R.string.backup_switch_hint),
@@ -165,7 +171,12 @@ fun PhotoBackupScreen(
                     What(state, onOpenAlbums)
                 }
                 Where(state, viewModel::chooseServer)
-                WhenItRuns(state.status.setup.onMobileData, viewModel::setMobileData, context::openAutostartSettings)
+                WhenItRuns(
+                    state.status.setup.onMobileData,
+                    inDemo,
+                    viewModel::setMobileData,
+                    context::openAutostartSettings,
+                )
             } else {
                 NewsPlace(hasNews = librarySpent) {
                     WarningBanner(
@@ -178,7 +189,7 @@ fun PhotoBackupScreen(
                     )
                 }
                 if (state.server == null) Note(stringResource(R.string.backup_no_server))
-                About(mayAsk = !librarySpent)
+                About(mayAsk = !librarySpent, usesNetwork = !inDemo)
                 if (state.server != null) Where(state, viewModel::chooseServer)
             }
             Spacer(Modifier.height(Spacing.section))
@@ -207,20 +218,22 @@ private fun Card(
 ) { Column(Modifier.padding(Spacing.base), verticalArrangement = spacing, content = content) }
 
 @Composable
-private fun About(mayAsk: Boolean) =
-    Card(
-        Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
-        Arrangement.spacedBy(Spacing.snug),
-    ) {
-        val lines =
-            listOfNotNull(
-                R.string.backup_about_start,
-                R.string.backup_about_wifi,
-                R.string.backup_about_keeps,
-                R.string.backup_about_ask.takeIf { mayAsk },
-            )
-        for (line in lines) Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
-    }
+private fun About(
+    mayAsk: Boolean,
+    usesNetwork: Boolean,
+) = Card(
+    Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
+    Arrangement.spacedBy(Spacing.snug),
+) {
+    val lines =
+        listOfNotNull(
+            R.string.backup_about_start,
+            R.string.backup_about_wifi.takeIf { usesNetwork },
+            R.string.backup_about_keeps,
+            R.string.backup_about_ask.takeIf { mayAsk },
+        )
+    for (line in lines) Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
+}
 
 @Composable
 private fun SilentBanner(
@@ -483,14 +496,16 @@ private fun ServerSheet(
 @Composable
 private fun WhenItRuns(
     onMobileData: Boolean,
+    inDemo: Boolean,
     onChange: (Boolean) -> Unit,
     onAutostart: () -> Unit,
 ) {
     SectionHeader(stringResource(R.string.backup_when))
     SwitchRow(
         title = stringResource(R.string.backup_mobile),
-        subtitle = stringResource(R.string.backup_mobile_hint),
+        subtitle = stringResource(if (inDemo) R.string.demo_backup_mobile_hint else R.string.backup_mobile_hint),
         checked = onMobileData,
+        enabled = !inDemo,
         onChange = onChange,
     )
     Note(stringResource(R.string.backup_runs_note))

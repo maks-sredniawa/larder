@@ -19,12 +19,16 @@ user-facing word genuinely differ, both are written here with the difference sta
 | **Transfer** | one file on its way, up or down, or stopped or done | job, sync; a photo that backup uploads |
 | **Photo backup** | the phone uploading the photos and videos of chosen albums to one server by itself (ADR-0010). Says nothing about a second copy: Larder keeps one | sync, auto-upload |
 | **Album** | a folder of photos as the phone groups them | bucket, gallery folder |
+| **Demo** | sample files that ship in the app, in a folder in Larder's own storage, opened in place of a server by someone who has none (ADR-0011). Nothing leaves the phone, and it never exists beside a paired server | demo server, test server, trial, sandbox, offline mode, cloud |
+| **Sample files** | what the demo starts with | example data, dummy, mock |
+| **Leave** | delete the demo with everything added to it | remove (that is a server), exit, reset, log out |
 | **Remove** | make the phone forget a server; the server still lists the phone | delete, unpair, log out |
 | **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The home screen mentions it once per install; Help and feedback offers it for good | donation, support the project, premium, supporter |
 
 ## Words we deliberately avoid
 
 - **Sync.** It promises that a deletion on one side reaches the other. Photo backup deletes nothing anywhere.
+- **Demo server.** The demo is not a server, and calling it one is how a reader comes to think Larder has one of its own.
 - **Automatically**, in the app. It says "by itself".
 - **Safe, secured**, about a backed-up photo. It was uploaded once, and Larder keeps one copy.
 

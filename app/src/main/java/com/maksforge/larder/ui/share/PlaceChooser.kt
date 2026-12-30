@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.maksforge.larder.R
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.common.Breadcrumb
@@ -171,7 +172,7 @@ private fun ServerSwitch(
         Text(place.server.name, style = MaterialTheme.typography.titleMedium)
         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
     }
-    StatusLine(place.pane, state.statuses[place.server.id])
+    StatusLine(place.pane, state.statuses[place.server.id], inDemo = place.server.isDemo)
 }
 
 @Composable

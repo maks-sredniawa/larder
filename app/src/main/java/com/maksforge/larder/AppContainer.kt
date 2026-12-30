@@ -13,10 +13,16 @@ import com.maksforge.larder.backup.BackupWorker
 import com.maksforge.larder.backup.PhotoBackup
 import com.maksforge.larder.backup.networkKinds
 import com.maksforge.larder.data.AppPreferences
+import com.maksforge.larder.demo.DEMO_ID
+import com.maksforge.larder.demo.DemoServer
+import com.maksforge.larder.demo.copySamples
+import com.maksforge.larder.demo.demoEntry
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.media.ViewedCopies
 import com.maksforge.larder.server.KeystoreIdentities
 import com.maksforge.larder.server.ServerBook
 import com.maksforge.larder.server.Servers
+import com.maksforge.larder.server.phoneName
 import com.maksforge.larder.tip.TipJar
 import com.maksforge.larder.transfer.AndroidPhoneFiles
 import com.maksforge.larder.transfer.SharedCopies
@@ -26,6 +32,8 @@ import com.maksforge.larder.transfer.TransferState
 import com.maksforge.larder.transfer.TransferWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -45,7 +53,14 @@ class AppContainer(
 ) {
     private val appContext = context.applicationContext
 
-    val servers by lazy {
+    private val demo =
+        DemoServer(
+            home = File(appContext.noBackupFilesDir, "demo"),
+            name = appContext.getString(R.string.demo_name),
+            seed = { copySamples(appContext.assets, it) },
+        )
+
+    val servers: Servers by lazy {
         Servers(
             book = ServerBook(appContext.serversStore),
             identities = KeystoreIdentities(),
@@ -54,6 +69,8 @@ class AppContainer(
                 transfers.moveToServer(old, new)
                 backup.moveToServer(old, new)
             },
+            demo = demo,
+            endDemo = ::leaveDemo,
         )
     }
 
@@ -72,7 +89,7 @@ class AppContainer(
             book = transferBook,
             files = phoneFiles,
             connect = { servers.connect(it) },
-            onFinished = preferences::countTransfer,
+            onFinished = { serverId -> if (serverId != DEMO_ID) preferences.countTransfer() },
             discardCopy = { sharedCopies.discard(it) },
             abandon = { upload -> servers.forgetUpload(upload.serverId, upload.id) },
             wake = { TransferWorker.start(appContext) },
@@ -103,6 +120,33 @@ class AppContainer(
             unschedule = { BackupWorker.stop(appContext) },
             nudge = { BackupWorker.start(appContext) },
         )
+    }
+
+    private val demoChanges = Mutex()
+
+    suspend fun startDemo() =
+        demoChanges.withLock {
+            val name = appContext.getString(R.string.demo_name)
+            if (servers.book.servers
+                    .first()
+                    .isEmpty()
+            ) {
+                servers.startDemo(demoEntry(name, appContext.phoneName()))
+            }
+        }
+
+    suspend fun leaveDemo() = demoChanges.withLock { removeServer(DEMO_ID) }
+
+    /** The app can be killed between pairing a server and the end of the demo. */
+    suspend fun endLeftoverDemo() {
+        val all = servers.book.servers.first()
+        if (all.any { it.isDemo } && all.size > 1) leaveDemo()
+    }
+
+    suspend fun removeServer(id: String) {
+        backup.forgetServer(id)
+        transfers.forgetServer(id)
+        servers.remove(id)
     }
 
     val viewedCopies = ViewedCopies(appContext.cacheDir, applicationScope)

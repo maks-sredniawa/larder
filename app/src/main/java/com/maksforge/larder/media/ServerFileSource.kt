@@ -8,20 +8,20 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
-import com.maksforge.larder.server.RemoteStream
-import com.maksforge.larder.server.ServerApi
+import com.maksforge.larder.server.FileStream
+import com.maksforge.larder.server.OpenServer
 import kotlinx.coroutines.runBlocking
 import java.io.InterruptedIOException
 
 /** Feeds the player from a paired server. The player's own network code would not check the server's key. */
 @UnstableApi
 class ServerFileSource(
-    private val api: ServerApi,
+    private val api: OpenServer,
     private val path: List<String>,
     private val size: Long,
 ) : BaseDataSource(true) {
     private var uri: Uri? = null
-    private var stream: RemoteStream? = null
+    private var stream: FileStream? = null
     private var left = 0L
     private var opened = false
 
@@ -75,7 +75,7 @@ class ServerFileSource(
         }
 
     class Factory(
-        private val api: ServerApi,
+        private val api: OpenServer,
         private val path: List<String>,
         private val size: Long,
     ) : DataSource.Factory {

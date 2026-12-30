@@ -50,8 +50,13 @@ arriving through a dependency.
 
 ## App access
 
-**Not answered yet.** There is no account, but without a server the app shows only its pairing screen, and sharing
-to it only says to pair first, so a reviewer needs the demo mode of phase 3 or a server to pair with.
+**All functionality is available without special access.** Not entered in the Console yet. There is no account. The app
+is for the user's own server, and the demo (ADR-0011) shows all of it without one. Text for the reviewer's instructions:
+
+```text
+No login is needed. On the first screen, tap "Try the demo". It opens sample files stored on the phone, and every feature works on them without a server.
+Photo backup: tap Settings, then Photo backup, and turn on "Back up photos and videos". In the demo it copies only the newest photos and videos, up to 50 MB, and keeps them on the phone.
+```
 
 ## Content rating
 

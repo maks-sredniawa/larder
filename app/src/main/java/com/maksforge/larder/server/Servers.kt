@@ -1,5 +1,8 @@
 package com.maksforge.larder.server
 
+import com.maksforge.larder.demo.DEMO_ID
+import com.maksforge.larder.demo.DemoServer
+import com.maksforge.larder.demo.isDemo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,8 +22,10 @@ class Servers(
     private val identities: PhoneIdentities,
     private val scope: CoroutineScope,
     private val onReplaced: suspend (old: List<String>, new: String) -> Unit,
+    private val demo: DemoServer,
+    private val endDemo: suspend () -> Unit,
 ) {
-    private val connections = ConcurrentHashMap<String, ServerApi>()
+    private val connections = ConcurrentHashMap<String, OpenServer>()
     private val forgetting = ConcurrentHashMap.newKeySet<Pair<String, Job>>()
 
     /** Held here because leaving the Files tab drops that screen's ViewModel. */
@@ -40,6 +45,8 @@ class Servers(
         val replaced = book.add(server)
         if (replaced.isNotEmpty()) onReplaced(replaced, server.id)
         replaced.forEach { drop(it) }
+        // Last, so that the first screen does not show in between.
+        if (book.servers.first().any { it.isDemo }) endDemo()
     }
 
     /** Runs in [scope]: the screen that asks is closing, and its thread may not touch the network. */
@@ -81,7 +88,14 @@ class Servers(
         book.choose(id)
     }
 
-    suspend fun connect(id: String): ServerApi? {
+    suspend fun startDemo(entry: PairedServer) {
+        demo.start()
+        openFolder.value = emptyList()
+        book.add(entry)
+    }
+
+    suspend fun connect(id: String): OpenServer? {
+        if (id == DEMO_ID) return demo
         connections[id]?.let { return it }
         val server = book.servers.first().firstOrNull { it.id == id } ?: return null
         val identity = identities.find(id) ?: return null
@@ -98,6 +112,7 @@ class Servers(
 
     private suspend fun drop(id: String) =
         withContext(Dispatchers.IO) {
+            if (id == DEMO_ID) return@withContext demo.wipe()
             connections.remove(id)?.close()
             identities.forget(id)
         }

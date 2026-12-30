@@ -25,6 +25,7 @@ import androidx.work.WorkerParameters
 import com.maksforge.larder.MainActivity
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
+import com.maksforge.larder.demo.DEMO_ID
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -47,7 +48,7 @@ class TransferWorker(
         var inForeground = (!isRetry || mayEnterForeground()) && enterForeground()
         if (!inForeground && !isRetry) {
             // WorkManager ignores Android's order to stop a worker that was refused, so another one takes over.
-            if (!runner.isDraining) retryLater(applicationContext, delayMinutes = 0)
+            if (!runner.isDraining) retryLater(applicationContext, delayMinutes = 0, needsNetwork())
             return Result.success()
         }
         coroutineScope {
@@ -69,6 +70,8 @@ class TransferWorker(
         retryLater(applicationContext)
         return Result.success()
     }
+
+    private suspend fun needsNetwork() = runner.transfers.first().none { it.isPending && it.serverId == DEMO_ID }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo()
 
@@ -156,13 +159,15 @@ class TransferWorker(
         private fun retryLater(
             context: Context,
             delayMinutes: Long = RETRY_MINUTES,
+            needsNetwork: Boolean = true,
         ) {
+            val network = if (needsNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED
             val request =
                 OneTimeWorkRequestBuilder<TransferWorker>()
                     .addTag(RETRY)
                     .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
                     .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
                     .build()
             WorkManager
                 .getInstance(context)

@@ -1,8 +1,10 @@
 package com.maksforge.larder.backup
 
+import com.maksforge.larder.demo.DEMO_ID
+import com.maksforge.larder.demo.fitInDemo
+import com.maksforge.larder.server.OpenServer
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.RemoteEntry
-import com.maksforge.larder.server.ServerApi
 import com.maksforge.larder.server.ServerRefusal
 import com.maksforge.larder.server.ServerUnreachable
 import com.maksforge.larder.transfer.PhoneFileException
@@ -44,7 +46,7 @@ class PhotoBackup(
     val book: BackupBook,
     private val library: PhotoLibrary,
     private val backedUp: suspend (serverId: String) -> BackedUp?,
-    private val connect: suspend (serverId: String) -> ServerApi?,
+    private val connect: suspend (serverId: String) -> OpenServer?,
     private val transfersRunning: () -> Boolean,
     private val abandon: (serverId: String, uploadId: String) -> Unit,
     private val network: Flow<NetworkKind>,
@@ -65,7 +67,8 @@ class PhotoBackup(
     val status: Flow<BackupStatus?> =
         combine(book.setup, _progress, seen, network) { setup, progress, seen, network ->
             seen?.let {
-                BackupStatus(backupState(setup, progress, it, network), setup, it.total, it.left, progress)
+                val needed = if (setup.serverId == DEMO_ID) NetworkKind.Unmetered else network
+                BackupStatus(backupState(setup, progress, it, needed), setup, it.total, it.left, progress)
             }
         }.distinctUntilChanged()
 
@@ -164,12 +167,20 @@ class PhotoBackup(
                 try {
                     val access = library.access()
                     val visible = access != LibraryAccess.None
-                    val photos = if (visible) library.photos(setup.albums.orEmpty()) else emptyList()
+                    val photos = if (visible) photos(setup, had) else emptyList()
                     Seen(access, photos.size, photos.count { had == null || it !in had })
                 } catch (e: SecurityException) {
                     Seen(LibraryAccess.None, 0, 0)
                 }
         }
+
+    private fun photos(
+        setup: BackupSetup,
+        had: BackedUp?,
+    ): List<Photo> {
+        val all = library.photos(setup.albums.orEmpty())
+        return if (setup.serverId == DEMO_ID) fitInDemo(all, { had != null && it in had }) else all
+    }
 
     /** Null when all is done, or nothing is to do. Waits for a pass that is just being cancelled. */
     suspend fun run(): BackupTrouble? =
@@ -231,7 +242,7 @@ class PhotoBackup(
         while (true) {
             val setup = book.now()
             if (!setup.on || setup.serverId != started.serverId) return null
-            val photos = library.photos(setup.albums.orEmpty())
+            val photos = photos(setup, had)
             val left = photos.filter { it !in had && it.key !in skipped }
             if (left.isEmpty()) return BackupTrouble.Refused.takeIf { refused > 0 && photos.none { it in had } }
             // What was cut off goes first: the server keeps its part for only so long.
@@ -265,7 +276,7 @@ class PhotoBackup(
     }
 
     private suspend fun upload(
-        api: ServerApi,
+        api: OpenServer,
         folders: Folders,
         top: List<String>,
         photo: Photo,
@@ -304,7 +315,7 @@ class PhotoBackup(
 
     /** What each folder on the server holds, read once in a pass. */
     private class Folders(
-        private val api: ServerApi,
+        private val api: OpenServer,
     ) {
         private val known = mutableMapOf<List<String>, MutableMap<String, RemoteEntry>>()
 

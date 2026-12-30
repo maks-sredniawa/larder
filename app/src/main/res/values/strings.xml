@@ -126,7 +126,31 @@
     <string name="first_scan">Scan QR code</string>
     <string name="first_paste">Paste the link instead</string>
     <string name="first_no_server">No server yet?</string>
-    <string name="first_get_server">Set it up step by step at maksforge.com/larder/setup</string>
+    <string name="first_demo">Try the demo</string>
+    <string name="first_demo_hint">Sample files that come with the app. Nothing leaves this phone.</string>
+    <string name="first_setup">Set up your server</string>
+    <string name="first_setup_hint">Step by step at maksforge.com/larder/setup</string>
+
+    <!-- The demo: sample files kept on this phone, for someone who has no server yet. Never called a server. -->
+    <string name="demo_name">Demo</string>
+    <!-- Must fit on one line of the top bar. -->
+    <string name="demo_status">Sample files on this phone</string>
+    <string name="demo_card_title">This is a demo</string>
+    <string name="demo_card_body">These files are samples that came with the app. Anything you add stays on this phone. Larder is made for a folder on your own computer: pair with it and the demo ends.</string>
+    <string name="demo_pair">Pair with your server</string>
+    <string name="demo_pair_hint">Ends the demo.</string>
+    <string name="demo_leave">Leave the demo</string>
+    <string name="demo_leave_title">Leave the demo?</string>
+    <string name="demo_leave_body">This deletes the sample files and the copies of everything you added to the demo. Your own photos and files stay where they are.</string>
+    <string name="demo_leave_body_backup">This deletes the sample files and the copies of everything you added to the demo, and photo backup is switched off. Your own photos and files stay where they are.</string>
+    <string name="demo_leave_confirm">Leave</string>
+    <string name="demo_details_note">The demo is a folder inside Larder on this phone. No computer is involved, and nothing is sent anywhere.</string>
+    <string name="demo_upload_note">In the demo, an upload is a copy kept on this phone. Nothing is sent anywhere.</string>
+    <!-- %1$s is a size, such as "50 MB". -->
+    <string name="demo_backup_note">In the demo, backup copies only your newest photos and videos, up to %1$s in all, and keeps them on this phone. With your own server it uploads all of them to your computer.</string>
+    <string name="demo_backup_mobile_hint">The demo uses no network.</string>
+    <!-- %1$s is the name of the demo, %2$s the size and the date of the file. -->
+    <string name="viewer_facts_from">%1$s · %2$s</string>
     <string name="paste_title">Paste the pairing link</string>
     <string name="paste_label">Link</string>
     <string name="paste_wrong">That is not a Larder link.</string>

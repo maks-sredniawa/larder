@@ -24,7 +24,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 import okio.BufferedSink
-import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
@@ -86,7 +85,7 @@ class ServerApi(
     serverKeyHash: String,
     identity: PhoneIdentity,
     private val patience: Patience = Patience(),
-) {
+) : OpenServer {
     private val client =
         OkHttpClient
             .Builder()
@@ -127,18 +126,19 @@ class ServerApi(
             }
         }
 
-    suspend fun status(): ServerStatus = call({ url("v1", "server") }) { json.decodeFromString(it.body.string()) }
+    override suspend fun status(): ServerStatus =
+        call({ url("v1", "server") }) { json.decodeFromString(it.body.string()) }
 
-    suspend fun list(folder: List<String>): List<RemoteEntry> =
+    override suspend fun list(folder: List<String>): List<RemoteEntry> =
         call({ url("v1", "folders", *folder.toTypedArray().ifEmpty { arrayOf("") }) }) {
             json.decodeFromString<Listing>(it.body.string()).entries
         }
 
-    suspend fun makeFolder(path: List<String>): Unit =
+    override suspend fun makeFolder(path: List<String>): Unit =
         call({ url("v1", "folders", *path.toTypedArray()).post(ByteArray(0).toRequestBody()) }) { }
 
     /** Carries on where it stopped when the address goes away and the server answers at another. */
-    suspend fun download(
+    override suspend fun download(
         path: List<String>,
         destination: OutputStream,
         onProgress: (done: Long, total: Long) -> Unit,
@@ -186,7 +186,7 @@ class ServerApi(
     }
 
     /** The file from byte [from] on. After a failed read, open it again from there: another address may answer. */
-    suspend fun open(
+    override suspend fun open(
         path: List<String>,
         from: Long,
     ): RemoteStream =
@@ -211,7 +211,7 @@ class ServerApi(
      * Carries on from what the server kept when the connection goes away, for as long as each try gets further.
      * [id] names this upload to the server, and [begun] says that an earlier call with it may have sent something.
      */
-    suspend fun upload(
+    override suspend fun upload(
         id: String,
         path: List<String>,
         size: Long,
@@ -295,11 +295,11 @@ class ServerApi(
     }
 
     /** Lets the server delete what it kept of an upload that will not carry on. */
-    suspend fun forgetUpload(id: String): Unit = call({ url("v1", "uploads", id).delete() }) { }
+    override suspend fun forgetUpload(id: String): Unit = call({ url("v1", "uploads", id).delete() }) { }
 
     suspend fun withdraw(): Unit = call({ url("v1", "pair").delete() }) { }
 
-    fun close() {
+    override fun close() {
         client.dispatcher.executorService.shutdown()
         client.connectionPool.evictAll()
     }
@@ -523,16 +523,15 @@ private data class Sent(
     val response: Response,
 )
 
-/** The rest of a file as the server sends it. Reading and closing use the network, so not on the main thread. */
 class RemoteStream internal constructor(
     private val response: Response,
     private val onLost: () -> Unit,
-) : Closeable {
-    val length = response.body.contentLength()
+) : FileStream {
+    override val length = response.body.contentLength()
 
     private val source = response.body.byteStream()
 
-    fun read(
+    override fun read(
         buffer: ByteArray,
         offset: Int,
         length: Int,

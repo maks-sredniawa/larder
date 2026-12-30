@@ -19,6 +19,8 @@ data class PairServer(
     val askFirst: Boolean = false,
 ) : NavKey
 
+@Serializable data object PairFromDemo : NavKey
+
 @Serializable
 data class ServerDetails(
     val serverId: String,

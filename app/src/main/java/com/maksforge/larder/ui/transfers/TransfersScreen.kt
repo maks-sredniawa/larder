@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
 import com.maksforge.larder.backup.BackupState
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.transfer.CreateFile
 import com.maksforge.larder.transfer.Progress
@@ -61,6 +62,7 @@ import com.maksforge.larder.ui.common.SectionHeader
 import com.maksforge.larder.ui.common.Tile
 import com.maksforge.larder.ui.common.sizeText
 import com.maksforge.larder.ui.common.startActivitySafely
+import com.maksforge.larder.ui.demo.DemoNote
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,6 +120,7 @@ fun TransfersScreen(
         }
 
         LazyColumn(Modifier.padding(insets)) {
+            if (servers.any { it.isDemo }) item("demo") { DemoNote(stringResource(R.string.demo_upload_note)) }
             if (shownBackup != null) {
                 item("backup") { BackupRow(shownBackup, names[shownBackup.setup.serverId].orEmpty(), onOpenBackup) }
             }

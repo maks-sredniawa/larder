@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +54,7 @@ import com.maksforge.larder.server.PairingLink
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.common.LinkRow
 import com.maksforge.larder.ui.common.LinkTarget
+import com.maksforge.larder.ui.common.SectionHeader
 import com.maksforge.larder.ui.common.announcedWhen
 import com.maksforge.larder.ui.common.startActivitySafely
 import com.maksforge.larder.ui.support.SupportConfig
@@ -172,6 +175,8 @@ private fun PasteDialog(
 @Composable
 fun FirstRun(
     entry: PairingEntry,
+    /** Null where the demo is not offered. */
+    onDemo: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -222,15 +227,36 @@ fun FirstRun(
                 Text(stringResource(R.string.first_paste))
             }
         }
+        SectionHeader(stringResource(R.string.first_no_server))
+        if (onDemo != null) TryDemo(onDemo)
         LinkRow(
-            title = stringResource(R.string.first_no_server),
-            subtitle = stringResource(R.string.first_get_server),
+            title = stringResource(R.string.first_setup),
+            subtitle = stringResource(R.string.first_setup_hint),
             target = LinkTarget.Outside,
             onClick = { context.startActivitySafely(Intent(Intent.ACTION_VIEW, SupportConfig.SETUP_URL.toUri())) },
-            modifier = Modifier.padding(top = Spacing.section),
         )
     }
 }
+
+@Composable
+private fun TryDemo(onDemo: () -> Unit) =
+    Column(Modifier.padding(horizontal = Spacing.base)) {
+        var starting by remember { mutableStateOf(false) }
+        FilledTonalButton(
+            enabled = !starting,
+            onClick = {
+                starting = true
+                onDemo()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.first_demo)) }
+        Text(
+            stringResource(R.string.first_demo_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = Spacing.tight),
+        )
+    }
 
 @Composable
 private fun Step(

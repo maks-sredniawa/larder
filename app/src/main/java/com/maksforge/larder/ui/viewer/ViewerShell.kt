@@ -97,6 +97,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.maksforge.larder.R
+import com.maksforge.larder.demo.DEMO_ID
 import com.maksforge.larder.media.MediaKind
 import com.maksforge.larder.media.Trouble
 import com.maksforge.larder.media.mediaKind
@@ -269,7 +270,7 @@ internal fun ViewerShell(
     }
     if (sheet) {
         FileSheet(
-            file = file.entry,
+            file = file,
             onDismiss = { sheet = false },
             onDownload = {
                 sheet = false
@@ -321,8 +322,10 @@ private fun ViewerTopBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
+                val facts = LocalContext.current.factsText(file.entry)
+                val demo = stringResource(R.string.demo_name)
                 Text(
-                    LocalContext.current.factsText(file.entry),
+                    if (file.serverId == DEMO_ID) stringResource(R.string.viewer_facts_from, demo, facts) else facts,
                     style = type.bodySmall,
                     color = colors.onSurfaceVariant,
                     maxLines = 2,
@@ -544,7 +547,7 @@ private fun PaneFor(
                 colors.onSecondaryContainer,
                 title,
                 stringResource(R.string.viewer_other_app),
-            ) { DownloadOffer(file.entry.size, onDownload, alignment = Alignment.CenterHorizontally) }
+            ) { DownloadOffer(file, onDownload, alignment = Alignment.CenterHorizontally) }
         is Trouble.Other ->
             ProblemPane(
                 icon,
