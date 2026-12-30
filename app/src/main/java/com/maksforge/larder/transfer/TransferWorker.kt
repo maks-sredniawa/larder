@@ -26,6 +26,7 @@ import com.maksforge.larder.MainActivity
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
 import com.maksforge.larder.demo.DEMO_ID
+import com.maksforge.larder.work.endLateNotification
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -42,7 +43,14 @@ class TransferWorker(
     private val runner = (context.applicationContext as MainApplication).container.transfers
     private val isRetry = RETRY in tags
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result =
+        try {
+            drain()
+        } finally {
+            applicationContext.endLateNotification(NOTIFICATION_ID)
+        }
+
+    private suspend fun drain(): Result {
         if (isRetry && runner.transfers.first().none { it.isPending }) return Result.success()
         showHeldUp(applicationContext, emptyList())
         var inForeground = (!isRetry || mayEnterForeground()) && enterForeground()

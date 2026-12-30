@@ -1,7 +1,9 @@
 package com.maksforge.larder.work
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.getSystemService
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
@@ -23,6 +25,14 @@ suspend fun Context.endLeftoverForeground(caller: UUID? = null) {
             .getWorkInfosFlow(WorkQuery.fromStates(WorkInfo.State.RUNNING))
             .first()
     if (running.none { it.id != caller }) stopService(Intent().setClassName(this, SERVICE))
+}
+
+/**
+ * A worker's last update can arrive just after WorkManager took its notification away, and would then stay. Android
+ * ignores this while a foreground service still shows the notification.
+ */
+fun Context.endLateNotification(id: Int) {
+    getSystemService<NotificationManager>()?.cancel(id)
 }
 
 /** Android may bring the service back a while after the process. */

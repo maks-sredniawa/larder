@@ -20,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.demo.DEMO_ID
+import com.maksforge.larder.work.endLateNotification
 import com.maksforge.larder.work.endLeftoverForeground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -48,6 +49,8 @@ class BackupWorker(
         } catch (e: CancellationException) {
             container.applicationScope.launch { startAfreshIfCut() }
             throw e
+        } finally {
+            applicationContext.endLateNotification(BackupNotifications.RUNNING_ID)
         }
 
     /**
