@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -557,6 +558,8 @@ private fun OlderSheet(
     )
 }
 
+private const val FITS_KEYBOARD_DP = 480
+
 @Composable
 private fun FolderDialog(
     folder: String,
@@ -568,11 +571,13 @@ private fun FolderDialog(
     }
     val wanted = PhotoBackup.folderNamed(path.text)
     val bad = wanted == null && path.text.isNotBlank()
+    val reserved = path.text.split('/').any { it.trim().startsWith(PhotoBackup.RESERVED, ignoreCase = true) }
 
-    // Kept above the keyboard, or it covers the buttons.
+    // Kept above the keyboard, or it covers the buttons. A phone on its side has no room for both, and there the field stays.
+    val fitsBoth = LocalConfiguration.current.screenHeightDp >= FITS_KEYBOARD_DP
     AlertDialog(
-        modifier = Modifier.imePadding(),
-        properties = DialogProperties(decorFitsSystemWindows = false),
+        modifier = if (fitsBoth) Modifier.imePadding() else Modifier,
+        properties = DialogProperties(decorFitsSystemWindows = !fitsBoth),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_change_folder)) },
         text = {
@@ -592,7 +597,7 @@ private fun FolderDialog(
                         Text(
                             when {
                                 !bad -> stringResource(R.string.backup_folder_slash)
-                                PhotoBackup.RESERVED in path.text.lowercase() ->
+                                reserved ->
                                     stringResource(R.string.backup_folder_reserved, PhotoBackup.RESERVED)
                                 else -> stringResource(R.string.backup_folder_bad)
                             },
