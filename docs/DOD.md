@@ -59,7 +59,7 @@ work by reading this file alone.
       page. Replace `description` in `docs/_config.yml` too: it is the tagline under the app's name.
 - [x] **Write the privacy policy** and confirm `maksforge.com/<repo>/privacy-policy`
       serves it. Play requires a *hosted* URL, and an offline app has no server of its own.
-- [ ] **Answer the Console's App content pages and write [`play-app-content.md`](play-app-content.md)
+- [x] **Answer the Console's App content pages and write [`play-app-content.md`](play-app-content.md)
       in the same sitting** — the reasons are in front of you then and gone a week later. It moves in
       the same commit as the privacy policy, every time. Re-read *Target audience* after the content
       rating is submitted.
