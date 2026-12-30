@@ -52,6 +52,10 @@ class PhotoBackupViewModel(
 
     /** Set while the user is asked whether to back these up too. */
     val asking: StateFlow<OlderPhotos?> = _asking.asStateFlow()
+    private val _justTurnedOn = MutableStateFlow(false)
+
+    /** The moment to ask for notifications. */
+    val justTurnedOn: StateFlow<Boolean> = _justTurnedOn.asStateFlow()
 
     val state: StateFlow<PhotoBackupUiState?> =
         combine(
@@ -97,10 +101,18 @@ class PhotoBackupViewModel(
             albums.value = if (library.access() == LibraryAccess.None) emptyList() else library.albums()
         }
 
-    /** False when nothing is there to ask about. */
-    suspend fun asks(): Boolean {
-        _asking.value = state.value?.server?.let { backup.olderFor(it) }
-        return _asking.value != null
+    /** Once the photos may be seen: asks about the older ones, or switches on when there are none. */
+    fun askOrTurnOn() {
+        val server = state.value?.server ?: return
+        viewModelScope.launch {
+            val older = backup.olderFor(server)
+            // With only some photos allowed there may be more that it cannot ask about.
+            if (older == null) turnOn(onlyNew = library.access() == LibraryAccess.Selected) else _asking.value = older
+        }
+    }
+
+    fun askedForNotifications() {
+        _justTurnedOn.value = false
     }
 
     fun stopAsking() {
@@ -110,6 +122,7 @@ class PhotoBackupViewModel(
     fun turnOn(onlyNew: Boolean) {
         val server = state.value?.server ?: return
         stopAsking()
+        _justTurnedOn.value = true
         outlivingTheScreen {
             backup.turnOn(server, onlyNew && !server.isDemo)
             picked.value = null

@@ -165,7 +165,19 @@ class PhotoBackupTest {
         album: String = "camera",
         size: Int = content.length,
         added: String = at,
-    ) = library.add(name, Instant.parse(at).toEpochMilli(), content, album, size, Instant.parse(added).epochSecond)
+        modified: String = at,
+    ) = library.add(
+        Photo(
+            "",
+            name,
+            size.toLong(),
+            Instant.parse(modified).epochSecond,
+            Instant.parse(at).toEpochMilli(),
+            Instant.parse(added).epochSecond,
+        ),
+        content,
+        album,
+    )
 
     private fun on(server: String = "s") = runBlocking { backup.turnOn(paired(server)) }
 
@@ -508,6 +520,42 @@ class PhotoBackupTest {
     }
 
     @Test
+    fun `an old photo saved over its own file counts as new`() {
+        val taken = "2026-07-01T10:00:00Z"
+        at("2026-07-02T10:00:00Z")
+        runBlocking { backup.turnOn(paired("s"), onlyNew = true) }
+        photo("edited.jpg", taken, added = taken, modified = "2026-07-03T10:00:00Z")
+        run()
+        assertEquals(listOf("$july/edited.jpg"), uploads)
+    }
+
+    @Test
+    fun `taking older photos in again keeps the part of one that was cut off`() =
+        runBlocking {
+            on()
+            backup.book.update { it.copy(since = 5, begun = "part") }
+            backup.setOlder(true)
+            assertEquals("part", setup().begun)
+            assertEquals(emptyList<String>(), abandoned)
+        }
+
+    @Test
+    fun `a photo stored without the phone hearing so does not go up again into another folder`() {
+        val photo = photo("a.jpg", "2026-07-01T10:00:00Z")
+        on()
+        run()
+        list.delete()
+        runBlocking {
+            val month = july.split('/')
+            backup.book.update { it.copy(begun = PhotoBackup.uploadId(photo), begunIn = month) }
+            backup.setFolder(paired("s"), listOf("New"))
+        }
+        run()
+        assertEquals(listOf("$july/a.jpg"), uploads)
+        assertEquals(BackupState.Done, status().state)
+    }
+
+    @Test
     fun `older photos can be left out later, and taken in again`() {
         photo("old.jpg", "2026-07-01T10:00:00Z")
         on()
@@ -619,14 +667,11 @@ class PhotoBackupTest {
         var access = LibraryAccess.Full
 
         fun add(
-            name: String,
-            taken: Long,
+            unnumbered: Photo,
             content: String,
             album: String,
-            size: Int,
-            added: Long,
         ): Photo {
-            val photo = Photo("photo-${photos.size}", name, size.toLong(), taken / 1000, taken, added)
+            val photo = unnumbered.copy(uri = "photo-${photos.size}")
             photos += album to photo
             contents[photo.uri] = content
             return photo
