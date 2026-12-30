@@ -40,7 +40,7 @@ Billing, and it unlocks nothing.**
   everywhere outside Poland.
 - **The wording is "tip the developer"**, never "donate" or "support the project": it is a payment to
   a person, and it buys nothing.
-- **`INTERNET` stays out.** The billing library depends on Google's `datatransport`, which merges
+- **`INTERNET` stays out** (in the template; Larder needs it, see the amendment at the end). The billing library depends on Google's `datatransport`, which merges
   `INTERNET` for its own logging. The manifest removes it with `tools:node="remove"`, and
   `scripts/aab-permissions.py` keeps it forbidden. Billing never needed it: a purchase is IPC to the
   Play Store app, which does the networking in its own process.
@@ -71,3 +71,10 @@ Billing, and it unlocks nothing.**
 - **One more dependency and one more permission**: the billing library, `lifecycle-process`, and
   `BILLING` in the artifact. The licences screen links Google's terms for the Play services artifacts
   billing brings in; their text is not ours to ship.
+
+## Amendment, 2026-12-30: the logs stay on the phone
+
+Larder declares `INTERNET` for its servers, so the missing permission no longer stops the billing library's usage logging.
+Its only sender, `transport-backend-cct`, is excluded from the build instead: the library then skips every log, and a purchase does
+not need it. `scripts/aab-permissions.py` refuses an artifact that carries any `backend:` entry. Darts Scorer ships the same
+exclusion.

@@ -30,7 +30,7 @@ Read at **versionCode _, versionName _** by `publish-play.yml`'s verify step on 
 | `READ_MEDIA_VISUAL_USER_SELECTED` | ours | tells "selected photos" from full access on Android 14+ | none of its own |
 | `READ_EXTERNAL_STORAGE` (up to Android 12) | ours | the same on older phones | none of its own |
 | `ACCESS_MEDIA_LOCATION` | ours | the backup uploads the original, place included | Data safety; the privacy policy names it |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ours, through WorkManager | uploads, downloads and photo backup that outlive the screen | **a declaration with a video**, below |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | ours, through WorkManager | uploads, downloads and photo backup that outlive the screen | **a declaration with a video**, below; the Console asks once a bundle is uploaded |
 | `ACCESS_NETWORK_STATE` | ours, WorkManager, billing | warns before a large download, video or upload shared from another app on mobile data | none |
 | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` | WorkManager | picks up a transfer after a restart | none |
 | `com.android.vending.BILLING` | Play Billing Library | the tip (ADR-0007) | the listing shows *Contains in-app purchases* |
@@ -43,14 +43,14 @@ Read at **versionCode _, versionName _** by `publish-play.yml`'s verify step on 
 
 ## Ads
 
-**No.** Answered _<date>_.
+**No.** Answered 2026-12-30.
 
 Would change: any ad SDK, ever. `AD_ID` absent from the artifact is the check that would catch one
 arriving through a dependency.
 
 ## App access
 
-**All functionality is available without special access.** Not entered in the Console yet. There is no account. The app
+**All functionality is available without special access.** Answered 2026-12-30: *No*, no part of the app is restricted. There is no account. The app
 is for the user's own server, and the demo (ADR-0011) shows all of it without one. Text for the reviewer's instructions:
 
 ```text
@@ -60,7 +60,7 @@ Photo backup: tap Settings, then Photo backup, and turn on "Back up photos and v
 
 ## Content rating
 
-**The IARC questionnaire.** Answered _<date>_, category _<category>_, rating contact
+**The IARC questionnaire.** Answered 2026-12-30, category *All other app types*, rating contact
 `larder.support@maksforge.com` — the listing's address, so there is one address to keep alive, not two. Every
 question answered No gives Everyone (ESRB) and PEGI 3.
 
@@ -75,6 +75,14 @@ at PEGI 3, ESRB Everyone, USK 0 and 3+ elsewhere, with an *In-app purchases* not
 ClassInd at 14+**, which it gives any app selling digital goods. Expect the same, and decide before
 submitting that a tip is worth it; deleting the tip is the only answer that keeps Brazil at L.
 
+**Result, 2026-12-30:** PEGI 3, ESRB Everyone, USK all ages, IARC 3+, Google Play 3+ and ClassInd 14+, each with *In-app
+purchases*. Every question was No except *purchase digital goods* (Yes), with its loot-box follow-up No. Two were read up on:
+
+- *Interact or exchange content with other users*: **No**. The app opens one folder on the owner's computer. It has no users, no
+  names and no way to find or reach anyone. Two phones the owner paired see the same folder, as they would a shared drive.
+- *Content that isn't part of the initial download*: **No**. The help page (answer 11070055): "content which users import into the
+  app themselves would not be considered featured or promoted".
+
 In the Console the questionnaire shows one section at a time, and *Next* stays disabled until
 *Save* has been pressed. With managed publishing off, saving the summary sends it for review at once.
 
@@ -85,7 +93,7 @@ Play's surface rather than the app's.
 
 ## Target audience and content
 
-**18 and over** _(or your answer)_. Answered _<date>_.
+**18 and over.** Answered 2026-12-30. The box that keeps minors from finding the app is not ticked.
 
 Would change: lowering it. Any age band under 18 brings in the Families policy and its design and
 SDK requirements.
@@ -96,7 +104,7 @@ higher"* before any rating existed.
 
 ## Government, financial and health features
 
-**No to all three** _(or your answer)_. Answered _<date>_.
+**No to all three.** Answered 2026-12-30.
 
 Health is the one to guard, for an app anywhere near wellbeing. **Keep health claims out of the
 listing, the site and the tags** — Play's enforcement has treated a linked page as part of the
@@ -104,27 +112,39 @@ listing. Would change: copy or a tag that sells the app as good for you.
 
 ## Data safety
 
-**Not answered yet.** The facts to answer from:
+**No data collected. No data shared.** Answered 2026-12-30, before the first upload: *Does your app collect or share any of the
+required user data types?* **No**, which skips every later step.
 
-- The developer receives nothing. Files go from the phone to a server the user runs and paired by hand.
-- Play's "collect" means *transmitting data off the device*, whoever receives it, so an upload has to be
-  weighed against the form's exemptions (user-initiated transfer, and data only the sender and the recipient
-  can read) in their wording on the day. Do not carry over an offline app's "No data collected".
-- Without photo backup, the app reads only the photos and files the user picks, or shares to Larder from another app.
-- Photo backup is off by default. Switched on, it uploads every photo and video in the chosen albums by itself, with the
-  place in them, to the server the user picked. That is not a transfer the user starts one by one, so weigh it as
-  photos, videos and location on its own.
-- A shared file is
-  uploaded only after the user taps Upload.
-- A shared file is first copied into the app's private storage, because Android lets the app read the original
-  only for a moment. The copy is deleted once it is uploaded or the user cancels the upload.
-- The billing library sends usage logs of its own to Google, now that `INTERNET` is present.
-- A tip and a support mail collect nothing: Play takes the payment, and the user's mail app sends the mail.
+Play's definitions, from its help page (support.google.com, answer 10787469), read that day:
+
+> "'Collect' means transmitting data from your app off a user's device."
+>
+> "**End-to-end encryption:** User data that is sent off-device, but that is unreadable by you or anyone other than the sender
+> and recipient as a result of end-to-end encryption does **not** need to be disclosed." Under it: "The encrypted data must
+> not be readable by any intermediary entity, including the developer, and only sender and recipient may have necessary
+> keys."
+
+One fact per route data could take:
+
+1. **Files, photos, videos and the location in them go only to the user's own computer, end to end encrypted.** The phone and
+   the server pin each other's key (ADR-0008), so a router, a VPN or the developer in between can read nothing, and a proxy that
+   opens the encryption is refused. The recipient is a computer the user runs and approved by hand. This holds for a
+   transfer the user starts and for photo backup, which uploads by itself. **The encryption carries this answer.**
+2. **The billing library's logs do not leave** (ADR-0007, amendment). Its only sender is excluded from the build, and
+   `aab-permissions.py` refuses an artifact that has one.
+3. **A tip** is paid in Play's own sheet, and the app never sees the payment. The page's FAQ exempts that. The purchase token goes
+   straight back to Play and is not kept.
+4. **A support mail** is a draft handed to the user's own mail app.
+5. **Android's backup** carries the settings to the user's own Google Drive, never servers, keys, transfers or photo backup.
+6. **The demo** uses no network.
+
+Would change it: a relay or a server of ours, a connection without the pinned keys, a `datatransport` backend in the artifact,
+crash reports or analytics, or a tip history.
 
 ## Advertising ID
 
 **No.** The artifact carries no `com.google.android.gms.permission.AD_ID`, and `aab-permissions.py`
-forbids it. Answered _<date>_.
+forbids it. Answered 2026-12-30.
 
 ## Foreground service permissions
 
@@ -150,9 +170,11 @@ Would change: deleting photo backup, which deletes the permissions with it.
 
 ## Store settings (not App content, recorded here because it is asked for the same reason)
 
-- **Category:** _<category>_, and why not the obvious neighbour.
-- **Tags:** _<tags>_.
-- **Contact email:** `larder.support@maksforge.com`, public on the listing and the same address
+- **Category:** *Productivity*, set 2026-12-30: where Drive, Dropbox and Nextcloud are. Not *Tools*, which is utilities for the
+  phone itself.
+- **Tags:** none.
+- **Contact email:** `larder.support@maksforge.com`, set 2026-12-30 with the website `maksforge.com/larder/`,
+  public on the listing and the same address
   `ui/support/SupportConfig.kt` compiles in. The Console field changes without a release; the app's copy needs
   one.
 - **Privacy policy:** `https://maksforge.com/larder/privacy-policy`, served from `docs/` by
