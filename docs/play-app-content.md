@@ -164,7 +164,7 @@ the service only once the app has been opened. In the background it runs as ordi
 
 ## Photo and video permissions
 
-**Answered 2026-12-30**, sent for review with 0.2.0. Play allows `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` only where broad access is part of the app's
+**Answered 2026-12-30**, and sent with 0.2.0, which Google approved the same day. Play allows `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO` only where broad access is part of the app's
 core purpose and the photo picker cannot do the job. The answers, word for word:
 
 ```text

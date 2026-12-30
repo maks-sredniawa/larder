@@ -77,18 +77,18 @@ work by reading this file alone.
       item** the day you create it: when it lapses the release PR simply stops appearing.
 - [x] **Set the five Play secrets and create the service account.** Invited and active on 2026-12-30. The first upload it
       makes is 0.2.1's; 0.2.0 went up by hand.
-- [ ] **Run the closed test.** 0.2.0 was sent for review on 2026-12-30, on the Alpha track with both tester groups. The 14 days
-      count once it is approved and 12 testers have joined. A new personal developer account reaches production only after a
-      closed test — at the time of writing 12 testers opted in for 14 continuous days, then an access
-      application. Recruit the testers before the build is ready, not after; `publish-play-closed.yml`
-      moves each build to them. A tester-swap community, where developers test each other's closed
+- [ ] **Run the closed test.** Google approved 0.2.0 on 2026-12-30, and it has been live on the Alpha track since that day, open
+      to both tester groups. The 14 days start once 12 testers have opted in (0 so far). A new personal
+      developer account reaches production only after a closed test — at the time of writing 12 testers
+      opted in for 14 continuous days, then an access application. Recruit the
+      testers before the build is ready, not after; `publish-play-closed.yml` moves each build to them. A tester-swap community, where developers test each other's closed
       tests, filled the apps built from this template within days. Testers: internal is the email
       list `only-me-Tester`, every closed test the groups `testers-community@googlegroups.com` and
       `maks-forge-testers@googlegroups.com` — never a per-app group or list. **The first closed release of a never-published app is made in
       the Console**; the workflow takes over after its approval ([`RELEASING.md`](RELEASING.md)).
 - [x] **Decide the `applicationId` deliberately.** `com.maksforge.larder`, fixed by the Play entry.
 
-## The tip — open until a real purchase is consumed
+## The tip — open until the debug build is checked
 
 ADR-0007. The code is in; these are the parts only Play and a phone can prove. The steps are
 *Selling the tip* in [`RELEASING.md`](RELEASING.md).
@@ -107,7 +107,7 @@ Console matches. A new permission, foreground service or data type is a Console 
 *Publishing overview* for *Send for review* with the upload that needs it. Empty most of the time.
 
 - [x] **Photo and video permissions**, and photo backup in the foreground service and Data safety answers (ADR-0010,
-      [`play-app-content.md`](play-app-content.md)). Sent with 0.2.0 on 2026-12-30.
+      [`play-app-content.md`](play-app-content.md)). Sent with 0.2.0, which Google approved on 2026-12-30.
 
 ## After the closed test
 

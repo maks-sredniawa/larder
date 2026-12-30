@@ -32,7 +32,8 @@ newest release named **Larder server** on the
 
 ### Linux
 
-Put it where your own programs live, and let it run:
+Put it where your own programs live, and let it run. On a computer with an ARM chip, such as a Raspberry Pi, write `arm64` instead
+of `amd64` in both places:
 
 ```bash
 install -D ~/Downloads/larder-linux-amd64 ~/.local/bin/larder && rm ~/Downloads/larder-linux-amd64

@@ -348,8 +348,8 @@ the production workflow, never runs `bundleRelease` and never materialises the u
 time of writing, at least 12 testers opted in for 14 continuous days, then an access application in
 the Console. The window is measured on testers being opted in, which is what shapes this workflow.
 
-**Every closed test's testers are the Google Group `testers-community@googlegroups.com`** (owner's
-rule, 2026-10-31) — never a per-app group or email list.
+**Every closed test's testers are two Google Groups, `testers-community@googlegroups.com` and
+`maks-forge-testers@googlegroups.com`** (owner's rule) — never a per-app group or email list.
 
 | Input | Default | What it does |
 | --- | --- | --- |
@@ -525,10 +525,12 @@ something:
 3. **Prices: set Poland by hand.** Bulk pricing treats the amount you type as excluding VAT, so 5 PLN
    comes out as 6.19 in Poland. Set the base price, let Play convert the rest, then override Poland to
    exactly 5.00 / 10.00 / 20.00 / 50.00.
-4. **One real purchase on the phone, as a licence tester**, from the internal-testing install: the
-   Support section shows Play's prices, Play's sheet opens, and *Thank you. It means a lot.* appears.
-   That line is only shown after a successful consume, so it is the proof the consume works. Play
-   refuses adb-injected taps on its own Buy and Update buttons — a person taps those.
+4. **No test purchase is owed per app.** The MaksForge apps share the tip code, and it was proven once
+   for all of them. To test it anyway, for example after changing that code, buy as a licence tester from
+   the internal-testing install: the Support section shows Play's prices, Play's sheet opens, and *Thank
+   you. It means a lot.* appears. That line is only shown after a successful consume, so it is the proof
+   the consume works. Play refuses adb-injected taps on its own Buy and Update buttons — a person taps
+   those.
 5. **Re-submit the content rating** with *digital purchases* Yes, before the build reaches production
    (`play-app-content.md` — expect Brazil at 14+).
 6. After production: one real tip from an account that is **not** a licence tester, seen in *Order
