@@ -104,7 +104,7 @@ app/src/main/java/<namespace>/
   ui/support/  Help and feedback, Credits and Settings' About rows — shared by every app. Only
                SupportConfig.kt is this app's; the rest, and each strings.xml's shared:support block,
                arrive from android-starter's scripts/sync-support.py, so change them there
-  work/        the notification and photo library permission asks
+  work/        the notification and photo library permission asks, and ending a notification that outlived its work
 
 server/           the Go server, its CLI and its tests (server/README.md)
 scripts/          the Python toolchain. project.py is the one place the app's identity lives

@@ -307,6 +307,16 @@ class PhotoBackupTest {
     }
 
     @Test
+    fun `one photo the server always refuses does not pass for a server that stores nothing`() {
+        photo("a.jpg", "2026-07-01T10:00:00Z")
+        photo("bad.jpg", "2026-07-02T10:00:00Z")
+        refuse = { if ("bad" in it) refusal(400, "bad-path") else null }
+        on()
+        repeat(2) { assertEquals(null, run()) }
+        assertEquals(BackupState.SomeLeftOut, status().state)
+    }
+
+    @Test
     fun `an answer that makes no sense ends the pass too`() {
         photo("a.jpg", "2026-07-01T10:00:00Z")
         refuse = { response(201, "hello") }

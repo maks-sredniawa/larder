@@ -57,8 +57,8 @@ photo and video permissions declaration; the listing's notes; `scripts/aab-permi
 
 - In the background Android gives a pass about ten minutes at a time, so a first backup of many gigabytes takes days
   unless Larder is left open. The screen says so.
-- A server out of reach is tried again after 30 minutes, then an hour and so on, up to Android's limit of five hours. A
-  new photo, a return of the network or opening Larder tries at once.
+- A server out of reach is tried again after 30 minutes, then an hour and so on, up to Android's limit of five hours. A start
+  of the app's process, a new photo, a return of the network or opening Larder tries at once.
 - The bar counts photos, not bytes, so one long video at the end stands at 96% for a while.
 - An edited photo is uploaded as a second file, since nothing here may replace the first.
 - Vendor phones that stop background work are read on the owner's Xiaomi, not on an emulator.

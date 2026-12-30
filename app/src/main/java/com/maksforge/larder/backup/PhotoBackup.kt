@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,7 +47,7 @@ class PhotoBackup(
     private val connect: suspend (serverId: String) -> ServerApi?,
     private val transfersRunning: () -> Boolean,
     private val abandon: (serverId: String, uploadId: String) -> Unit,
-    network: Flow<NetworkKind>,
+    private val network: Flow<NetworkKind>,
     private val schedule: suspend () -> Unit,
     private val unschedule: () -> Unit,
     private val nudge: suspend () -> Unit,
@@ -120,6 +121,7 @@ class PhotoBackup(
     suspend fun askWaitedFor() {
         val setup = book.now()
         if (!setup.on || setup.trouble != BackupTrouble.LostServer || isRunning) return
+        if (!setup.onMobileData && network.first() != NetworkKind.Unmetered) return
         try {
             connect(setup.serverId)?.status() ?: return
         } catch (e: ServerRefusal) {
@@ -225,14 +227,13 @@ class PhotoBackup(
         val api = connect(started.serverId) ?: return BackupTrouble.Revoked
         val folders = Folders(api)
         var refusedInARow = 0
-        var stored = 0
         var refused = 0
         while (true) {
             val setup = book.now()
             if (!setup.on || setup.serverId != started.serverId) return null
             val photos = library.photos(setup.albums.orEmpty())
             val left = photos.filter { it !in had && it.key !in skipped }
-            if (left.isEmpty()) return BackupTrouble.Refused.takeIf { refused > 0 && stored == 0 }
+            if (left.isEmpty()) return BackupTrouble.Refused.takeIf { refused > 0 && photos.none { it in had } }
             // What was cut off goes first: the server keeps its part for only so long.
             val next = left.sortedByDescending { uploadId(it) == setup.begun }.take(LOOK_AGAIN_AFTER)
             for ((index, photo) in next.withIndex()) {
@@ -245,7 +246,6 @@ class PhotoBackup(
                     upload(api, folders, setup.folder, photo)
                     had.add(photo)
                     refusedInARow = 0
-                    stored++
                 } catch (e: PhoneFileException) {
                     skipped += photo.key
                 } catch (e: ServerRefusal) {
