@@ -1,0 +1,505 @@
+package com.maksforge.larder.ui.backup
+
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.maksforge.larder.MainApplication
+import com.maksforge.larder.R
+import com.maksforge.larder.backup.BackupState
+import com.maksforge.larder.backup.BackupStatus
+import com.maksforge.larder.backup.LibraryAccess
+import com.maksforge.larder.server.PairedServer
+import com.maksforge.larder.theme.Spacing
+import com.maksforge.larder.transfer.Progress
+import com.maksforge.larder.transfer.percent
+import com.maksforge.larder.ui.appViewModelExtras
+import com.maksforge.larder.ui.common.DetailScaffold
+import com.maksforge.larder.ui.common.EntryRow
+import com.maksforge.larder.ui.common.FactRow
+import com.maksforge.larder.ui.common.LinkRow
+import com.maksforge.larder.ui.common.LinkTarget
+import com.maksforge.larder.ui.common.Mark
+import com.maksforge.larder.ui.common.NewsPlace
+import com.maksforge.larder.ui.common.SectionHeader
+import com.maksforge.larder.ui.common.ServerChoice
+import com.maksforge.larder.ui.common.StatusMark
+import com.maksforge.larder.ui.common.SwitchRow
+import com.maksforge.larder.ui.common.Tile
+import com.maksforge.larder.ui.common.WarningBanner
+import com.maksforge.larder.ui.common.announcedWhen
+import com.maksforge.larder.ui.common.dateText
+import com.maksforge.larder.ui.files.rememberPairingEntry
+import com.maksforge.larder.work.NotificationPermissionOutcome
+import com.maksforge.larder.work.PhotoLibraryOutcome
+import com.maksforge.larder.work.notificationsAllowed
+import com.maksforge.larder.work.openAppNotificationSettings
+import com.maksforge.larder.work.openAppSettings
+import com.maksforge.larder.work.openAutostartSettings
+import com.maksforge.larder.work.rememberNotificationPermissionAsk
+import com.maksforge.larder.work.rememberPhotoLibraryAsk
+
+@Composable
+fun PhotoBackupScreen(
+    onBack: () -> Unit,
+    onOpenAlbums: () -> Unit,
+    onPair: (String) -> Unit,
+    viewModel: PhotoBackupViewModel = viewModel(factory = PhotoBackupViewModel.Factory, extras = appViewModelExtras()),
+) {
+    val context = LocalContext.current
+    val library = (context.applicationContext as MainApplication).container.photoLibrary
+    val shown by viewModel.state.collectAsStateWithLifecycle()
+    val pairing = rememberPairingEntry(onPair)
+    var notified by remember { mutableStateOf(context.notificationsAllowed()) }
+    var notificationsSpent by rememberSaveable { mutableStateOf(false) }
+    var librarySpent by rememberSaveable { mutableStateOf(false) }
+    var wantsOn by rememberSaveable { mutableStateOf(false) }
+
+    val askNotifications =
+        rememberNotificationPermissionAsk {
+            notified = context.notificationsAllowed()
+            notificationsSpent = it == NotificationPermissionOutcome.PermanentlyDenied
+        }
+
+    fun allowed() {
+        wantsOn = false
+        librarySpent = false
+        viewModel.turnOn()
+        askNotifications()
+    }
+
+    val askLibrary =
+        rememberPhotoLibraryAsk { outcome ->
+            when (outcome) {
+                PhotoLibraryOutcome.Full, PhotoLibraryOutcome.Selected -> allowed()
+                PhotoLibraryOutcome.Denied -> wantsOn = false
+                PhotoLibraryOutcome.PermanentlyDenied -> librarySpent = true
+            }
+            viewModel.look()
+        }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.look()
+        notified = context.notificationsAllowed()
+        onPauseOrDispose { }
+    }
+    val hasServer = shown?.server != null
+    LifecycleResumeEffect(wantsOn, hasServer) {
+        if (wantsOn && librarySpent && hasServer && library.access() == LibraryAccess.Full) allowed()
+        onPauseOrDispose { }
+    }
+
+    DetailScaffold(title = stringResource(R.string.backup_title), onBack = onBack) { modifier ->
+        val state = shown ?: return@DetailScaffold
+        Column(modifier.verticalScroll(rememberScrollState())) {
+            SwitchRow(
+                title = stringResource(R.string.backup_switch),
+                subtitle = stringResource(R.string.backup_switch_hint),
+                checked = state.on,
+                enabled = state.server != null,
+                onChange = { on ->
+                    if (on) {
+                        wantsOn = true
+                        askLibrary()
+                    } else {
+                        wantsOn = false
+                        librarySpent = false
+                        viewModel.turnOff()
+                    }
+                },
+            )
+            if (state.on) {
+                val silent = !notified && !state.status.state.needsUser
+                NewsPlace(hasNews = state.status.state.needsUser || silent) {
+                    if (silent) {
+                        SilentBanner(notificationsSpent, askNotifications, context::openAppNotificationSettings)
+                    } else {
+                        TroubleBanner(
+                            state = state,
+                            spent = librarySpent,
+                            onAllow = askLibrary,
+                            onSettings = context::openAppSettings,
+                            onPair = pairing.scan,
+                            onRetry = viewModel::tryNow,
+                        )
+                    }
+                }
+                if (state.status.state.needsUser) {
+                    Counts(state.status)
+                } else {
+                    StatusCard(state, onRetry = viewModel::tryNow, onOpenAlbums = onOpenAlbums)
+                    CurrentPhoto(state.status)
+                }
+                if (state.status.state != BackupState.NoAccess && state.status.state != BackupState.Partial) {
+                    What(state, onOpenAlbums)
+                }
+                Where(state, viewModel::chooseServer)
+                WhenItRuns(state.status.setup.onMobileData, viewModel::setMobileData, context::openAutostartSettings)
+            } else {
+                NewsPlace(hasNews = librarySpent) {
+                    WarningBanner(
+                        stringResource(R.string.backup_denied_title),
+                        stringResource(R.string.backup_no_access_settings_body),
+                        stringResource(R.string.backup_open_settings),
+                        context::openAppSettings,
+                        container = MaterialTheme.colorScheme.tertiaryContainer,
+                        content = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
+                }
+                if (state.server == null) Note(stringResource(R.string.backup_no_server))
+                About()
+                if (state.server != null) Where(state, viewModel::chooseServer)
+            }
+            Spacer(Modifier.height(Spacing.section))
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) =
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
+    )
+
+@Composable
+private fun Card(
+    modifier: Modifier,
+    spacing: Arrangement.Vertical,
+    content: @Composable ColumnScope.() -> Unit,
+) = Surface(
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    shape = MaterialTheme.shapes.medium,
+    modifier = modifier.fillMaxWidth(),
+) { Column(Modifier.padding(Spacing.base), verticalArrangement = spacing, content = content) }
+
+@Composable
+private fun About() =
+    Card(
+        Modifier.padding(start = Spacing.base, end = Spacing.base, top = Spacing.tight),
+        Arrangement.spacedBy(Spacing.snug),
+    ) {
+        val lines =
+            listOf(
+                R.string.backup_about_start,
+                R.string.backup_about_wifi,
+                R.string.backup_about_keeps,
+                R.string.backup_about_ask,
+            )
+        for (line in lines) Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
+    }
+
+@Composable
+private fun SilentBanner(
+    spent: Boolean,
+    onAllow: () -> Unit,
+    onSettings: () -> Unit,
+) = WarningBanner(
+    stringResource(R.string.backup_silent_title),
+    stringResource(R.string.backup_silent_body),
+    stringResource(if (spent) R.string.backup_open_settings else R.string.backup_allow),
+    if (spent) onSettings else onAllow,
+    container = MaterialTheme.colorScheme.tertiaryContainer,
+    content = MaterialTheme.colorScheme.onTertiaryContainer,
+)
+
+@Composable
+private fun TroubleBanner(
+    state: PhotoBackupUiState,
+    spent: Boolean,
+    onAllow: () -> Unit,
+    onSettings: () -> Unit,
+    onPair: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val server = state.server?.name.orEmpty()
+    val title = state.status.state.title(server)
+    when (state.status.state) {
+        BackupState.NoAccess ->
+            if (spent) {
+                WarningBanner(
+                    title,
+                    stringResource(R.string.backup_no_access_settings_body),
+                    stringResource(R.string.backup_open_settings),
+                    onSettings,
+                )
+            } else {
+                WarningBanner(
+                    title,
+                    stringResource(R.string.backup_no_access_body),
+                    stringResource(R.string.backup_allow),
+                    onAllow,
+                )
+            }
+        BackupState.Partial ->
+            WarningBanner(
+                title,
+                stringResource(R.string.backup_partial_body),
+                stringResource(R.string.backup_open_settings),
+                onSettings,
+            )
+        BackupState.Revoked ->
+            WarningBanner(
+                title,
+                stringResource(R.string.revoked_body, server),
+                stringResource(R.string.revoked_pair),
+                onPair,
+            )
+        BackupState.OtherKey ->
+            WarningBanner(
+                title,
+                stringResource(R.string.revoked_other_body),
+                stringResource(R.string.revoked_pair),
+                onPair,
+            )
+        BackupState.ServerFull ->
+            WarningBanner(
+                title,
+                stringResource(R.string.backup_full_body),
+                stringResource(R.string.action_retry),
+                onRetry,
+            )
+        else -> Unit
+    }
+}
+
+@Composable
+private fun Counts(status: BackupStatus) {
+    if (status.total > 0) Note(stringResource(R.string.backup_progress, status.done, status.total))
+    if (status.setup.completedAt > 0) Note(lastDone(status))
+}
+
+@Composable
+private fun lastDone(status: BackupStatus) =
+    stringResource(R.string.backup_last_done, LocalContext.current.dateText(status.setup.completedAt))
+
+@Composable
+private fun StatusCard(
+    state: PhotoBackupUiState,
+    onRetry: () -> Unit,
+    onOpenAlbums: () -> Unit,
+) {
+    val status = state.status
+    val colors = MaterialTheme.colorScheme
+    val fine = status.state == BackupState.Running || status.state == BackupState.Done
+    val sentence =
+        when (status.state) {
+            BackupState.Running -> R.string.backup_running_hint
+            BackupState.NeedsWifi -> R.string.backup_wifi_body
+            BackupState.WaitsForServer -> R.string.backup_server_body
+            BackupState.Paused -> R.string.backup_paused_body
+            BackupState.Refused -> R.string.backup_refused_body
+            BackupState.NoAlbum -> R.string.backup_no_album_body
+            else -> null
+        }
+    Card(Modifier.padding(Spacing.base), Arrangement.spacedBy(Spacing.tight)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (fine) StatusMark(Mark.Dot, colors.primary) else StatusMark(Mark.Ring, colors.tertiary)
+            Text(
+                status.state.title(state.server?.name.orEmpty()),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.announcedWhen(true),
+            )
+        }
+        if (status.total > 0 && status.left > 0) {
+            LinearProgressIndicator(
+                progress = { status.done.toFloat() / status.total },
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+            )
+        }
+        if (status.total > 0) Quiet(stringResource(R.string.backup_progress, status.done, status.total))
+        if (sentence != null) Quiet(stringResource(sentence))
+        val leftOut = status.setup.leftOut
+        if (leftOut > 0) {
+            Text(
+                pluralStringResource(R.plurals.backup_skipped, leftOut, leftOut),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.tertiary,
+            )
+        }
+        if (status.setup.completedAt > 0) Quiet(lastDone(status))
+        when (status.state) {
+            BackupState.WaitsForServer, BackupState.Refused ->
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+            BackupState.NoAlbum, BackupState.Empty ->
+                TextButton(onClick = onOpenAlbums) { Text(stringResource(R.string.backup_choose_albums)) }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Quiet(text: String) =
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun CurrentPhoto(status: BackupStatus) {
+    val photo = status.current?.current ?: return
+    if (status.state != BackupState.Running) return
+    val colors = MaterialTheme.colorScheme
+    val percent = Progress(photo.key, status.current.done, photo.size).percent
+    EntryRow(
+        name = photo.name,
+        detail = stringResource(R.string.files_uploading, percent),
+        tile = {
+            Tile(
+                R.drawable.ic_upload,
+                colors.primaryContainer,
+                colors.onPrimaryContainer,
+                stringResource(R.string.kind_upload),
+            )
+        },
+        progress = percent,
+    )
+}
+
+@Composable
+private fun What(
+    state: PhotoBackupUiState,
+    onOpenAlbums: () -> Unit,
+) {
+    val chosen = state.chosenAlbums
+    SectionHeader(stringResource(R.string.backup_what))
+    LinkRow(
+        title = stringResource(R.string.backup_albums),
+        target = LinkTarget.Inside,
+        onClick = onOpenAlbums,
+        subtitle =
+            when (chosen?.size) {
+                null -> null
+                0 -> stringResource(R.string.backup_albums_none)
+                1 -> chosen.single().name
+                else -> pluralStringResource(R.plurals.backup_albums_chosen, chosen.size, chosen.size)
+            },
+    )
+    Note(stringResource(R.string.backup_deleted_note))
+}
+
+@Composable
+private fun Where(
+    state: PhotoBackupUiState,
+    onChoose: (PairedServer) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf<String?>(null) }
+
+    SectionHeader(stringResource(R.string.backup_where))
+    FactRow(stringResource(R.string.backup_server), state.server?.name.orEmpty())
+    FactRow(stringResource(R.string.kind_folder), state.folder, stringResource(R.string.backup_folder_hint))
+    if (state.servers.size > 1) {
+        LinkRow(stringResource(R.string.backup_change_server), LinkTarget.Here, onClick = { choosing = true })
+    }
+
+    if (choosing) {
+        ServerSheet(state, onDismiss = { choosing = false }) { server ->
+            choosing = false
+            when {
+                server.id == state.server?.id -> Unit
+                state.on -> confirming = server.id
+                else -> onChoose(server)
+            }
+        }
+    }
+    state.servers.firstOrNull { it.id == confirming }?.let { server ->
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text(stringResource(R.string.backup_change_title, server.name)) },
+            text = {
+                Text(
+                    stringResource(R.string.backup_change_body),
+                    Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = null
+                        onChoose(server)
+                    },
+                ) { Text(stringResource(R.string.backup_change_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ServerSheet(
+    state: PhotoBackupUiState,
+    onDismiss: () -> Unit,
+    onChoose: (PairedServer) -> Unit,
+) = ModalBottomSheet(onDismissRequest = onDismiss) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Text(
+            stringResource(R.string.servers_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = Spacing.base).semantics { heading() },
+        )
+        for (server in state.servers) {
+            ServerChoice(server, status = null, chosen = server.id == state.server?.id, onChoose = { onChoose(server) })
+        }
+    }
+}
+
+@Composable
+private fun WhenItRuns(
+    onMobileData: Boolean,
+    onChange: (Boolean) -> Unit,
+    onAutostart: () -> Unit,
+) {
+    SectionHeader(stringResource(R.string.backup_when))
+    SwitchRow(
+        title = stringResource(R.string.backup_mobile),
+        subtitle = stringResource(R.string.backup_mobile_hint),
+        checked = onMobileData,
+        onChange = onChange,
+    )
+    Note(stringResource(R.string.backup_runs_note))
+    if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)) {
+        LinkRow(
+            title = stringResource(R.string.backup_autostart),
+            subtitle = stringResource(R.string.backup_autostart_hint),
+            target = LinkTarget.Outside,
+            onClick = onAutostart,
+        )
+    }
+}

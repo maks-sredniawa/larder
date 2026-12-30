@@ -265,6 +265,28 @@ func TestARunningServerDropsAnOldUpload(t *testing.T) {
 	}
 }
 
+func TestTidyingLeavesARunningUploadAlone(t *testing.T) {
+	store, err := openStore(t.TempDir(), t.TempDir(), 0)
+	must(t, err)
+	defer store.Close()
+	slow, phone := io.Pipe()
+	saved := make(chan error, 1)
+	go func() {
+		_, err := store.saveUpload("a.txt", 11, time.Time{}, slow, upload{key: "running", stop: func() {}}, true)
+		saved <- err
+	}()
+	_, err = io.WriteString(phone, "hello")
+	must(t, err)
+	must(t, store.tidyIncoming(time.Now().Add(2*keepPartial)))
+	_, err = io.WriteString(phone, " world")
+	must(t, err)
+	must(t, phone.Close())
+	must(t, <-saved)
+	if content, err := store.root.ReadFile("a.txt"); err != nil || string(content) != "hello world" {
+		t.Fatalf("%q, %v", content, err)
+	}
+}
+
 func TestStartingOverFreesTheOldPartBeforeAskingForSpace(t *testing.T) {
 	store, err := openStore(t.TempDir(), t.TempDir(), 0)
 	must(t, err)

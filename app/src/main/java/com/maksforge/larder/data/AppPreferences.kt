@@ -45,6 +45,7 @@ class AppPreferences(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val MATERIAL_YOU = booleanPreferencesKey("material_you")
         val TIP_ASKED = booleanPreferencesKey("tip_asked")
+        val BACKUP_ASK_ANSWERED = booleanPreferencesKey("backup_ask_answered")
         val TRANSFERS_DONE = intPreferencesKey("transfers_done")
 
         /** What *Restore to default* removes: everything the user chose, so each reads its default again. */
@@ -61,6 +62,7 @@ class AppPreferences(
         val KEPT: List<Preferences.Key<*>> =
             listOf(
                 TIP_ASKED,
+                BACKUP_ASK_ANSWERED,
                 TRANSFERS_DONE,
             )
     }
@@ -112,6 +114,13 @@ class AppPreferences(
 
     suspend fun countTransfer() {
         store.edit { it[Keys.TRANSFERS_DONE] = (it[Keys.TRANSFERS_DONE] ?: 0) + 1 }
+    }
+
+    /** Whether the Files tab still offers photo backup. Opening its screen is an answer too. */
+    val backupAskAnswered: Flow<Boolean> = store.data.map { it[Keys.BACKUP_ASK_ANSWERED] ?: false }
+
+    suspend fun markBackupAskAnswered() {
+        store.edit { it[Keys.BACKUP_ASK_ANSWERED] = true }
     }
 
     suspend fun markTipAsked() {

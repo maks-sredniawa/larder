@@ -11,6 +11,7 @@ between.
 ## What it does
 
 - **Reach your files from anywhere** — browse one folder on your computer, download from it and upload to it.
+- **Back up your photos** — switch it on, and new photos and videos go to your computer by themselves, unchanged.
 - **Pair with a QR code** — run `larder pair` on the computer, scan, and approve the phone there. A phone you
   did not approve gets nothing, and you can revoke one at any time.
 - **Never replaces a file** — a name that is taken stops the upload instead.
@@ -24,7 +25,7 @@ enough.
 ## It is not a backup
 
 Larder keeps one copy, on one computer. If that drive dies, the files are gone. Keep a second copy of
-anything you cannot lose.
+anything you cannot lose. That goes for backed-up photos too, once you delete them from the phone.
 
 ## Your files stay yours
 

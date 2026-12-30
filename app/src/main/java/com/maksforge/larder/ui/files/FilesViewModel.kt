@@ -44,6 +44,7 @@ data class FilesUiState(
     val uploads: List<Transfer> = emptyList(),
     val progress: Progress? = null,
     val showTipAsk: Boolean = false,
+    val showBackupAsk: Boolean = false,
 ) {
     val status get() = statuses[current?.id]
 }
@@ -53,6 +54,7 @@ private data class View(
     val refreshing: Boolean = false,
     val statuses: Map<String, ServerStatus> = emptyMap(),
     val showTipAsk: Boolean = false,
+    val showBackupAsk: Boolean = false,
 )
 
 class FilesViewModel(
@@ -74,6 +76,7 @@ class FilesViewModel(
             view,
             uploads,
         ) { all, current, path, view, (moving, progress) ->
+            val atTop = path.isEmpty() && view.pane is Pane.Listing
             FilesUiState(
                 ready = true,
                 servers = all,
@@ -90,11 +93,17 @@ class FilesViewModel(
                             it.folder == path
                     },
                 progress = progress,
-                showTipAsk = view.showTipAsk && path.isEmpty() && view.pane is Pane.Listing,
+                showTipAsk = view.showTipAsk && !view.showBackupAsk && atTop,
+                showBackupAsk = view.showBackupAsk && atTop,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FilesUiState())
 
     init {
+        viewModelScope.launch {
+            container.preferences.backupAskAnswered.collect { answered ->
+                view.update { it.copy(showBackupAsk = !answered) }
+            }
+        }
         viewModelScope.launch {
             servers.book.current
                 .distinctUntilChangedBy { it?.id }
@@ -168,6 +177,10 @@ class FilesViewModel(
             if (problem == null) load()
             onResult(problem)
         }
+    }
+
+    fun answerBackupAsk() {
+        viewModelScope.launch { container.preferences.markBackupAskAnswered() }
     }
 
     fun answerTipAsk() {

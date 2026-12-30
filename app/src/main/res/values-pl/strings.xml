@@ -30,7 +30,7 @@
     <string name="settings_restore">Przywróć ustawienia domyślne</string>
     <string name="settings_restore_hint">Motyw, kolory i język</string>
     <string name="settings_restore_confirm_title">Przywrócić ustawienia domyślne?</string>
-    <string name="settings_restore_confirm_body">Motyw, kolory i język wrócą do ustawień początkowych. Serwery i transfery zostaną bez zmian. Tego nie można cofnąć.</string>
+    <string name="settings_restore_confirm_body">Motyw, kolory i język wrócą do ustawień początkowych. Serwery, transfery i kopia zdjęć zostaną bez zmian. Tego nie można cofnąć.</string>
     <string name="settings_restore_confirm">Przywróć</string>
 
 
@@ -138,7 +138,7 @@
     <string name="add_action">Dodaj</string>
     <string name="add_to">Dodaj do: %1$s</string>
     <string name="add_photos">Prześlij zdjęcia i filmy</string>
-    <string name="add_photos_hint">Android zwykle usuwa zapisaną w nich lokalizację.</string>
+    <string name="add_photos_hint">Android zwykle usuwa zapisaną w nich lokalizację. Kopia zdjęć ją zachowuje.</string>
     <string name="add_files">Prześlij pliki</string>
     <string name="add_files_hint">Ze zdjęć wybranych tutaj Android też może usunąć lokalizację.</string>
     <string name="add_folder">Nowy folder</string>
@@ -307,5 +307,100 @@
         <item quantity="few">i jeszcze %1$d</item>
         <item quantity="many">i jeszcze %1$d</item>
         <item quantity="other">i jeszcze %1$d</item>
+    </plurals>
+
+    <string name="backup_title">Kopia zdjęć</string>
+    <string name="settings_backup">Kopia</string>
+    <string name="backup_off">Wyłączona</string>
+    <string name="backup_ask_title">Larder może kopiować zdjęcia z tego telefonu</string>
+    <string name="backup_ask_body">Nowe zdjęcia i filmy będą się wtedy same przesyłać na twój komputer, bez zmian i z lokalizacją. Kopia jest wyłączona, dopóki jej nie włączysz, i zawsze znajdziesz ją w zakładce Ustawienia.</string>
+    <string name="backup_ask_accept">Skonfiguruj</string>
+    <string name="backup_ask_decline">Nie, dziękuję</string>
+    <string name="backup_switch">Kopiuj zdjęcia i filmy</string>
+    <string name="backup_switch_hint">Same przesyłają się na twój komputer, bez zmian i z lokalizacją.</string>
+    <string name="backup_about_start">Zaczyna od zdjęć i filmów z aparatu tego telefonu, także starszych, od najnowszych. Po włączeniu możesz dodać inne albumy.</string>
+    <string name="backup_about_wifi">Korzysta tylko z Wi-Fi, chyba że zezwolisz na dane komórkowe.</string>
+    <string name="backup_about_keeps">Larder nigdy niczego nie usuwa, ani na tym telefonie, ani na komputerze.</string>
+    <string name="backup_about_ask">Android zapyta, czy Larder może widzieć twoje zdjęcia i filmy. Kopia potrzebuje dostępu do wszystkich, nie do wybranych.</string>
+    <string name="backup_no_server">Najpierw sparuj serwer w zakładce Pliki. Kopia trafia na twój własny komputer.</string>
+    <string name="backup_denied_title">Kopia nie została włączona</string>
+    <string name="backup_no_access_settings_body">Larder nie ma dostępu do zdjęć i filmów na tym telefonie, a Android już o to nie pyta. Zezwól na to w ustawieniach Androida dla tej aplikacji: Uprawnienia, a potem Zdjęcia i filmy.</string>
+    <string name="backup_open_settings">Otwórz ustawienia Androida</string>
+    <string name="backup_allow">Zezwól</string>
+    <string name="backup_where">Dokąd trafia</string>
+    <string name="backup_server">Serwer</string>
+    <string name="backup_folder_hint">W nim Larder tworzy folder na każdy rok i miesiąc.</string>
+    <string name="backup_change_server">Wybierz inny serwer</string>
+    <string name="backup_change_title">Kopiować na serwer %1$s?</string>
+    <string name="backup_change_body">Larder prześle tam wszystko z wybranych albumów, czego jeszcze tam nie skopiował. To, co jest już na drugim komputerze, zostanie tam.</string>
+    <string name="backup_change_confirm">Zmień</string>
+    <string name="backup_state_running">Kopiowanie</string>
+    <string name="backup_state_wifi">Czeka na Wi-Fi</string>
+    <string name="backup_state_paused">Czeka na inne transfery</string>
+    <string name="backup_state_refused">Komputer nie mógł ich zapisać</string>
+    <string name="backup_state_done">Wszystko skopiowane</string>
+    <string name="backup_state_no_access">Larder nie widzi twoich zdjęć</string>
+    <string name="backup_state_partial">Larder widzi tylko wybrane zdjęcia</string>
+    <string name="backup_state_no_album">Nie wybrano albumu</string>
+    <string name="backup_state_empty">W wybranych albumach nic jeszcze nie ma</string>
+    <string name="backup_progress">Skopiowano %1$d z %2$d</string>
+    <string name="backup_running_hint">Duża kopia idzie znacznie szybciej, gdy Larder jest otwarty. W tle Android pozwala na około dziesięć minut naraz.</string>
+    <string name="backup_wifi_body">Ruszy dalej sama na Wi-Fi. Hotspot i inne Wi-Fi z limitem danych liczą się jak dane komórkowe.</string>
+    <string name="backup_server_body">Ruszy dalej sama, gdy komputer będzie dostępny.</string>
+    <string name="backup_paused_body">Najpierw idą pliki, które przesyłasz lub pobierasz. Kopia ruszy dalej po nich.</string>
+    <string name="backup_refused_body">Larder spróbuje ponownie sam. Dziennik serwera na komputerze mówi, co poszło nie tak.</string>
+    <string name="backup_no_album_body">Nic się nie kopiuje, dopóki nie włączysz albumu.</string>
+    <string name="backup_choose_albums">Wybierz albumy</string>
+    <string name="backup_last_done">Ostatnio ukończono: %1$s</string>
+    <string name="backup_no_access_body">Nic się nie kopiuje, dopóki Larder nie ma dostępu do zdjęć i filmów na tym telefonie.</string>
+    <string name="backup_partial_body">Kopia potrzebuje dostępu do wszystkich, inaczej pominie kolejne zdjęcia. W ustawieniach Androida dla tej aplikacji otwórz Uprawnienia, potem Zdjęcia i filmy, i zezwól na wszystkie.</string>
+    <string name="backup_full_body">Zwolnij miejsce na komputerze, a kopia ruszy od miejsca, w którym się zatrzymała.</string>
+    <string name="backup_silent_title">Larder nie da znać, gdy kopia się zatrzyma</string>
+    <string name="backup_silent_body">Powiadomienia są wyłączone, więc o problemie z kopią dowiesz się dopiero po otwarciu Larder.</string>
+    <string name="backup_what">Co się kopiuje</string>
+    <string name="backup_albums">Albumy</string>
+    <string name="backup_albums_none">Nic nie wybrano</string>
+    <string name="backup_deleted_note">Zdjęcie usunięte lub przeniesione na komputerze nie prześle się ponownie. Usunięcie zdjęcia na tym telefonie nie usuwa jego kopii na komputerze.</string>
+    <string name="backup_when">Kiedy działa</string>
+    <string name="backup_mobile">Używaj danych komórkowych</string>
+    <string name="backup_mobile_hint">Gdy wyłączone, kopia czeka na Wi-Fi. Filmy mogą zużyć dużo danych.</string>
+    <string name="backup_runs_note">Kopia działa sama: niedługo po zrobieniu zdjęcia, co kilka godzin i po każdym otwarciu Larder.</string>
+    <string name="backup_autostart">Jeśli kopia przestanie działać sama</string>
+    <string name="backup_autostart_hint">Ten telefon może zatrzymywać aplikacje w tle, jeśli nie mają zgody na autostart. Larder nie może tego sprawdzić. Otwiera ustawienia Androida, gdzie możesz zezwolić Larder na autostart.</string>
+    <string name="backup_albums_intro">Kopiują się zdjęcia i filmy z włączonych albumów, także starsze. Wyłączenie albumu niczego nie usuwa.</string>
+    <string name="backup_albums_empty">Na tym telefonie nie ma jeszcze zdjęć ani filmów. Zrób jedno, a jego album pojawi się tutaj.</string>
+    <string name="backup_stopped">Kopia zdjęć się zatrzymała</string>
+    <string name="backup_notification_to">Na serwer %1$s</string>
+    <string name="backup_here_hint">Tu trafia kopia zdjęć z tego telefonu.</string>
+    <string name="remove_body_backup">Telefon zapomni serwer i jego transfery, a kopia zdjęć się wyłączy. Pliki zostaną na komputerze, skopiowane zdjęcia też, a telefon będzie tam na liście, dopóki nie cofniesz mu dostępu.</string>
+    <plurals name="backup_running_left">
+        <item quantity="one">Kopiowanie · został %1$d</item>
+        <item quantity="few">Kopiowanie · zostały %1$d</item>
+        <item quantity="many">Kopiowanie · zostało %1$d</item>
+        <item quantity="other">Kopiowanie · zostało %1$d</item>
+    </plurals>
+    <plurals name="backup_skipped">
+        <item quantity="one">Tym razem nie udało się odczytać lub zapisać %1$d pliku. Larder spróbuje następnym razem.</item>
+        <item quantity="few">Tym razem nie udało się odczytać lub zapisać %1$d plików. Larder spróbuje następnym razem.</item>
+        <item quantity="many">Tym razem nie udało się odczytać lub zapisać %1$d plików. Larder spróbuje następnym razem.</item>
+        <item quantity="other">Tym razem nie udało się odczytać lub zapisać %1$d pliku. Larder spróbuje następnym razem.</item>
+    </plurals>
+    <plurals name="backup_albums_chosen">
+        <item quantity="one">%1$d album</item>
+        <item quantity="few">%1$d albumy</item>
+        <item quantity="many">%1$d albumów</item>
+        <item quantity="other">%1$d albumu</item>
+    </plurals>
+    <plurals name="backup_album_count">
+        <item quantity="one">%1$d zdjęcie lub film</item>
+        <item quantity="few">%1$d zdjęcia i filmy</item>
+        <item quantity="many">%1$d zdjęć i filmów</item>
+        <item quantity="other">%1$d zdjęcia i filmu</item>
+    </plurals>
+    <plurals name="backup_notification_running">
+        <item quantity="one">Kopiowanie %1$d zdjęcia lub filmu</item>
+        <item quantity="few">Kopiowanie %1$d zdjęć i filmów</item>
+        <item quantity="many">Kopiowanie %1$d zdjęć i filmów</item>
+        <item quantity="other">Kopiowanie %1$d zdjęcia i filmu</item>
     </plurals>
 </resources>

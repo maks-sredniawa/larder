@@ -9,6 +9,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.Configuration
+import com.maksforge.larder.backup.BackupWorker
 import com.maksforge.larder.data.AppPreferences
 import com.maksforge.larder.data.ThemeMode
 import com.maksforge.larder.theme.applyThemeMode
@@ -71,6 +72,15 @@ class MainApplication :
                 override fun onStart(owner: LifecycleOwner) {
                     applicationScope.launch { container.tipJar.settlePending() }
                     applicationScope.launch { container.transfers.resume() }
+                    applicationScope.launch {
+                        if (container.backup.book
+                                .now()
+                                .on
+                        ) {
+                            container.backup.look()
+                        }
+                        BackupWorker.schedule(this@MainApplication)
+                    }
                 }
             },
         )

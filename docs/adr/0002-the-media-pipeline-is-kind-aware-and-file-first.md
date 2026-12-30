@@ -60,3 +60,8 @@ Larder stores no pictures of its own, so the media pipeline is deleted. Larder c
 uploads, but Android does: from Android 10 on, both system pickers blank the location before the app reads the file. The original
 needs `ACCESS_MEDIA_LOCATION` and access to the photo library, which the app does not ask for. The Add sheet
 says so.
+
+## Amendment, 2026-12-30
+
+Photo backup asks for both, when it is switched on, and uploads the original (ADR-0010). The Add sheet still goes through
+the pickers, so its hint stays.

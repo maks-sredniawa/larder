@@ -30,8 +30,7 @@ enum class NotificationPermissionOutcome {
 }
 
 /**
- * **The app's one ask for `POST_NOTIFICATIONS`, and the only caller of a permission request
- * anywhere in it.**
+ * **The app's one ask for `POST_NOTIFICATIONS`, and the only caller of a request for it.**
  *
  * One function because Android permits only two denials before the dialog stops appearing, and
  * the arithmetic (ADR-0003) only works if there is a single place spending them. Every host calls *this*, so two of them cannot both fire: they are the
@@ -128,7 +127,7 @@ fun Context.openAppNotificationSettings() {
  * Kotlin note: `vararg` is the same idea as JS rest parameters, so the call sites read as a list of
  * arguments rather than an explicitly built `listOf`.
  */
-private fun Context.startFirstAvailable(vararg intents: Intent) {
+internal fun Context.startFirstAvailable(vararg intents: Intent) {
     for (intent in intents) {
         try {
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

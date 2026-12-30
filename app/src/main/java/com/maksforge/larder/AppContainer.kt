@@ -6,6 +6,12 @@ import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
+import com.maksforge.larder.backup.AndroidPhotoLibrary
+import com.maksforge.larder.backup.BackedUp
+import com.maksforge.larder.backup.BackupBook
+import com.maksforge.larder.backup.BackupWorker
+import com.maksforge.larder.backup.PhotoBackup
+import com.maksforge.larder.backup.networkKinds
 import com.maksforge.larder.data.AppPreferences
 import com.maksforge.larder.media.ViewedCopies
 import com.maksforge.larder.server.KeystoreIdentities
@@ -19,14 +25,17 @@ import com.maksforge.larder.transfer.TransferRunner
 import com.maksforge.larder.transfer.TransferState
 import com.maksforge.larder.transfer.TransferWorker
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 internal val Context.preferencesStore: DataStore<Preferences> by preferencesDataStore(name = "app_preferences")
 
-// Both stay out of backups (res/xml/data_extraction_rules.xml): another phone has neither the keys nor the files.
+// All three stay out of backups (res/xml/data_extraction_rules.xml): another phone has neither the keys nor the files.
 private val Context.serversStore: DataStore<Preferences> by preferencesDataStore(name = "servers")
 private val Context.transfersStore: DataStore<Preferences> by preferencesDataStore(name = "transfers")
+private val Context.backupStore: DataStore<Preferences> by preferencesDataStore(name = "photo_backup")
 
 /** Manual dependency injection: nothing else constructs its own dependencies. */
 class AppContainer(
@@ -41,7 +50,10 @@ class AppContainer(
             book = ServerBook(appContext.serversStore),
             identities = KeystoreIdentities(),
             scope = applicationScope,
-            onReplaced = { old, new -> transfers.moveToServer(old, new) },
+            onReplaced = { old, new ->
+                transfers.moveToServer(old, new)
+                backup.moveToServer(old, new)
+            },
         )
     }
 
@@ -66,6 +78,31 @@ class AppContainer(
             wake = { TransferWorker.start(appContext) },
             wakeAfresh = { TransferWorker.startAfresh(appContext) },
             onFewerHeldUp = { TransferWorker.showHeldUp(appContext, it) },
+        )
+    }
+
+    val photoLibrary = AndroidPhotoLibrary(appContext)
+
+    private val backedUp = ConcurrentHashMap<String, BackedUp>()
+
+    val backup: PhotoBackup by lazy {
+        PhotoBackup(
+            book = BackupBook(appContext.backupStore),
+            library = photoLibrary,
+            backedUp = { serverId ->
+                servers.book.servers.first().firstOrNull { it.id == serverId }?.let { server ->
+                    // By the server's own key, so pairing again does not start the list over.
+                    val name = server.keyHash
+                    backedUp.getOrPut(name) { BackedUp(File(appContext.noBackupFilesDir, "backed-up/$name")) }
+                }
+            },
+            connect = { servers.connect(it) },
+            transfersRunning = { transfers.isDraining },
+            abandon = servers::forgetUpload,
+            network = appContext.networkKinds(),
+            schedule = { BackupWorker.restart(appContext) },
+            unschedule = { BackupWorker.stop(appContext) },
+            nudge = { BackupWorker.start(appContext) },
         )
     }
 

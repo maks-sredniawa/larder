@@ -1,0 +1,103 @@
+package com.maksforge.larder.ui.backup
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.maksforge.larder.AppContainer
+import com.maksforge.larder.MainApplication
+import com.maksforge.larder.backup.Album
+import com.maksforge.larder.backup.BackupStatus
+import com.maksforge.larder.backup.LibraryAccess
+import com.maksforge.larder.backup.PhotoBackup
+import com.maksforge.larder.server.PairedServer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class PhotoBackupUiState(
+    val status: BackupStatus,
+    val servers: List<PairedServer>,
+    /** Null when none is paired. */
+    val server: PairedServer?,
+    val folder: String,
+    /** Null until they are read. */
+    val albums: List<Album>?,
+) {
+    val on get() = status.setup.on
+    val chosenAlbums get() = albums?.filter { it.id in status.setup.albums.orEmpty() }
+}
+
+/** For the backup's screen and its list of albums. */
+class PhotoBackupViewModel(
+    private val container: AppContainer,
+) : ViewModel() {
+    private val backup = container.backup
+    private val library = container.photoLibrary
+    private val picked = MutableStateFlow<String?>(null)
+    private val albums = MutableStateFlow<List<Album>?>(null)
+
+    val state: StateFlow<PhotoBackupUiState?> =
+        combine(
+            backup.status,
+            container.servers.book.servers,
+            container.servers.book.current,
+            picked,
+            albums,
+        ) { status, servers, current, picked, albums ->
+            if (status == null) return@combine null
+            val wanted = if (status.setup.on) status.setup.serverId else picked ?: status.setup.serverId
+            val server = servers.firstOrNull { it.id == wanted } ?: current
+            val folder = server?.let { PhotoBackup.folderOn(it, status.setup) }.orEmpty()
+            PhotoBackupUiState(status, servers, server, folder.joinToString("/"), albums)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        viewModelScope.launch { container.preferences.markBackupAskAnswered() }
+    }
+
+    /** Coming back, perhaps from Android's settings. */
+    fun look() {
+        viewModelScope.launch(Dispatchers.IO) {
+            backup.look()
+            albums.value = if (library.access() == LibraryAccess.None) emptyList() else library.albums()
+        }
+    }
+
+    fun turnOn() {
+        val server = state.value?.server ?: return
+        outlivingTheScreen { backup.turnOn(server) }
+    }
+
+    fun turnOff() = outlivingTheScreen { backup.turnOff() }
+
+    fun chooseServer(server: PairedServer) {
+        if (state.value?.on == true) outlivingTheScreen { backup.turnOn(server) } else picked.value = server.id
+    }
+
+    fun setAlbum(
+        id: String,
+        on: Boolean,
+    ) = outlivingTheScreen { backup.setAlbum(id, on) }
+
+    fun setMobileData(allowed: Boolean) = outlivingTheScreen { backup.setMobileData(allowed) }
+
+    fun tryNow() = outlivingTheScreen { backup.tryNow() }
+
+    private fun outlivingTheScreen(action: suspend () -> Unit) {
+        container.applicationScope.launch { action() }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer { PhotoBackupViewModel((this[APPLICATION_KEY] as MainApplication).container) }
+            }
+    }
+}

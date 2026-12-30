@@ -1,0 +1,175 @@
+package com.maksforge.larder.backup
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import java.io.IOException
+import java.io.InputStream
+import java.text.Collator
+import java.util.concurrent.TimeUnit
+
+data class Album(
+    val id: String,
+    val name: String,
+    val count: Int,
+    val isCamera: Boolean,
+)
+
+/** [modified] is in seconds, as Android keeps it, and [taken] in milliseconds. */
+data class Photo(
+    val uri: String,
+    val name: String,
+    val size: Long,
+    val modified: Long,
+    val taken: Long,
+) {
+    /** Not the phone's own number for it, which changes when Android rebuilds its library. */
+    val key = "$size $modified ${name.replace('\n', ' ')}"
+}
+
+enum class LibraryAccess { None, Selected, Full }
+
+interface PhotoLibrary {
+    fun access(): LibraryAccess
+
+    fun albums(): List<Album>
+
+    fun cameraAlbums(): Set<String>
+
+    /** Newest first. */
+    fun photos(albums: Set<String>): List<Photo>
+
+    /** The original, with the place it was taken. */
+    fun open(uri: String): InputStream
+}
+
+class AndroidPhotoLibrary(
+    private val context: Context,
+) : PhotoLibrary {
+    private val resolver = context.contentResolver
+
+    override fun access(): LibraryAccess {
+        val seesOriginals =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || holds(Manifest.permission.ACCESS_MEDIA_LOCATION)
+        return when {
+            !seesOriginals -> LibraryAccess.None
+            readPermissions.all(::holds) -> LibraryAccess.Full
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                holds(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) -> LibraryAccess.Selected
+            else -> LibraryAccess.None
+        }
+    }
+
+    private fun holds(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    override fun albums(): List<Album> {
+        val counts = LinkedHashMap<String, Album>()
+        for (collection in COLLECTIONS) {
+            // An SD card has a camera album of its own, which only its path tells. Before Android 10 it does not say.
+            val hasPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            val columns = arrayOf(BUCKET_ID, BUCKET_NAME) + if (hasPath) arrayOf(PATH) else emptyArray()
+            resolver.query(collection, columns, null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0) ?: continue
+                    val isCamera =
+                        id == CAMERA || (hasPath && CAMERA_PATH.equals(cursor.getString(2), ignoreCase = true))
+                    val known = counts[id] ?: Album(id, cursor.getString(1).orEmpty(), 0, isCamera)
+                    counts[id] = known.copy(count = known.count + 1)
+                }
+            }
+        }
+        return counts.values.sortedWith(
+            compareByDescending<Album> { it.isCamera }.thenBy(Collator.getInstance()) { it.name },
+        )
+    }
+
+    override fun cameraAlbums() = albums().filter { it.isCamera }.map { it.id }.toSet() + CAMERA
+
+    override fun photos(albums: Set<String>): List<Photo> {
+        if (albums.isEmpty()) return emptyList()
+        val found = mutableListOf<Photo>()
+        for (collection in COLLECTIONS) {
+            val columns =
+                arrayOf(
+                    MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.SIZE,
+                    MediaStore.MediaColumns.DATE_MODIFIED,
+                    DATE_TAKEN,
+                    BUCKET_ID,
+                )
+            resolver.query(collection, columns, null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(5) !in albums) continue
+                    val size = cursor.getLong(2)
+                    if (size <= 0) continue
+                    val modified = cursor.getLong(3)
+                    found +=
+                        Photo(
+                            uri = Uri.withAppendedPath(collection, cursor.getLong(0).toString()).toString(),
+                            name = cursor.getString(1) ?: continue,
+                            size = size,
+                            modified = modified,
+                            taken = cursor.getLong(4).takeIf { it > 0 } ?: TimeUnit.SECONDS.toMillis(modified),
+                        )
+                }
+            }
+        }
+        return found.sortedByDescending { it.taken }
+    }
+
+    /** Android 10 and newer blank the place, and 12 and newer may convert a video, unless told otherwise. */
+    override fun open(uri: String): InputStream {
+        val photo = uri.toUri()
+        val original =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.setRequireOriginal(photo) else photo
+        val stream =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val asIs = Bundle().apply { putBoolean(MediaStore.EXTRA_ACCEPT_ORIGINAL_MEDIA_FORMAT, true) }
+                resolver.openTypedAssetFileDescriptor(original, "*/*", asIs)?.createInputStream()
+            } else {
+                resolver.openInputStream(original)
+            }
+        return stream ?: throw IOException("The photo cannot be opened")
+    }
+
+    companion object {
+        private val COLLECTIONS =
+            listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+
+        // The same columns for both, and older than the common names MediaColumns gives them from Android 10 on.
+        private const val BUCKET_ID = MediaStore.Images.ImageColumns.BUCKET_ID
+        private const val BUCKET_NAME = MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME
+        private const val DATE_TAKEN = MediaStore.Images.ImageColumns.DATE_TAKEN
+
+        private const val PATH = "relative_path"
+        private const val CAMERA_PATH = "DCIM/Camera/"
+
+        /** Android numbers an album by its path, so the camera's is known before the first photo is taken. */
+        val CAMERA = "/storage/emulated/0/DCIM/Camera".lowercase().hashCode().toString()
+
+        private val readPermissions =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+            } else {
+                listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+
+        /** All asked for in one go, which Android shows as one question. */
+        val permissions: List<String> =
+            buildList {
+                addAll(readPermissions)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACCESS_MEDIA_LOCATION)
+            }
+    }
+}

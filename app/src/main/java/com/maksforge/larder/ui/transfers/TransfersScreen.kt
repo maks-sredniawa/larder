@@ -41,6 +41,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
+import com.maksforge.larder.backup.BackupState
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.transfer.CreateFile
 import com.maksforge.larder.transfer.Progress
@@ -53,6 +54,7 @@ import com.maksforge.larder.transfer.mimeTypeOf
 import com.maksforge.larder.transfer.percent
 import com.maksforge.larder.transfer.stoppedPercent
 import com.maksforge.larder.transfer.waitsForServer
+import com.maksforge.larder.ui.backup.BackupRow
 import com.maksforge.larder.ui.common.EmptyState
 import com.maksforge.larder.ui.common.EntryRow
 import com.maksforge.larder.ui.common.SectionHeader
@@ -63,7 +65,10 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransfersScreen(modifier: Modifier = Modifier) {
+fun TransfersScreen(
+    onOpenBackup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val container = (context.applicationContext as MainApplication).container
     val runner = container.transfers
@@ -72,6 +77,8 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
     val progress by runner.progress.collectAsStateWithLifecycle()
     val servers by container.servers.book.servers
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val backup by container.backup.status.collectAsStateWithLifecycle(initialValue = null)
+    val shownBackup = backup?.takeIf { it.state !in SILENT_STATES }
     val names = servers.associate { it.id to it.name }
     var placing by rememberSaveable { mutableStateOf<String?>(null) }
     val place =
@@ -98,15 +105,22 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Title(all.orEmpty()) }) },
+        topBar = { TopAppBar(title = { Title(all.orEmpty(), backup?.state?.needsUser == true) }) },
     ) { insets ->
         val transfers = all ?: return@Scaffold
         val pending = transfers.filter { it.isPending }.sortedByDescending { it.state == TransferState.Running }
         val stopped = transfers.filter { it.state == TransferState.Stopped }
         val done = transfers.filter { it.state == TransferState.Done }.asReversed()
-        if (transfers.isEmpty()) EmptyState(stringResource(R.string.transfers_empty), Modifier.padding(insets))
+        if (transfers.isEmpty() &&
+            shownBackup == null
+        ) {
+            EmptyState(stringResource(R.string.transfers_empty), Modifier.padding(insets))
+        }
 
         LazyColumn(Modifier.padding(insets)) {
+            if (shownBackup != null) {
+                item("backup") { BackupRow(shownBackup, names[shownBackup.setup.serverId].orEmpty(), onOpenBackup) }
+            }
             if (pending.isNotEmpty()) {
                 item("summary") { Summary(pending, progress, onCancelAll = { scope.launch { runner.cancelAll() } }) }
             }
@@ -141,10 +155,13 @@ fun TransfersScreen(modifier: Modifier = Modifier) {
 
 /** The rows come and go, so the title, which stays, is what tells TalkBack that one stopped or finished. */
 @Composable
-private fun Title(transfers: List<Transfer>) {
+private fun Title(
+    transfers: List<Transfer>,
+    backupStopped: Boolean,
+) {
     val title = stringResource(R.string.tab_transfers)
     val news =
-        transfersNews(transfers)
+        transfersNews(transfers, backupStopped)
             ?: stringResource(R.string.transfers_all_done).takeIf { transfers.isNotEmpty() }
     Text(
         title,
@@ -158,7 +175,16 @@ private fun Title(transfers: List<Transfer>) {
 
 /** The state of the queue in words, or null when nothing is left to say. */
 @Composable
-fun transfersNews(transfers: List<Transfer>): String? {
+fun transfersNews(
+    transfers: List<Transfer>,
+    backupStopped: Boolean,
+): String? {
+    val backup = if (backupStopped) stringResource(R.string.backup_stopped) else null
+    return listOfNotNull(queueNews(transfers), backup).joinToString(". ").ifEmpty { null }
+}
+
+@Composable
+private fun queueNews(transfers: List<Transfer>): String? {
     val pending = transfers.count { it.isPending }
     val stopped = transfers.any { it.state == TransferState.Stopped }
     val waiting = transfers.any { it.waitsForServer } && transfers.none { it.state == TransferState.Running }
@@ -170,6 +196,9 @@ fun transfersNews(transfers: List<Transfer>): String? {
         else -> stringResource(R.string.transfers_left_some_stopped, left)
     }
 }
+
+/** Nothing moves and nothing is wrong. */
+private val SILENT_STATES = setOf(BackupState.Off, BackupState.Done, BackupState.NoAlbum, BackupState.Empty)
 
 private fun Transfer.icon() = if (kind == TransferKind.Upload) R.drawable.ic_upload else R.drawable.ic_download
 

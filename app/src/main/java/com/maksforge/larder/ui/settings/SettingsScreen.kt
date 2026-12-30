@@ -27,6 +27,7 @@ import com.maksforge.larder.R
 import com.maksforge.larder.data.ThemeMode
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.appViewModelExtras
+import com.maksforge.larder.ui.backup.backupSummary
 import com.maksforge.larder.ui.common.LinkRow
 import com.maksforge.larder.ui.common.LinkTarget
 import com.maksforge.larder.ui.common.SectionHeader
@@ -37,6 +38,7 @@ import com.maksforge.larder.ui.support.LanguageReportRow
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onOpenBackup: () -> Unit,
     onOpenLicences: () -> Unit,
     onOpenSupport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -49,6 +51,14 @@ fun SettingsScreen(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_settings)) }) },
     ) { insets ->
         Column(modifier = Modifier.padding(insets).verticalScroll(rememberScrollState())) {
+            SectionHeader(stringResource(R.string.settings_backup))
+            LinkRow(
+                title = stringResource(R.string.backup_title),
+                subtitle = backupSummary(),
+                target = LinkTarget.Inside,
+                onClick = onOpenBackup,
+            )
+
             SectionHeader(stringResource(R.string.settings_appearance))
 
             Row(modifier = Modifier.padding(horizontal = Spacing.base)) {

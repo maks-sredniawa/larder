@@ -65,3 +65,7 @@ the user's patience on nudges that do not need any of it. If everything is urgen
 ## Amendment, 2026-12-27
 
 Reminders and exact alarms are deleted. WorkManager stays, for transfers alone.
+
+## Amendment, 2026-12-30
+
+Photo backup uses WorkManager too, with a content trigger and a periodic start (ADR-0010).

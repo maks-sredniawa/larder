@@ -101,6 +101,9 @@ Re-declarations a change owes Play, written down the day the change merges and t
 Console matches. A new permission, foreground service or data type is a Console change that waits in
 *Publishing overview* for *Send for review* with the upload that needs it. Empty most of the time.
 
+- [ ] **Photo and video permissions**, and photo backup in the foreground service and Data safety answers (ADR-0010,
+      [`play-app-content.md`](play-app-content.md)). Nothing is on Play yet, so this goes in with the first upload.
+
 ## After the closed test
 
 - [ ] **Turn on the weekly CI run once the app is live on Play.** Add

@@ -104,6 +104,7 @@ fun FilesScreen(
     onView: (OpenedFile) -> Unit,
     onOpenTransfers: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenBackup: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FilesViewModel = viewModel(factory = FilesViewModel.Factory, extras = appViewModelExtras()),
 ) {
@@ -192,6 +193,7 @@ fun FilesScreen(
                         onPairAgain = entry.scan,
                         onRemove = { onOpenServer(current.id) },
                         onOpenSupport = onOpenSupport,
+                        onOpenBackup = onOpenBackup,
                     )
                 }
         }
@@ -296,6 +298,7 @@ private fun ServerPane(
     onPairAgain: () -> Unit,
     onRemove: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     when (val pane = state.pane) {
         Pane.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -325,7 +328,7 @@ private fun ServerPane(
         is Pane.Listing ->
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, Modifier.fillMaxSize()) {
                 if (pane.entries.isEmpty() && state.uploads.isEmpty()) EmptyState(stringResource(R.string.files_empty))
-                FileList(state, pane.entries, viewModel, onOpenFile, onFileDetails, onOpenSupport)
+                FileList(state, pane.entries, viewModel, onOpenFile, onFileDetails, onOpenSupport, onOpenBackup)
             }
     }
 }
@@ -338,10 +341,18 @@ private fun FileList(
     onOpenFile: (RemoteEntry) -> Unit,
     onFileDetails: (RemoteEntry) -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        if (state.showBackupAsk) {
+            item("backup") {
+                Box(Modifier.padding(horizontal = Spacing.base)) {
+                    BackupAskCard(onSetUp = onOpenBackup, onDecline = viewModel::answerBackupAsk)
+                }
+            }
+        }
         if (state.showTipAsk) {
             item("tip") {
                 Box(Modifier.padding(horizontal = Spacing.base)) {

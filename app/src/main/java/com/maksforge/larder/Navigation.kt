@@ -40,6 +40,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.maksforge.larder.transfer.TransferState
 import com.maksforge.larder.transfer.isPending
+import com.maksforge.larder.ui.backup.BackupAlbumsScreen
+import com.maksforge.larder.ui.backup.PhotoBackupScreen
 import com.maksforge.larder.ui.files.FilesScreen
 import com.maksforge.larder.ui.pair.PairScreen
 import com.maksforge.larder.ui.servers.ServerDetailsScreen
@@ -118,6 +120,8 @@ fun MainNavigation(
     onPairingLinkOpened: () -> Unit,
     openTransfers: Boolean,
     onTransfersOpened: () -> Unit,
+    openBackup: Boolean,
+    onBackupOpened: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val backStack = rememberNavBackStack(Files)
@@ -135,6 +139,14 @@ fun MainNavigation(
         if (openTransfers) {
             backStack.showTopLevel(TopLevelDestination.TransfersTab)
             onTransfersOpened()
+        }
+    }
+
+    LaunchedEffect(openBackup) {
+        if (openBackup) {
+            backStack.showTopLevel(TopLevelDestination.SettingsTab)
+            backStack.add(PhotoBackup)
+            onBackupOpened()
         }
     }
 
@@ -178,6 +190,7 @@ fun MainNavigation(
                             onView = { file -> backStack.add(Viewer(file)) },
                             onOpenTransfers = { backStack.showTopLevel(TopLevelDestination.TransfersTab) },
                             onOpenSupport = { backStack.add(Support) },
+                            onOpenBackup = { backStack.add(PhotoBackup) },
                         )
                     }
                     entry<PairServer> { key ->
@@ -189,7 +202,11 @@ fun MainNavigation(
                         )
                     }
                     entry<ServerDetails> { key ->
-                        ServerDetailsScreen(serverId = key.serverId, onBack = { backStack.removeLastOrNull() })
+                        ServerDetailsScreen(
+                            serverId = key.serverId,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenBackup = { backStack.add(PhotoBackup) },
+                        )
                     }
                     entry<Viewer>(metadata = viewerMetadata) { key ->
                         ViewerScreen(
@@ -198,9 +215,18 @@ fun MainNavigation(
                             onOpenTransfers = { backStack.showTopLevel(TopLevelDestination.TransfersTab) },
                         )
                     }
-                    entry<Transfers> { TransfersScreen() }
+                    entry<Transfers> { TransfersScreen(onOpenBackup = { backStack.add(PhotoBackup) }) }
+                    entry<PhotoBackup> {
+                        PhotoBackupScreen(
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenAlbums = { backStack.add(PhotoBackupAlbums) },
+                            onPair = { link -> backStack.add(PairServer(link)) },
+                        )
+                    }
+                    entry<PhotoBackupAlbums> { BackupAlbumsScreen(onBack = { backStack.removeLastOrNull() }) }
                     entry<Settings> {
                         SettingsScreen(
+                            onOpenBackup = { backStack.add(PhotoBackup) },
                             onOpenLicences = { backStack.add(Licences) },
                             onOpenSupport = { backStack.add(Support) },
                         )
@@ -239,8 +265,11 @@ private fun AppNavigationBar(
     val transfers by application.container.transfers.transfers
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val pending = transfers.count { it.isPending }
-    val stopped = transfers.any { it.state == TransferState.Stopped }
-    val news = transfersNews(transfers)
+    val backup by application.container.backup.status
+        .collectAsStateWithLifecycle(initialValue = null)
+    val backupStopped = backup?.state?.needsUser == true
+    val stopped = backupStopped || transfers.any { it.state == TransferState.Stopped }
+    val news = transfersNews(transfers, backupStopped)
     NavigationBar {
         for (destination in TopLevelDestination.entries) {
             val label = stringResource(destination.label)
