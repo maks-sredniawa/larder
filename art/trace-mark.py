@@ -13,7 +13,8 @@ sub-pixel shape information. So:
   5. Schneider least-squares cubic fitting between corners.
 
 Writes `path_outer.txt` and `path_hole.txt` next to the working directory and prints both.
-Paste them into `mark.py`'s MARK and HOLE. The paste is deliberate rather than automated:
+They are in the coordinates of `mark.py`'s 108dp canvas, centred on it. Paste each into a constant there
+and list it in PARTS, or in ONE_COLOUR with `hole=True`. The paste is deliberate rather than automated:
 `mark.py` is the single definition of the mark, and a definition a script rewrites on every
 run is one nobody can hand-correct.
 
@@ -41,7 +42,8 @@ CROP = None
 SURFACE = (254, 247, 237)
 PRIMARY = (107, 50, 58)
 BLUR = 1.0                       # px, kills sub-pixel edge ripple in the source
-UNITS = 280                      # longest side of the emitted mark, in mark coordinates
+CENTRE = 54                      # of mark.py's 108dp canvas
+UNITS = 50                       # longest side of the emitted mark, in dp
 DP_TOL = 0.55                    # px, Douglas-Peucker
 CORNER_DEG = 125                 # interior angle below this is a corner, not a smooth join
 FIT_TOL = 0.9                    # px, max deviation of a fitted cubic from the contour
@@ -316,8 +318,8 @@ def main():
               f'{len(cs)} corners -> {len(fitted)} cubics')
         curves.append((fitted, signed_area(ring)))
     # Normalise for mark.py: every subpath stored clockwise on screen (positive shoelace
-    # with y downward, which is what `hole` reverses), centred on the silhouette's bounding
-    # box, longest side UNITS. The hole is centred on the *outer* box, not its own,
+    # with y downward, which is what `hole` reverses), the silhouette's bounding box centred on
+    # the canvas, longest side UNITS. The hole is centred on the *outer* box, not its own,
     # or it would drift out of the silhouette.
     paths = []
     for fitted, _ in curves:
@@ -333,7 +335,7 @@ def main():
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
     k = UNITS / max(x1 - x0, y1 - y0)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    paths = [[(round((x - cx) * k, 2), round((y - cy) * k, 2)) for x, y in p] for p in paths]
+    paths = [[(round((x - cx) * k + CENTRE, 2), round((y - cy) * k + CENTRE, 2)) for x, y in p] for p in paths]
 
     for name, pts in zip(('path_outer.txt', 'path_hole.txt'), paths):
         out = [f'M{pts[0][0]:g},{pts[0][1]:g}']

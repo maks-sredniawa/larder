@@ -133,10 +133,7 @@ def ground(size):
 def draw_mark(base, cx, cy, size):
     """The shared mark from `mark.py`, centred on (cx, cy) at `size` px across, in final pixels.
 
-    Painted onto its own layer so the hole can be punched to full transparency rather than filled
-    with a guess at the ground colour — the ground here is a gradient or a photograph, so a painted
-    hole would match it at one height at best. The launcher icon gets the same hole from the same
-    declaration, by winding rather than by alpha.
+    On its own layer, so that a hole punches through to the ground, which is a gradient or a photograph.
     """
     layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
