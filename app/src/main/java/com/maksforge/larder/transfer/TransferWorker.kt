@@ -138,7 +138,7 @@ class TransferWorker(
 
     companion object {
         private const val CHANNEL = "transfers"
-        private const val NOTIFICATION_ID = 1
+        internal const val NOTIFICATION_ID = 1
         private const val HELD_UP_ID = 2
         private const val ENTER_AGAIN_MS = 3_000L
         private const val RETRY = "retry"
