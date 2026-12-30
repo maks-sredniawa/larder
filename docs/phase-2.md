@@ -15,13 +15,14 @@ Larder closed is on the computer a few minutes later, byte for byte, with the pl
 
 ## What is in, and what is deliberately not
 
-**In:** one server, the camera's album and any others the user ticks, photos and videos, old and new, Wi-Fi only unless
+**In:** one server, the camera's album and any others the user ticks, photos and videos, old and new or only new, Wi-Fi only unless
 mobile data is allowed.
 
 **Not in, and each with a reason rather than a phase:**
 
 - **Freeing space on the phone.** Larder keeps one copy. Deleting the other would make it the only one.
-- **Several servers at once, a start date, photos without videos.** Nobody asked, and each is a state to explain.
+- **Several servers at once, a start date to pick, photos without videos.** Nobody asked, and each is a state to explain.
+  Leaving out what is already on the phone was asked for after the door, and is in (ADR-0010).
 - **A list of what could not be read.** The count is there. The list waits for a case where it would have helped.
 - **A reminder after days without a finished backup.** A computer that is off is an ordinary week for some. The screen
   shows the date instead.

@@ -46,7 +46,9 @@ fun BackupAlbumsScreen(
                 LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.section)) {
                     item("intro") {
                         Text(
-                            stringResource(R.string.backup_albums_intro),
+                            stringResource(
+                                if (state.onlyNew) R.string.backup_albums_intro_new else R.string.backup_albums_intro,
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = Spacing.base, vertical = Spacing.snug),

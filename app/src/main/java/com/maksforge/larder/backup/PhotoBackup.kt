@@ -111,7 +111,7 @@ class PhotoBackup(
                 serverId = server.id,
                 folder = folderOn(server, it),
                 albums = albums,
-                since = if (onlyNew) now() else it.since,
+                since = it.since ?: if (onlyNew) now() else null,
                 begun = it.begun.takeUnless { elsewhere },
                 trouble = null,
                 leftOut = 0,
@@ -189,7 +189,7 @@ class PhotoBackup(
         if (book.now().on) turnOff()
         // The pass that was just cancelled may still write to the list once.
         running.withLock { forgetList(serverId) }
-        book.update { it.copy(serverId = "", folder = emptyList(), completedAt = 0) }
+        book.update { it.copy(serverId = "", folder = emptyList(), since = null, completedAt = 0) }
     }
 
     private suspend fun forgetList(serverId: String) {
@@ -408,10 +408,7 @@ class PhotoBackup(
         fun folderOn(
             server: PairedServer,
             setup: BackupSetup,
-        ): List<String> {
-            val known = setup.serverId == server.id && setup.folder.isNotEmpty()
-            return if (known) setup.folder else listOf(TOP, safeName(server.phoneName))
-        }
+        ): List<String> = setup.folder.ifEmpty { listOf(TOP, safeName(server.phoneName)) }
 
         private const val LOOK_AGAIN_AFTER = 50
         private const val REFUSALS_IN_A_ROW = 5

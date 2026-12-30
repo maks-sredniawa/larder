@@ -248,3 +248,23 @@ A small fix for the notification that shows progress.
 Mała poprawka powiadomienia o postępie.
 • Gdy kopia zdjęć albo wysyłanie się kończy, powiadomienie o postępie teraz znika. Wcześniej mogło zostać i wyglądać, jakby Larder nadal pracował
 ```
+
+### 0.3.0 — only new photos, and a folder of your own
+
+**English** — 343/500:
+
+```
+You decide what photo backup copies, and where.
+• Skip the photos already on your phone: when you switch backup on, Larder shows how much is waiting and asks whether to copy it all or only new ones
+• Backup already on? Leave the older ones out with one switch, on the Photo backup screen
+• Choose the name of the backup folder on your computer
+```
+
+**Polish** — 329/500:
+
+```
+Ty decydujesz, co i dokąd kopiuje Larder.
+• Pomiń zdjęcia, które już są w telefonie: przy włączaniu kopii Larder pokaże, ile ich czeka, i zapyta, czy kopiować wszystkie, czy tylko nowe
+• Kopia już działa? Starsze zdjęcia pominiesz jednym przełącznikiem na ekranie kopii zdjęć
+• Wybierz własną nazwę folderu na kopię na komputerze
+```

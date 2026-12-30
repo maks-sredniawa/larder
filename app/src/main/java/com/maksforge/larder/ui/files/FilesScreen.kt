@@ -6,10 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -35,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -85,6 +80,8 @@ import com.maksforge.larder.ui.common.NewFolderDialog
 import com.maksforge.larder.ui.common.OpenedFile
 import com.maksforge.larder.ui.common.Pane
 import com.maksforge.larder.ui.common.ProblemPane
+import com.maksforge.larder.ui.common.ScrollingSheet
+import com.maksforge.larder.ui.common.SheetRow
 import com.maksforge.larder.ui.common.StatusLine
 import com.maksforge.larder.ui.common.Tile
 import com.maksforge.larder.ui.common.UnreachablePane
@@ -545,35 +542,6 @@ private fun ServersSheet(
     } else {
         SheetRow(stringResource(R.string.servers_add), onAdd)
         SheetRow(stringResource(R.string.first_paste), onPaste)
-    }
-}
-
-/** In landscape a sheet is lower than its rows. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ScrollingSheet(
-    onDismiss: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) = ModalBottomSheet(onDismissRequest = onDismiss) {
-    Column(Modifier.verticalScroll(rememberScrollState()), content = content)
-}
-
-@Composable
-private fun SheetRow(
-    text: String,
-    onClick: () -> Unit,
-    hint: String? = null,
-) = Column(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(Spacing.base),
-    verticalArrangement = Arrangement.spacedBy(Spacing.hair),
-) {
-    Text(text, style = MaterialTheme.typography.bodyLarge)
-    if (hint != null) {
-        Text(
-            hint,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
