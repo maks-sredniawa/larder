@@ -362,7 +362,7 @@
     <string name="backup_server">Serwer</string>
     <string name="backup_folder_hint">W nim Larder tworzy folder na każdy rok i miesiąc.</string>
     <string name="backup_change_folder">Wybierz inny folder</string>
-    <string name="backup_folder_body">Od teraz zdjęcia i filmy trafiają do tego folderu. To, co już przesłano, zostaje w starym folderze i nie prześle się ponownie. Larder nie zmienia nazw na komputerze. Jeśli zmienisz tam nazwę folderu, wpisz tutaj tę samą.</string>
+    <string name="backup_folder_body">Od teraz zdjęcia i filmy trafiają do tego folderu. To, co już przesłano, zostaje w starym folderze i nie prześle się ponownie. Jeśli zmienisz nazwę folderu na komputerze, wpisz tutaj tę samą.</string>
     <string name="backup_folder_slash">Foldery oddziel znakiem /.</string>
     <string name="backup_folder_bad">Nazwa folderu nie może być pusta, zawierać znaków \\ : * ? \" &lt; &gt; | ani kończyć się kropką.</string>
     <string name="backup_change_server">Wybierz inny serwer</string>
