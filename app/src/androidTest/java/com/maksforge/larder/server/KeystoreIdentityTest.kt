@@ -3,6 +3,7 @@ package com.maksforge.larder.server
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.maksforge.larder.demo.DemoServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +67,8 @@ class KeystoreIdentityTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.cacheDir, "abandoned-${System.nanoTime()}.preferences_pb")
         val book = ServerBook(PreferenceDataStoreFactory.create(scope = scope) { file })
-        val servers = Servers(book, identities, scope) { _, _ -> }
+        val servers =
+            Servers(book, identities, scope, { _, _ -> }, DemoServer(File("unused"), "Demo") { }, endDemo = { })
         PlainServer(serverKey, keepOpen = true).use { server ->
             val link =
                 PairingLink("PC", serverKey.certificate.keyHash(), "code", listOf("127.0.0.1:${server.port}"))
