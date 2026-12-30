@@ -2,7 +2,7 @@ package com.maksforge.larder.transfer
 
 import android.system.ErrnoException
 import android.system.OsConstants
-import com.maksforge.larder.server.ServerApi
+import com.maksforge.larder.server.OpenServer
 import com.maksforge.larder.server.ServerRefusal
 import com.maksforge.larder.server.ServerUnreachable
 import kotlinx.coroutines.CancellationException
@@ -43,8 +43,8 @@ data class FolderChange(
 class TransferRunner(
     private val book: TransferBook,
     private val files: PhoneFiles,
-    private val connect: suspend (serverId: String) -> ServerApi?,
-    private val onFinished: suspend () -> Unit,
+    private val connect: suspend (serverId: String) -> OpenServer?,
+    private val onFinished: suspend (serverId: String) -> Unit,
     private val discardCopy: (uri: String) -> Unit,
     private val abandon: (upload: Transfer) -> Unit,
     private val wake: () -> Unit,
@@ -269,12 +269,12 @@ class TransferRunner(
             }
         book.update(transfer.id) { it.copy(state = TransferState.Done, localUri = local, unfinished = null) }
         if (transfer.kind == TransferKind.Upload) discardCopy(local)
-        onFinished()
+        onFinished(transfer.serverId)
         if (transfer.kind == TransferKind.Upload) _changes.tryEmit(FolderChange(transfer.serverId, transfer.folder))
     }
 
     private suspend fun upload(
-        api: ServerApi,
+        api: OpenServer,
         transfer: Transfer,
     ): String {
         val uri = checkNotNull(transfer.localUri)
@@ -291,7 +291,7 @@ class TransferRunner(
     }
 
     private suspend fun download(
-        api: ServerApi,
+        api: OpenServer,
         transfer: Transfer,
     ): String {
         transfer.unfinished?.let(files::discard)

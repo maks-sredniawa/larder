@@ -43,6 +43,9 @@ When you share something to Larder from another app, the app first copies it int
 because Android lets it read the original only for a moment. The copy is deleted once it is uploaded or you
 cancel the upload.
 
+The demo, for people without a server, uses no network. Its sample files, and copies of whatever you add to it or back up in
+it, stay in the app's private storage until you leave the demo or pair a server.
+
 ## What the app can access, and why
 
 - **Network access**, to reach your paired servers. The app also checks whether you are on mobile data, to

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.maksforge.larder.AppContainer
 import com.maksforge.larder.MainApplication
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.ServerStatus
 import com.maksforge.larder.tip.tipAskDue
@@ -76,7 +77,7 @@ class FilesViewModel(
             view,
             uploads,
         ) { all, current, path, view, (moving, progress) ->
-            val atTop = path.isEmpty() && view.pane is Pane.Listing
+            val asks = path.isEmpty() && view.pane is Pane.Listing && current?.isDemo != true
             FilesUiState(
                 ready = true,
                 servers = all,
@@ -93,8 +94,8 @@ class FilesViewModel(
                             it.folder == path
                     },
                 progress = progress,
-                showTipAsk = view.showTipAsk && !view.showBackupAsk && atTop,
-                showBackupAsk = view.showBackupAsk && atTop,
+                showTipAsk = view.showTipAsk && !view.showBackupAsk && asks,
+                showBackupAsk = view.showBackupAsk && asks,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FilesUiState())
 
@@ -139,6 +140,10 @@ class FilesViewModel(
     fun openFolder(path: List<String>) {
         folder.value = path
         load(Pane.Loading)
+    }
+
+    fun startDemo() {
+        container.applicationScope.launch { container.startDemo() }
     }
 
     fun choose(server: PairedServer) {

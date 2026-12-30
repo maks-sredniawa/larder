@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maksforge.larder.R
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.media.mediaKind
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.RemoteEntry
@@ -91,6 +92,8 @@ import com.maksforge.larder.ui.common.fileIcon
 import com.maksforge.larder.ui.common.openedFileSaver
 import com.maksforge.larder.ui.common.rememberDownload
 import com.maksforge.larder.ui.common.sizeText
+import com.maksforge.larder.ui.demo.DemoNote
+import com.maksforge.larder.ui.demo.LeaveDemoDialog
 import com.maksforge.larder.work.rememberNotificationPermissionAsk
 import kotlinx.coroutines.launch
 
@@ -105,6 +108,7 @@ fun FilesScreen(
     onOpenTransfers: () -> Unit,
     onOpenSupport: () -> Unit,
     onOpenBackup: () -> Unit,
+    onPairFromDemo: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FilesViewModel = viewModel(factory = FilesViewModel.Factory, extras = appViewModelExtras()),
 ) {
@@ -114,6 +118,7 @@ fun FilesScreen(
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+    var leavingDemo by rememberSaveable { mutableStateOf(false) }
     var namingFolder by rememberSaveable { mutableStateOf(false) }
     var opened by rememberSaveable(stateSaver = openedFileSaver) { mutableStateOf<OpenedFile?>(null) }
 
@@ -177,7 +182,7 @@ fun FilesScreen(
         val current = state.current
         when {
             !state.ready -> Unit
-            current == null -> FirstRun(entry, Modifier.padding(insets))
+            current == null -> FirstRun(entry, onDemo = viewModel::startDemo, Modifier.padding(insets))
             else ->
                 Column(Modifier.padding(insets)) {
                     if (state.folder.isNotEmpty()) Breadcrumb(state.folder, viewModel::openFolder)
@@ -194,6 +199,8 @@ fun FilesScreen(
                         onRemove = { onOpenServer(current.id) },
                         onOpenSupport = onOpenSupport,
                         onOpenBackup = onOpenBackup,
+                        onPairFromDemo = onPairFromDemo,
+                        onLeaveDemo = { leavingDemo = true },
                     )
                 }
         }
@@ -221,10 +228,19 @@ fun FilesScreen(
                     sheet = null
                     entry.paste()
                 },
+                onPairFromDemo = {
+                    sheet = null
+                    onPairFromDemo()
+                },
+                onLeaveDemo = {
+                    sheet = null
+                    leavingDemo = true
+                },
             )
         Sheet.Add ->
             AddSheet(
                 folderName = folderName,
+                inDemo = state.current?.isDemo == true,
                 onDismiss = { sheet = null },
                 onPhotos = {
                     sheet = null
@@ -244,9 +260,12 @@ fun FilesScreen(
     if (namingFolder) {
         NewFolderDialog(folderName, onDismiss = { namingFolder = false }, onCreate = viewModel::makeFolder)
     }
+    if (leavingDemo) {
+        LeaveDemoDialog(onDismiss = { leavingDemo = false }, onLeft = { leavingDemo = false })
+    }
     opened?.let { file ->
         FileSheet(
-            file = file.entry,
+            file = file,
             onDismiss = { opened = null },
             onDownload = {
                 opened = null
@@ -275,7 +294,7 @@ private fun ServerTitle(
             )
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
-        StatusLine(state.pane, state.status)
+        StatusLine(state.pane, state.status, inDemo = state.current?.isDemo == true)
     }
 }
 
@@ -299,6 +318,8 @@ private fun ServerPane(
     onRemove: () -> Unit,
     onOpenSupport: () -> Unit,
     onOpenBackup: () -> Unit,
+    onPairFromDemo: () -> Unit,
+    onLeaveDemo: () -> Unit,
 ) {
     when (val pane = state.pane) {
         Pane.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -328,7 +349,17 @@ private fun ServerPane(
         is Pane.Listing ->
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::refresh, Modifier.fillMaxSize()) {
                 if (pane.entries.isEmpty() && state.uploads.isEmpty()) EmptyState(stringResource(R.string.files_empty))
-                FileList(state, pane.entries, viewModel, onOpenFile, onFileDetails, onOpenSupport, onOpenBackup)
+                FileList(
+                    state = state,
+                    entries = pane.entries,
+                    viewModel = viewModel,
+                    onOpenFile = onOpenFile,
+                    onFileDetails = onFileDetails,
+                    onOpenSupport = onOpenSupport,
+                    onOpenBackup = onOpenBackup,
+                    onPairFromDemo = onPairFromDemo,
+                    onLeaveDemo = onLeaveDemo,
+                )
             }
     }
 }
@@ -342,10 +373,19 @@ private fun FileList(
     onFileDetails: (RemoteEntry) -> Unit,
     onOpenSupport: () -> Unit,
     onOpenBackup: () -> Unit,
+    onPairFromDemo: () -> Unit,
+    onLeaveDemo: () -> Unit,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        if (state.current?.isDemo == true && state.folder.isEmpty()) {
+            item("demo") {
+                Box(Modifier.padding(horizontal = Spacing.base)) {
+                    DemoCard(onPair = onPairFromDemo, onLeave = onLeaveDemo)
+                }
+            }
+        }
         if (state.showBackupAsk) {
             item("backup") {
                 Box(Modifier.padding(horizontal = Spacing.base)) {
@@ -441,6 +481,8 @@ private fun ServersSheet(
     onDetails: (String) -> Unit,
     onAdd: () -> Unit,
     onPaste: () -> Unit,
+    onPairFromDemo: () -> Unit,
+    onLeaveDemo: () -> Unit,
 ) = ModalBottomSheet(onDismissRequest = onDismiss) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -456,6 +498,7 @@ private fun ServersSheet(
             name = server.name,
             detail =
                 when {
+                    server.isDemo -> stringResource(R.string.demo_status)
                     status != null ->
                         stringResource(
                             R.string.files_free_of,
@@ -465,7 +508,9 @@ private fun ServersSheet(
                     else -> stringResource(R.string.reach_last, context.dateText(server.lastReached))
                 },
             tile = {
-                if (selected) {
+                if (server.isDemo) {
+                    Tile(R.drawable.ic_phone, colors.secondaryContainer, colors.onSecondaryContainer)
+                } else if (selected) {
                     Tile(R.drawable.ic_computer, colors.primaryContainer, colors.onPrimaryContainer)
                 } else {
                     Tile(R.drawable.ic_computer, colors.surfaceContainerHigh, colors.onSurfaceVariant)
@@ -480,8 +525,13 @@ private fun ServersSheet(
         }
     }
     HorizontalDivider(Modifier.padding(vertical = Spacing.tight))
-    SheetRow(stringResource(R.string.servers_add), onAdd)
-    SheetRow(stringResource(R.string.first_paste), onPaste)
+    if (state.current?.isDemo == true) {
+        SheetRow(stringResource(R.string.demo_pair), onPairFromDemo, stringResource(R.string.demo_pair_hint))
+        SheetRow(stringResource(R.string.demo_leave), onLeaveDemo)
+    } else {
+        SheetRow(stringResource(R.string.servers_add), onAdd)
+        SheetRow(stringResource(R.string.first_paste), onPaste)
+    }
 }
 
 @Composable
@@ -507,6 +557,7 @@ private fun SheetRow(
 @Composable
 private fun AddSheet(
     folderName: String,
+    inDemo: Boolean,
     onDismiss: () -> Unit,
     onPhotos: () -> Unit,
     onFiles: () -> Unit,
@@ -517,6 +568,7 @@ private fun AddSheet(
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.padding(horizontal = Spacing.base, vertical = Spacing.tight).semantics { heading() },
     )
+    if (inDemo) DemoNote(stringResource(R.string.demo_upload_note))
     val losesLocation = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     SheetRow(
         stringResource(R.string.add_photos),

@@ -42,6 +42,7 @@ import com.maksforge.larder.transfer.TransferState
 import com.maksforge.larder.transfer.isPending
 import com.maksforge.larder.ui.backup.BackupAlbumsScreen
 import com.maksforge.larder.ui.backup.PhotoBackupScreen
+import com.maksforge.larder.ui.demo.PairFromDemoScreen
 import com.maksforge.larder.ui.files.FilesScreen
 import com.maksforge.larder.ui.pair.PairScreen
 import com.maksforge.larder.ui.servers.ServerDetailsScreen
@@ -191,6 +192,13 @@ fun MainNavigation(
                             onOpenTransfers = { backStack.showTopLevel(TopLevelDestination.TransfersTab) },
                             onOpenSupport = { backStack.add(Support) },
                             onOpenBackup = { backStack.add(PhotoBackup) },
+                            onPairFromDemo = { backStack.add(PairFromDemo) },
+                        )
+                    }
+                    entry<PairFromDemo> {
+                        PairFromDemoScreen(
+                            onBack = { backStack.removeLastOrNull() },
+                            onPair = { link -> backStack.add(PairServer(link)) },
                         )
                     }
                     entry<PairServer> { key ->

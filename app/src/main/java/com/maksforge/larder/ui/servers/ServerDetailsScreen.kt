@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
 import com.maksforge.larder.backup.BackupSetup
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.server.ServerStatus
 import com.maksforge.larder.ui.common.DetailScaffold
 import com.maksforge.larder.ui.common.FactRow
@@ -28,6 +29,8 @@ import com.maksforge.larder.ui.common.LinkRow
 import com.maksforge.larder.ui.common.LinkTarget
 import com.maksforge.larder.ui.common.dateText
 import com.maksforge.larder.ui.common.sizeText
+import com.maksforge.larder.ui.demo.DemoNote
+import com.maksforge.larder.ui.demo.LeaveDemoDialog
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -58,7 +61,9 @@ fun ServerDetailsScreen(
 
     DetailScaffold(title = server?.name.orEmpty(), onBack = onBack) { modifier ->
         if (server == null) return@DetailScaffold
+        val demo = server.isDemo
         Column(modifier.verticalScroll(rememberScrollState())) {
+            if (demo) DemoNote(stringResource(R.string.demo_details_note))
             FactRow(
                 stringResource(R.string.server_space),
                 status?.let {
@@ -67,22 +72,33 @@ fun ServerDetailsScreen(
                         context.sizeText(it.freeBytes),
                         context.sizeText(it.totalBytes),
                     )
-                } ?: stringResource(R.string.reach_last, context.dateText(server.lastReached)),
+                } ?: if (demo) "" else stringResource(R.string.reach_last, context.dateText(server.lastReached)),
             )
-            FactRow(stringResource(R.string.server_phone_name), server.phoneName)
-            FactRow(stringResource(R.string.server_paired), context.dateText(server.pairedAt))
-            FactRow(stringResource(R.string.server_addresses), server.addresses.joinToString("\n"))
+            if (!demo) {
+                FactRow(stringResource(R.string.server_phone_name), server.phoneName)
+                FactRow(stringResource(R.string.server_paired), context.dateText(server.pairedAt))
+                FactRow(stringResource(R.string.server_addresses), server.addresses.joinToString("\n"))
+            }
             if (holdsBackup) {
                 LinkRow(
                     stringResource(R.string.backup_title),
                     LinkTarget.Inside,
                     onClick = onOpenBackup,
-                    subtitle = stringResource(R.string.backup_here_hint),
+                    subtitle = if (demo) null else stringResource(R.string.backup_here_hint),
                 )
             }
-            LinkRow(stringResource(R.string.remove_action), LinkTarget.Here, onClick = { confirming = true })
+            val leave = if (demo) R.string.demo_leave else R.string.remove_action
+            LinkRow(stringResource(leave), LinkTarget.Here, onClick = { confirming = true })
         }
-        if (confirming) {
+        if (confirming && demo) {
+            LeaveDemoDialog(
+                onDismiss = { confirming = false },
+                onLeft = {
+                    confirming = false
+                    onBack()
+                },
+            )
+        } else if (confirming) {
             AlertDialog(
                 onDismissRequest = { confirming = false },
                 title = { Text(stringResource(R.string.remove_title, server.name)) },
@@ -97,11 +113,7 @@ fun ServerDetailsScreen(
                         onClick = {
                             confirming = false
                             // Outlives the screen, which leaves at once.
-                            container.applicationScope.launch {
-                                container.backup.forgetServer(serverId)
-                                container.transfers.forgetServer(serverId)
-                                container.servers.remove(serverId)
-                            }
+                            container.applicationScope.launch { container.removeServer(serverId) }
                             onBack()
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),

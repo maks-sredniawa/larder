@@ -62,7 +62,7 @@ class PhotosViewModel(
     private val copies: ViewedCopies,
     private val file: OpenedFile,
 ) : ViewModel() {
-    private val agreements = MobileDataAgreements(context::costsMobileData)
+    private val agreements = MobileDataAgreements { size -> context.costsMobileData(size, file.serverId) }
     private val entries = MutableStateFlow(listOf(file.entry))
     private val photos = MutableStateFlow(emptyMap<String, Photo>())
     private val jobs = mutableMapOf<String, Job>()

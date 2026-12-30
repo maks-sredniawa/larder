@@ -1,6 +1,9 @@
 package com.maksforge.larder.server
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.maksforge.larder.demo.DEMO_ID
+import com.maksforge.larder.demo.DemoServer
+import com.maksforge.larder.demo.demoEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,7 +36,18 @@ class ServersTest {
     private fun servers(scope: CoroutineScope): Servers {
         val file = folder.newFile("servers.preferences_pb").also { it.delete() }
         val book = ServerBook(PreferenceDataStoreFactory.create(scope = scope) { file })
-        return Servers(book, identities, scope) { old, new -> replaced += old to new }
+        val demo = DemoServer(folder.newFolder(), "Demo") { }
+        lateinit var servers: Servers
+        servers =
+            Servers(
+                book,
+                identities,
+                scope,
+                onReplaced = { old, new -> replaced += old to new },
+                demo = demo,
+                endDemo = { servers.remove(DEMO_ID) },
+            )
+        return servers
     }
 
     private suspend fun Servers.pair(
@@ -70,6 +84,29 @@ class ServersTest {
                     .first()
                     ?.id,
             )
+        }
+
+    @Test
+    fun `the demo ends when a server is paired, and not before`() =
+        runTest {
+            val servers = servers(backgroundScope)
+            servers.startDemo(demoEntry("Demo", "Phone"))
+            val abandoned = servers.startPairing("one", PairingLink("PC", "key", "code", listOf("h:1")))
+            servers.abandonPairing("one", abandoned)
+            assertEquals(
+                listOf(DEMO_ID),
+                servers.book.servers
+                    .first()
+                    .map { it.id },
+            )
+            servers.pair("two", "key")
+            assertEquals(
+                listOf("two"),
+                servers.book.servers
+                    .first()
+                    .map { it.id },
+            )
+            assertEquals(emptyList<Any>(), replaced)
         }
 
     private val realTime = CoroutineScope(SupervisorJob() + Dispatchers.IO)

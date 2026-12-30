@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.getSystemService
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.R
+import com.maksforge.larder.demo.DEMO_ID
 import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.transfer.CreateFile
@@ -96,7 +97,7 @@ fun rememberDownload(onStarted: () -> Unit): (OpenedFile) -> Unit {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FileSheet(
-    file: RemoteEntry,
+    file: OpenedFile,
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
 ) = ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -104,18 +105,18 @@ fun FileSheet(
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(bottom = Spacing.section)) {
         EntryRow(
-            name = file.name,
-            detail = context.factsText(file),
-            tile = { Tile(fileIcon(file.name), colors.surfaceContainerHigh, colors.onSurfaceVariant) },
+            name = file.entry.name,
+            detail = context.factsText(file.entry),
+            tile = { Tile(fileIcon(file.entry.name), colors.surfaceContainerHigh, colors.onSurfaceVariant) },
         )
-        DownloadOffer(file.size, onDownload, Modifier.padding(horizontal = Spacing.base))
+        DownloadOffer(file, onDownload, Modifier.padding(horizontal = Spacing.base))
     }
 }
 
 /** The one way to download a file, with where it goes and what it may cost. */
 @Composable
 fun DownloadOffer(
-    size: Long,
+    file: OpenedFile,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
     alignment: Alignment.Horizontal = Alignment.Start,
@@ -128,7 +129,7 @@ fun DownloadOffer(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = Spacing.tight),
     )
-    if (LocalContext.current.costsMobileData(size)) {
+    if (LocalContext.current.costsMobileData(file.entry.size, file.serverId)) {
         Text(
             stringResource(R.string.file_metered),
             style = MaterialTheme.typography.bodyMedium,
@@ -141,9 +142,14 @@ fun Context.factsText(file: RemoteEntry) = "${sizeText(file.size)} · ${dateText
 
 private const val LARGE_FILE = 50_000_000L
 
-fun Context.costsMobileData(size: Long) = size > LARGE_FILE && onMobileData()
+fun Context.costsMobileData(
+    size: Long,
+    serverId: String,
+) = size > LARGE_FILE && onMobileData(serverId)
 
-fun Context.onMobileData() = getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == true
+/** False for the demo, which uses no network. */
+fun Context.onMobileData(serverId: String) =
+    serverId != DEMO_ID && getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == true
 
 @Composable
 fun EntryRow(

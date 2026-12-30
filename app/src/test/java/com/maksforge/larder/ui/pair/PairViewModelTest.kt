@@ -1,6 +1,7 @@
 package com.maksforge.larder.ui.pair
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.maksforge.larder.demo.DemoServer
 import com.maksforge.larder.server.FakeIdentities
 import com.maksforge.larder.server.PairingLink
 import com.maksforge.larder.server.ServerBook
@@ -20,6 +21,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicInteger
@@ -58,7 +60,23 @@ class PairViewModelTest {
         val file = folder.newFile("servers.preferences_pb").also { it.delete() }
         val book = ServerBook(PreferenceDataStoreFactory.create(scope = scope) { file })
         val link = PairingLink("PC", "k".repeat(43), "code", listOf("127.0.0.1:${stranger.localPort}"))
-        return PairViewModel(link, "Phone", Servers(book, identities, scope) { _, _ -> }, askFirst)
+        return PairViewModel(
+            link,
+            "Phone",
+            Servers(
+                book,
+                identities,
+                scope,
+                { _, _ -> },
+                DemoServer(
+                    File("unused"),
+                    "Demo",
+                ) {
+                },
+                endDemo = { },
+            ),
+            askFirst,
+        )
     }
 
     @Test

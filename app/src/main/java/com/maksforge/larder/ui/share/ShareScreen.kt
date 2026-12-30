@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maksforge.larder.R
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.media.MediaKind
 import com.maksforge.larder.media.mediaKind
 import com.maksforge.larder.theme.Spacing
@@ -65,6 +66,7 @@ import com.maksforge.larder.ui.common.costsMobileData
 import com.maksforge.larder.ui.common.fileIcon
 import com.maksforge.larder.ui.common.keepsKeyboardFocus
 import com.maksforge.larder.ui.common.sizeText
+import com.maksforge.larder.ui.demo.DemoNote
 import com.maksforge.larder.work.rememberNotificationPermissionAsk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -256,6 +258,7 @@ private fun ColumnScope.Summary(
         Title(stringResource(R.string.share_title))
         FilesRow(state.files, state.total)
         Destination(shown, onChoose = viewModel::chooseFolder.takeIf { state.copying == null })
+        if (target.server.isDemo) DemoNote(stringResource(R.string.demo_upload_note))
         ServerNews(
             target = target,
             folderGone = state.folderGone,
@@ -374,7 +377,14 @@ private fun FileHints(state: ShareUiState) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             state.files.any { mediaKind(it.name) in listOf(MediaKind.Photo, MediaKind.Video) }
     if (losesLocation) Hint(stringResource(R.string.share_location_hint))
-    if (LocalContext.current.costsMobileData(state.total ?: 0)) {
+    if (LocalContext.current.costsMobileData(
+            state.total ?: 0,
+            state.target
+                ?.server
+                ?.id
+                .orEmpty(),
+        )
+    ) {
         Text(
             stringResource(R.string.file_metered),
             style = MaterialTheme.typography.bodyMedium,

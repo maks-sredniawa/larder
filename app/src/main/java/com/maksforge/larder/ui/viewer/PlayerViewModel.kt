@@ -68,7 +68,8 @@ class PlayerViewModel(
     /** Where it was when Android ended the app, or null when the user has just opened it. */
     private val leftAt: Long?,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(PlayerUiState(asksFirst = context.costsMobileData(file.entry.size)))
+    private val _state =
+        MutableStateFlow(PlayerUiState(asksFirst = context.costsMobileData(file.entry.size, file.serverId)))
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
     private val _player = MutableStateFlow<ExoPlayer?>(null)

@@ -12,6 +12,7 @@ import com.maksforge.larder.backup.Album
 import com.maksforge.larder.backup.BackupStatus
 import com.maksforge.larder.backup.LibraryAccess
 import com.maksforge.larder.backup.PhotoBackup
+import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.server.PairedServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -59,7 +61,13 @@ class PhotoBackupViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
-        viewModelScope.launch { container.preferences.markBackupAskAnswered() }
+        viewModelScope.launch {
+            val inDemo =
+                container.servers.book.current
+                    .first()
+                    ?.isDemo == true
+            if (!inDemo) container.preferences.markBackupAskAnswered()
+        }
         viewModelScope.launch {
             library.changes().collect {
                 backup.look()

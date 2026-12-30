@@ -95,6 +95,7 @@ app/src/main/java/<namespace>/
   server/      pairing link, the phone's key, the pinned connection, the book of paired servers
   transfer/    the queue, the worker that drains it, and the phone's side of a file
   backup/      photo backup: what the phone has, what the server has, and the worker that closes the gap (ADR-0010)
+  demo/        sample files and the stand-in that answers for a server from this phone (ADR-0011)
   media/       what the viewer can open: the player's source, the photo decoder, what can go wrong
   data/        preferences
   theme/       generated palette, type scale, spacing, the night-mode window half

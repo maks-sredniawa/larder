@@ -94,7 +94,7 @@ internal fun PhotoViewer(
         val ahead = if (page < before) page - 1 else page + 1
         before = page
         name = entries[page].name
-        viewModel.look(entries[page], entries.getOrNull(ahead)?.takeIf { !context.onMobileData() })
+        viewModel.look(entries[page], entries.getOrNull(ahead)?.takeIf { !context.onMobileData(file.serverId) })
     }
 
     val photoFocus = remember { FocusRequester() }

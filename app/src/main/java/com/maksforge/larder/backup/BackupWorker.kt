@@ -19,6 +19,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.maksforge.larder.MainApplication
+import com.maksforge.larder.demo.DEMO_ID
 import com.maksforge.larder.work.endLeftoverForeground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -186,7 +187,12 @@ class BackupWorker(
         ) {
             val setup = setup(context)
             if (!setup.on) return
-            val network = if (setup.onMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED
+            val network =
+                when {
+                    setup.serverId == DEMO_ID -> NetworkType.NOT_REQUIRED
+                    setup.onMobileData -> NetworkType.CONNECTED
+                    else -> NetworkType.UNMETERED
+                }
             val work = WorkManager.getInstance(context)
             work.enqueueUniqueWork(
                 PASS,

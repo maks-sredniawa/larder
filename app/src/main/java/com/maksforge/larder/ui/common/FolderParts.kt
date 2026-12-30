@@ -60,10 +60,16 @@ private data class Status(
 fun StatusLine(
     pane: Pane,
     status: ServerStatus?,
+    inDemo: Boolean,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val free = status?.let { stringResource(R.string.files_free, context.sizeText(it.freeBytes)) }
+    val free =
+        if (inDemo) {
+            stringResource(R.string.demo_status)
+        } else {
+            status?.let { stringResource(R.string.files_free, context.sizeText(it.freeBytes)) }
+        }
     StatusLine(
         when (pane) {
             Pane.Unreachable -> Status(stringResource(R.string.files_cant_reach), colors.tertiary, Mark.Ring)
