@@ -10,6 +10,11 @@ work by reading this file alone.
 - [x] **Scan the QR with a real camera.** Scanned and paired on 2026-12-27, from an enlarged image of the code
       rather than the terminal's own drawing.
 
+## Open from phase 2
+
+- [ ] **Photo backup on the owner's Xiaomi**, with the app closed, once with autostart and once without
+      ([`phase-2.md`](phase-2.md), R4). An emulator has no HyperOS to stop it.
+
 ## Before the first upload
 
 - [x] **Delete what the app does not need**, while deleting is free — [`optional-modules.md`](optional-modules.md)
