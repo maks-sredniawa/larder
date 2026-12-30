@@ -60,7 +60,7 @@ Press the Windows key, type `powershell` and press Enter. Then:
 
 ```powershell
 mkdir $HOME\Larder
-mv $HOME\Downloads\larder-windows-amd64.exe $HOME\Larder\larder.exe
+mv -Force $HOME\Downloads\larder-windows-amd64.exe $HOME\Larder\larder.exe
 cd $HOME\Larder
 ```
 
@@ -221,7 +221,8 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.maksforge.larder.pli
 
 ### Windows: start when you log in
 
-In PowerShell, this puts a shortcut among the programs that Windows starts:
+In PowerShell, this puts a shortcut among the programs that Windows starts. If you share another
+folder, write it in the third line:
 
 ```powershell
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\Larder.lnk")
