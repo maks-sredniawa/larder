@@ -57,8 +57,9 @@ photo and video permissions declaration; the listing's notes; `scripts/aab-permi
 
 - In the background Android gives a pass about ten minutes at a time, so a first backup of many gigabytes takes days
   unless Larder is left open. The screen says so.
-- A server out of reach is tried again after 30 minutes, then an hour and so on, up to Android's limit of five hours, or
-  at once when Larder is opened.
+- A server out of reach is tried again after 30 minutes, then an hour and so on, up to Android's limit of five hours. A
+  new photo, a return of the network or opening Larder tries at once.
+- The bar counts photos, not bytes, so one long video at the end stands at 96% for a while.
 - An edited photo is uploaded as a second file, since nothing here may replace the first.
 - Vendor phones that stop background work are read on the owner's Xiaomi, not on an emulator.
 
@@ -67,6 +68,6 @@ photo and video permissions declaration; the listing's notes; `scripts/aab-permi
 | # | Reading | Command | Result |
 | --- | --- | --- | --- |
 | R1 | Do originals arrive whole, place included? | `sha256sum` of 14 files with GPS, pushed to `DCIM/Camera` and read back from the server's folder | **all 14 equal**, Android 17 emulator *(2026-12-30)* |
-| R2 | Does a new photo go up with the app closed? | `am kill`, push a photo, wait for it on the server | **after 37 s**, Android 17 emulator *(2026-12-30)* |
-| R3 | Does it recover from a server that was away? | server stopped, photo pushed, `dumpsys jobscheduler`, server started, app opened | **retry set for 30 min, uploaded 3 s after opening** *(2026-12-30)* |
+| R2 | Does a new photo go up when Android has ended the app? | swiped away, `am kill`, `kill -9`, three each, `pidof` empty, then a photo | **9 of 9 in 10 to 11 s**, Android 12L emulator; before the pass at every process start it was **0 of 7**, because WorkManager dropped the trigger that woke the app *(2026-12-30)* |
+| R3 | Does a long background upload carry on past Android's limit? | 150 MB at 208 kB/s, no foreground service | **ended itself at 9:00, next pass 32 ms later, from the kept part, hash equal**, Android 12L emulator *(2026-12-30)* |
 | R4 | The same as R2 on HyperOS, with and without autostart | owner's phone | *(open: the phone is not connected)* |
