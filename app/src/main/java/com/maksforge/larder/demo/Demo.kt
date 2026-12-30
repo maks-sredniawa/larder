@@ -15,13 +15,14 @@ fun demoEntry(
     phoneName: String,
 ) = PairedServer(id = DEMO_ID, name = name, keyHash = DEMO_ID, addresses = emptyList(), phoneName = phoneName)
 
-/** What the demo's photo backup may copy: all it has already, and the newest that still fit in [limit]. */
+/** What the demo's photo backup may copy: all it has already, and the newest that fit beside the bytes it [spent]. */
 internal fun fitInDemo(
     photos: List<Photo>,
     had: (Photo) -> Boolean,
+    spent: Long,
     limit: Long = DEMO_BACKUP_BYTES,
 ): List<Photo> {
-    var room = limit - photos.filter(had).sumOf { it.size }
+    var room = limit - spent
     return photos.filter { photo ->
         if (had(photo)) return@filter true
         val fits = photo.size <= room

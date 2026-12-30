@@ -139,7 +139,7 @@
     <string name="demo_card_body">These files are samples that came with the app. Anything you add stays on this phone. Larder is made for a folder on your own computer: pair with it and the demo ends.</string>
     <string name="demo_pair">Pair with your server</string>
     <string name="demo_pair_hint">Ends the demo.</string>
-    <string name="demo_pair_ends">Pairing ends the demo and deletes everything you added to it.</string>
+    <string name="demo_pair_ends">Pairing ends the demo: everything you added to it is deleted, and its photo backup is switched off.</string>
     <string name="demo_leave">Leave the demo</string>
     <string name="demo_leave_title">Leave the demo?</string>
     <string name="demo_leave_body">This deletes the sample files and the copies of everything you added to the demo. Your own photos and files stay where they are.</string>

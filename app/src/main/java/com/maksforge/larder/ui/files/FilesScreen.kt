@@ -185,7 +185,17 @@ fun FilesScreen(
         val current = state.current
         when {
             !state.ready -> Unit
-            current == null -> FirstRun(entry, onDemo = viewModel::startDemo, Modifier.padding(insets))
+            current == null ->
+                FirstRun(
+                    entry,
+                    onDemo = { onFailed ->
+                        viewModel.startDemo {
+                            onFailed()
+                            scope.launch { snackbar.showSnackbar(resources.getString(R.string.stop_phone_full)) }
+                        }
+                    },
+                    Modifier.padding(insets),
+                )
             else ->
                 Column(Modifier.padding(insets)) {
                     if (state.folder.isNotEmpty()) Breadcrumb(state.folder, viewModel::openFolder)

@@ -23,6 +23,7 @@ import com.maksforge.larder.ui.common.makeFolder
 import com.maksforge.larder.ui.common.read
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -142,8 +143,9 @@ class FilesViewModel(
         load(Pane.Loading)
     }
 
-    fun startDemo() {
-        container.applicationScope.launch { container.startDemo() }
+    fun startDemo(onNoRoom: () -> Unit) {
+        val starting = container.applicationScope.async { container.startDemo() }
+        viewModelScope.launch { if (!starting.await()) onNoRoom() }
     }
 
     fun choose(server: PairedServer) {

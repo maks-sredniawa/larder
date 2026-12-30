@@ -177,7 +177,7 @@ private fun PasteDialog(
 fun FirstRun(
     entry: PairingEntry,
     /** Null inside the demo, which pairing ends. */
-    onDemo: (() -> Unit)?,
+    onDemo: ((onFailed: () -> Unit) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -241,14 +241,14 @@ fun FirstRun(
 }
 
 @Composable
-private fun TryDemo(onDemo: () -> Unit) =
+private fun TryDemo(onDemo: (onFailed: () -> Unit) -> Unit) =
     Column(Modifier.padding(horizontal = Spacing.base)) {
         var starting by remember { mutableStateOf(false) }
         FilledTonalButton(
             enabled = !starting,
             onClick = {
                 starting = true
-                onDemo()
+                onDemo { starting = false }
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.first_demo)) }

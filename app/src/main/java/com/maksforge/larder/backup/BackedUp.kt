@@ -16,6 +16,10 @@ class BackedUp(
     @Synchronized
     operator fun contains(photo: Photo) = photo.key in keys
 
+    /** Of all that was ever uploaded, whatever became of it on the phone since. */
+    @Synchronized
+    fun bytes() = keys.sumOf { it.substringBefore(' ').toLongOrNull() ?: 0 }
+
     @Synchronized
     fun add(photo: Photo) {
         if (!keys.add(photo.key)) return

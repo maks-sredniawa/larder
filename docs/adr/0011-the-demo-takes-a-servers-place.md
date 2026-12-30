@@ -14,8 +14,9 @@ the trouble all see nothing of it. The first screen therefore offers a **demo**:
   "uploaded" to the demo and then deleted from the phone by mistake. Pairing a server ends it, after the server is in the book.
 - **It uses no network**, and works in airplane mode. Neither worker waits for one while the demo is open.
 - **Photo backup is real but stops at 50 MB**: the newest photos that fit. Play judges the photo permission by this feature, so
-  it has to be seen working, and copying somebody's whole library into the app's storage would be absurd. The limit is on
-  what the library offers. ADR-0010's engine does not know of it.
+  it has to be seen working, and copying somebody's whole library into the app's storage would be absurd. It counts
+  everything ever copied in that demo, so another album or a photo deleted from the phone frees nothing. The limit is on the
+  list of photos the pass is given, and the rest of ADR-0010 holds as it is.
 - **Leaving deletes everything in it**, behind one question.
 
 ## Considered

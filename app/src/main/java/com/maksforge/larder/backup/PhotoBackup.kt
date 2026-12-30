@@ -179,7 +179,7 @@ class PhotoBackup(
         had: BackedUp?,
     ): List<Photo> {
         val all = library.photos(setup.albums.orEmpty())
-        return if (setup.serverId == DEMO_ID) fitInDemo(all, { had != null && it in had }) else all
+        return if (setup.serverId == DEMO_ID && had != null) fitInDemo(all, had::contains, had.bytes()) else all
     }
 
     /** Null when all is done, or nothing is to do. Waits for a pass that is just being cancelled. */

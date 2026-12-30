@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
@@ -124,24 +125,32 @@ class AppContainer(
 
     private val demoChanges = Mutex()
 
-    suspend fun startDemo() =
+    /** False when the phone has no room for the samples. */
+    suspend fun startDemo(): Boolean =
         demoChanges.withLock {
-            val name = appContext.getString(R.string.demo_name)
-            if (servers.book.servers
-                    .first()
-                    .isEmpty()
-            ) {
-                servers.startDemo(demoEntry(name, appContext.phoneName()))
+            val paired = servers.book.servers.first()
+            if (paired.isNotEmpty()) return@withLock true
+            try {
+                servers.startDemo(demoEntry(appContext.getString(R.string.demo_name), appContext.phoneName()))
+                true
+            } catch (e: IOException) {
+                demo.wipe()
+                false
             }
         }
 
     suspend fun leaveDemo() = demoChanges.withLock { removeServer(DEMO_ID) }
 
-    /** The app can be killed between pairing a server and the end of the demo. */
-    suspend fun endLeftoverDemo() {
-        val all = servers.book.servers.first()
-        if (all.any { it.isDemo } && all.size > 1) leaveDemo()
-    }
+    /** The app can be killed on the way out of the demo, or between pairing a server and the end of it. */
+    suspend fun endLeftoverDemo() =
+        demoChanges.withLock {
+            val all = servers.book.servers.first()
+            if (all.none { it.isDemo }) {
+                demo.wipe()
+            } else if (all.size > 1) {
+                removeServer(DEMO_ID)
+            }
+        }
 
     suspend fun removeServer(id: String) {
         backup.forgetServer(id)
