@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,7 +38,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -557,11 +561,16 @@ private fun FolderDialog(
     onDismiss: () -> Unit,
     onChange: (List<String>) -> Unit,
 ) {
-    var path by rememberSaveable { mutableStateOf(folder) }
-    val wanted = PhotoBackup.folderNamed(path)
-    val bad = wanted == null && path.isNotBlank()
+    var path by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(folder, TextRange(folder.length)))
+    }
+    val wanted = PhotoBackup.folderNamed(path.text)
+    val bad = wanted == null && path.text.isNotBlank()
 
+    // Kept above the keyboard, or it covers the buttons.
     AlertDialog(
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.backup_change_folder)) },
         text = {
