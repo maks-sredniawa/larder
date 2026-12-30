@@ -1,6 +1,7 @@
 package com.maksforge.larder.backup
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.maksforge.larder.demo.DEMO_ID
 import com.maksforge.larder.server.PairedServer
 import com.maksforge.larder.server.PhoneIdentity
 import com.maksforge.larder.server.ServerApi
@@ -161,7 +162,8 @@ class PhotoBackupTest {
         at: String,
         content: String = name,
         album: String = "camera",
-    ) = library.add(name, Instant.parse(at).toEpochMilli(), content, album)
+        size: Int = content.length,
+    ) = library.add(name, Instant.parse(at).toEpochMilli(), content, album, size)
 
     private fun on(server: String = "s") = runBlocking { backup.turnOn(paired(server)) }
 
@@ -472,6 +474,19 @@ class PhotoBackupTest {
         }
 
     @Test
+    fun `the demo's limit counts copies from another album and of photos deleted since`() {
+        BackedUp(list).add(photo("chat.jpg", "2026-07-01T10:00:00Z", album = "chat", size = 30_000_000))
+        BackedUp(list).add(Photo("gone", "deleted.jpg", 15_000_000, 1, 1))
+        photo("large.jpg", "2026-07-03T10:00:00Z", size = 10_000_000)
+        photo("small.jpg", "2026-07-02T10:00:00Z")
+        on(DEMO_ID)
+        assertEquals(null, run())
+        assertEquals(listOf("$july/small.jpg"), uploads)
+        assertEquals(0, setup().leftOut)
+        assertEquals(Triple(BackupState.Done, 1, 0), status().run { Triple(state, total, left) })
+    }
+
+    @Test
     fun `a list cut off in the middle of a line keeps the rest`() {
         val photos = List(3) { Photo("u$it", "$it.jpg", 5, 1, 1) }
         BackedUp(list).add(photos[0])
@@ -505,10 +520,12 @@ class PhotoBackupTest {
             taken: Long,
             content: String,
             album: String,
-        ) {
-            val uri = "photo-${photos.size}"
-            photos += album to Photo(uri, name, content.length.toLong(), taken / 1000, taken)
-            contents[uri] = content
+            size: Int,
+        ): Photo {
+            val photo = Photo("photo-${photos.size}", name, size.toLong(), taken / 1000, taken)
+            photos += album to photo
+            contents[photo.uri] = content
+            return photo
         }
 
         override fun access() = access
