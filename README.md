@@ -10,6 +10,10 @@ Your files go to your computer and nowhere else. No account, no ads, no company 
 In development. The [server](server/README.md) and the app work together: pair, browse, upload, download,
 view photos, play videos and back up new photos. Not yet: delete and rename. Nothing is on Play yet.
 
+## Set it up
+
+[Step by step](https://maksforge.com/larder/setup), for Linux, macOS and Windows.
+
 ## Contributing
 
 Larder is source-available, not open source: read it, verify it, file issues. Pull requests are not

@@ -23,6 +23,8 @@ permissions:
 jobs:
   publish:
     name: Bundle, verify, upload to internal testing
+    # The server's releases share this repository, and are not the app.
+    if: ${{ !startsWith(github.ref_name, 'server-') }}
     runs-on: ubuntu-latest
     steps:
       # No `ref:` — on a release event the default checkout is already the tag, and on a

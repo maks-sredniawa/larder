@@ -126,7 +126,7 @@
     <string name="first_scan">Scan QR code</string>
     <string name="first_paste">Paste the link instead</string>
     <string name="first_no_server">No server yet?</string>
-    <string name="first_get_server">Get it at maksforge.com/larder</string>
+    <string name="first_get_server">Set it up step by step at maksforge.com/larder/setup</string>
     <string name="paste_title">Paste the pairing link</string>
     <string name="paste_label">Link</string>
     <string name="paste_wrong">That is not a Larder link.</string>

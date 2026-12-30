@@ -1,0 +1,40 @@
+name: Release the server
+
+# A tag server-vX.Y.Z builds the server for every system and publishes the files that docs/setup.md links to. The app has
+# versions of its own (release-please), so this release is never marked as the latest.
+on:
+  push:
+    tags: ['server-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Tests
+        run: go test -race -count=1 ./...
+
+      - name: Build
+        run: ./release.sh "$RUNNER_TEMP/out"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/* --latest=false \
+            --title "Larder server ${GITHUB_REF_NAME#server-v}" \
+            --notes "How to set it up: https://maksforge.com/larder/setup"

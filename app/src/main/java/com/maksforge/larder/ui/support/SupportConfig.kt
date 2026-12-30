@@ -25,6 +25,9 @@ object SupportConfig {
     /** The app's page on maksforge.com; the privacy policy is `privacy-policy` beneath it. */
     const val SITE_URL = "https://maksforge.com/larder/"
 
+    /** How to get the server and run it. Only this app has one. */
+    const val SETUP_URL = SITE_URL + "setup"
+
     /**
      * What the build ships that Licensee never sees — a model or a data set fetched as a file — shown
      * on the Credits screen beside the dependencies.
