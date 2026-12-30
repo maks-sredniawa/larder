@@ -19,7 +19,7 @@ import com.maksforge.larder.ui.common.Tile
 
 /** Holds no count, so TalkBack can announce it each time it changes. */
 @Composable
-internal fun BackupState.title(serverName: String): String =
+private fun BackupState.title(serverName: String): String =
     when (this) {
         BackupState.Off -> stringResource(R.string.backup_off)
         BackupState.Running -> stringResource(R.string.backup_state_running)
@@ -40,11 +40,19 @@ internal fun BackupState.title(serverName: String): String =
     }
 
 @Composable
+internal fun BackupStatus.title(serverName: String): String =
+    if (state == BackupState.Done && setup.since != null) {
+        stringResource(R.string.backup_state_done_new)
+    } else {
+        state.title(serverName)
+    }
+
+@Composable
 private fun BackupStatus.summary(serverName: String): String =
     if (state == BackupState.Running) {
         pluralStringResource(R.plurals.backup_running_left, left, left)
     } else {
-        state.title(serverName)
+        title(serverName)
     }
 
 /** The backup in one line, for the row in Settings. */

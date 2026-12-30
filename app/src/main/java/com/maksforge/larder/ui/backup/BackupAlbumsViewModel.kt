@@ -22,6 +22,7 @@ data class BackupAlbumsUiState(
     /** Null until they are read. */
     val albums: List<Album>? = null,
     val chosen: Set<String> = emptySet(),
+    val onlyNew: Boolean = false,
     val noAccess: Boolean = false,
 )
 
@@ -37,7 +38,7 @@ class BackupAlbumsViewModel(
 
     val state: StateFlow<BackupAlbumsUiState> =
         combine(container.backup.book.setup, library) { setup, library ->
-            BackupAlbumsUiState(library.albums, setup.albums.orEmpty(), library.noAccess)
+            BackupAlbumsUiState(library.albums, setup.albums.orEmpty(), setup.since != null, library.noAccess)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackupAlbumsUiState())
 
     fun look() {

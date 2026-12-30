@@ -19,6 +19,12 @@ user picked and wants to see.
   copies nothing twice that is still where it was put.
 - **Originals.** Photos are read with `setRequireOriginal`, and videos without Android's conversion. Without
   `ACCESS_MEDIA_LOCATION` nothing is uploaded, rather than photos that silently lost their place.
+- **Older photos are the user's choice.** Switching it on says how much is waiting and asks. Leaving the older ones out
+  keeps the moment of the choice, and what Android added to its library before then is passed over. It goes by when a
+  photo was added, not taken, so an edited or received old photo still counts as new. When Android rebuilds its library
+  everything may count as new again, which copies too much rather than too little.
+- **The folder is the user's to name**, for what comes next. Nothing is moved or renamed on the computer, and the list
+  above keeps what is already in the old folder from going up again.
 - **Transfers the user started go first.** The backup waits between two photos while any is running.
 - **Three things start a pass**: a new photo (a content trigger), six hours after a pass was last asked for, and opening the app. So does every
   start of the process, because WorkManager can lose the trigger that caused it. The pass itself
@@ -30,7 +36,8 @@ user picked and wants to see.
 - **Rows in the transfer queue.** Thousands of rows rewritten after each photo, and a list where the user's own upload
   cannot be found.
 - **A high-water mark** ("everything up to number N"). One unreadable photo would either block all that follow or be
-  forgotten, and a newly ticked album lies below the mark.
+  forgotten, and a newly ticked album lies below the mark. The moment kept for leaving older photos out is no such mark:
+  it never moves as photos go up.
 - **Asking the server alone.** A photo sorted into another folder on the computer would be uploaded again.
 - **Room.** A table for one set of strings. The file is read once per process and appended to.
 

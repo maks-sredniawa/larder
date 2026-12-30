@@ -11,6 +11,7 @@ import com.maksforge.larder.MainApplication
 import com.maksforge.larder.backup.Album
 import com.maksforge.larder.backup.BackupStatus
 import com.maksforge.larder.backup.LibraryAccess
+import com.maksforge.larder.backup.OlderPhotos
 import com.maksforge.larder.backup.PhotoBackup
 import com.maksforge.larder.demo.isDemo
 import com.maksforge.larder.server.PairedServer
@@ -19,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -34,6 +36,7 @@ data class PhotoBackupUiState(
     val albums: List<Album>?,
 ) {
     val on get() = status.setup.on
+    val onlyNew get() = status.setup.since != null
     val chosenAlbums get() = albums?.filter { it.id in status.setup.albums.orEmpty() }
 }
 
@@ -44,6 +47,10 @@ class PhotoBackupViewModel(
     private val library = container.photoLibrary
     private val picked = MutableStateFlow<String?>(null)
     private val albums = MutableStateFlow<List<Album>?>(null)
+    private val _asking = MutableStateFlow<OlderPhotos?>(null)
+
+    /** Set while the user is asked whether to back these up too. */
+    val asking: StateFlow<OlderPhotos?> = _asking.asStateFlow()
 
     val state: StateFlow<PhotoBackupUiState?> =
         combine(
@@ -83,10 +90,21 @@ class PhotoBackupViewModel(
         }
     }
 
-    fun turnOn() {
+    /** False when nothing is there to ask about. */
+    suspend fun asks(): Boolean {
+        _asking.value = state.value?.server?.let { backup.olderFor(it) }
+        return _asking.value != null
+    }
+
+    fun stopAsking() {
+        _asking.value = null
+    }
+
+    fun turnOn(onlyNew: Boolean) {
         val server = state.value?.server ?: return
+        stopAsking()
         outlivingTheScreen {
-            backup.turnOn(server)
+            backup.turnOn(server, onlyNew && !server.isDemo)
             picked.value = null
         }
     }
@@ -95,6 +113,13 @@ class PhotoBackupViewModel(
 
     fun chooseServer(server: PairedServer) {
         if (state.value?.on == true) outlivingTheScreen { backup.turnOn(server) } else picked.value = server.id
+    }
+
+    fun setOlder(included: Boolean) = outlivingTheScreen { backup.setOlder(included) }
+
+    fun setFolder(folder: List<String>) {
+        val server = state.value?.server ?: return
+        outlivingTheScreen { backup.setFolder(server, folder) }
     }
 
     fun setMobileData(allowed: Boolean) = outlivingTheScreen { backup.setMobileData(allowed) }
