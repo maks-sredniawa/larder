@@ -19,6 +19,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.maksforge.larder.MainApplication
+import com.maksforge.larder.work.endLeftoverForeground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -62,21 +63,30 @@ class BackupWorker(
         val before = backup.book.now().trouble
         var trouble: BackupTrouble? = null
         var outOfTime = false
+        var networks = 0
+        var inForeground = false
         coroutineScope {
             val pass = launch { trouble = backup.run() }
+            val watcher = launch { applicationContext.networkKinds().collect { networks++ } }
             val notifier =
                 launch {
                     if (withTimeoutOrNull(BACKGROUND_MS) { waitForForeground() } == null) {
                         outOfTime = true
                         pass.cancel()
                     } else {
+                        inForeground = true
                         keepNotificationCurrent()
                     }
                 }
             pass.join()
+            // The upload can lose its connection a moment before Android says that the network is gone.
+            if (trouble == BackupTrouble.LostServer) delay(NETWORK_SETTLES_MS)
             notifier.cancel()
+            watcher.cancel()
         }
-        if (outOfTime) {
+        if (!inForeground) applicationContext.endLeftoverForeground(caller = id)
+        val lostNetwork = trouble == BackupTrouble.LostServer && networks > 1
+        if (outOfTime || lostNetwork) {
             start(applicationContext, afterThis = true)
             return Result.success()
         }
@@ -143,6 +153,7 @@ class BackupWorker(
         private const val ENTER_AGAIN_MS = 3_000L
         private const val NOTIFY_EVERY_MS = 1_000L
         private val BACKGROUND_MS = TimeUnit.MINUTES.toMillis(9)
+        private const val NETWORK_SETTLES_MS = 2_000L
         private const val CUT_SETTLES_MS = 1_000L
         private const val RETRY_MINUTES = 30L
         private const val HOURS = 6L

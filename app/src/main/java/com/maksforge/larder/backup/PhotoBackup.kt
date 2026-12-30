@@ -116,6 +116,20 @@ class PhotoBackup(
 
     suspend fun tryNow() = schedule()
 
+    /** For while the app is open, as with transfers: a server that is back need not wait for the next try. */
+    suspend fun askWaitedFor() {
+        val setup = book.now()
+        if (!setup.on || setup.trouble != BackupTrouble.LostServer || isRunning) return
+        try {
+            connect(setup.serverId)?.status() ?: return
+        } catch (e: ServerRefusal) {
+            // It answered, and the next pass finds out what is wrong.
+        } catch (e: IOException) {
+            return
+        }
+        nudge()
+    }
+
     /** Before the server itself is removed, whose entry leads to its list. */
     suspend fun forgetServer(serverId: String) {
         if (book.now().serverId != serverId) return forgetList(serverId)
