@@ -365,6 +365,7 @@
     <string name="backup_folder_body">Od teraz zdjęcia i filmy trafiają do tego folderu. To, co już przesłano, zostaje w starym folderze i nie prześle się ponownie. Jeśli zmienisz nazwę folderu na komputerze, wpisz tutaj tę samą.</string>
     <string name="backup_folder_slash">Foldery oddziel znakiem /.</string>
     <string name="backup_folder_bad">Nazwa folderu nie może być pusta, zawierać znaków \\ : * ? \" &lt; &gt; | ani kończyć się kropką.</string>
+    <string name="backup_folder_reserved">Nazwy zaczynające się od %1$s serwer zachowuje dla siebie.</string>
     <string name="backup_change_server">Wybierz inny serwer</string>
     <string name="backup_change_title">Kopiować na serwer %1$s?</string>
     <string name="backup_change_body">Larder prześle tam wszystko z wybranych albumów, czego jeszcze tam nie skopiował. To, co jest już na drugim komputerze, zostanie tam.</string>

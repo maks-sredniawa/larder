@@ -142,15 +142,15 @@ class PhotoBackup(
     suspend fun setOlder(included: Boolean) {
         val before = book.now()
         if (included == (before.since == null)) return
-        book.update { it.copy(since = if (included) null else now(), begun = null) }
+        book.update { if (included) it.copy(since = null) else it.copy(since = now(), begun = null) }
         look()
         schedule()
-        before.begun?.let { abandon(before.serverId, it) }
+        if (!included) before.begun?.let { abandon(before.serverId, it) }
     }
 
     /**
-     * For what is uploaded from now on. The rest stays where it is on the computer. A photo on its way still arrives in the old
-     * folder: cut off just as the server stored it, it would go up again into the new one.
+     * For what is uploaded from now on. The rest stays where it is on the computer, and a photo on its way still arrives
+     * in the old folder.
      */
     suspend fun setFolder(
         server: PairedServer,
@@ -230,7 +230,7 @@ class PhotoBackup(
         had: BackedUp?,
     ): List<Photo> {
         val since = setup.since?.let(TimeUnit.MILLISECONDS::toSeconds) ?: 0
-        val all = library.photos(setup.albums.orEmpty()).filter { it.added >= since }
+        val all = library.photos(setup.albums.orEmpty()).filter { maxOf(it.added, it.modified) >= since }
         return if (setup.serverId == DEMO_ID && had != null) fitInDemo(all, had::contains, had.bytes()) else all
     }
 
@@ -342,8 +342,13 @@ class PhotoBackup(
             if (name == null) return
             onPhone { library.open(photo.uri).close() }
             val id = uploadId(photo)
-            val begun = book.now().begun == id
-            if (!begun) book.update { it.copy(begun = id) }
+            val setup = book.now()
+            val begun = setup.begun == id
+            if (begun && setup.begunIn != folder && arrivedIn(api, setup.begunIn, photo)) {
+                book.update { it.copy(begun = null) }
+                return
+            }
+            book.update { it.copy(begun = id, begunIn = folder) }
             try {
                 val saved =
                     api.upload(
@@ -363,6 +368,22 @@ class PhotoBackup(
                 folders.forget()
             }
         }
+    }
+
+    /** The server may have stored it without the phone hearing so, before the user named another folder. */
+    private suspend fun arrivedIn(
+        api: OpenServer,
+        folder: List<String>,
+        photo: Photo,
+    ): Boolean {
+        val entries =
+            try {
+                api.list(folder)
+            } catch (e: ServerRefusal) {
+                if (e.code != "not-found") throw e
+                return false
+            }
+        return freeName(entries.associateBy { it.name.lowercase() }, photo) == null
     }
 
     /** What each folder on the server holds, read once in a pass. */
@@ -406,7 +427,7 @@ class PhotoBackup(
         private const val TOP = "Photos"
 
         /** The server keeps its own files under names like this. */
-        private const val RESERVED = ".larder-"
+        const val RESERVED = ".larder-"
 
         fun folderOn(
             server: PairedServer,

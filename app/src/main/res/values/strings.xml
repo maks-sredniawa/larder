@@ -386,6 +386,7 @@
     <string name="backup_folder_body">From now on, photos and videos go to this folder. What is already uploaded stays in the old folder and is not uploaded again. If you rename the folder on the computer, type the same name here.</string>
     <string name="backup_folder_slash">Use / between folders.</string>
     <string name="backup_folder_bad">A folder name can’t be empty, contain \\ : * ? \" &lt; &gt; | or end in a dot.</string>
+    <string name="backup_folder_reserved">The server keeps names that begin with %1$s for itself.</string>
     <string name="backup_change_server">Choose another server</string>
     <string name="backup_change_title">Back up to %1$s instead?</string>
     <string name="backup_change_body">Larder then uploads there everything in the chosen albums that it has not backed up there yet. What is already on the other computer stays there.</string>

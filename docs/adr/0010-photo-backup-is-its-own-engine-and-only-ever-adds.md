@@ -20,8 +20,8 @@ user picked and wants to see.
 - **Originals.** Photos are read with `setRequireOriginal`, and videos without Android's conversion. Without
   `ACCESS_MEDIA_LOCATION` nothing is uploaded, rather than photos that silently lost their place.
 - **Older photos are the user's choice.** Switching it on says how much is waiting and asks. Leaving the older ones out
-  keeps the moment of the choice, and what Android added to its library before then is passed over. It goes by when a
-  photo was added, not taken, so an edited or received old photo still counts as new. When Android rebuilds its library
+  keeps the moment of the choice, and what was neither added nor changed on the phone since is passed over. It does not go
+  by when a photo was taken, so an old one that is edited or received later still counts as new. When Android rebuilds its library
   everything may count as new again, which copies too much rather than too little.
 - **The folder is the user's to name**, for what comes next. Nothing is moved or renamed on the computer, and the list
   above keeps what is already in the old folder from going up again.

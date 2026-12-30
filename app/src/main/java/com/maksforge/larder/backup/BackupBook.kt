@@ -24,9 +24,10 @@ enum class BackupTrouble(
 }
 
 /**
- * What the user chose, and where the last pass left off. [folder] is fixed when the backup is switched on, so a
- * renamed phone does not start over in a new one. [albums] is null until the first time. [begun] names the upload the server may have a part of.
- * With [since], in milliseconds, only what came onto the phone from then on is backed up.
+ * What the user chose, and where the last pass left off. [folder] is kept from when the backup is switched on, so a
+ * renamed phone does not start over in a new one, until the user names another. [albums] is null until the first time. [begun] names the upload the server may have a part of.
+ * [begunIn] is the folder it was for.
+ * With [since], in milliseconds, only what was added or changed on the phone from then on is backed up.
  */
 @Serializable
 data class BackupSetup(
@@ -37,6 +38,7 @@ data class BackupSetup(
     val since: Long? = null,
     val onMobileData: Boolean = false,
     val begun: String? = null,
+    val begunIn: List<String> = emptyList(),
     val trouble: BackupTrouble? = null,
     /** What the last notification was about. Not every pass that finds a trouble lives to tell it. */
     val told: BackupTrouble? = null,

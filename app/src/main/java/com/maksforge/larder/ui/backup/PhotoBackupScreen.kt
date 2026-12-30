@@ -24,10 +24,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,7 +87,6 @@ import com.maksforge.larder.work.openAppSettings
 import com.maksforge.larder.work.openAutostartSettings
 import com.maksforge.larder.work.rememberNotificationPermissionAsk
 import com.maksforge.larder.work.rememberPhotoLibraryAsk
-import kotlinx.coroutines.launch
 
 @Composable
 fun PhotoBackupScreen(
@@ -100,7 +99,7 @@ fun PhotoBackupScreen(
     val library = (context.applicationContext as MainApplication).container.photoLibrary
     val shown by viewModel.state.collectAsStateWithLifecycle()
     val asking by viewModel.asking.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val justTurnedOn by viewModel.justTurnedOn.collectAsStateWithLifecycle()
     val pairing = rememberPairingEntry(onPair)
     var notified by remember { mutableStateOf(context.notificationsAllowed()) }
     var notificationsSpent by rememberSaveable { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
@@ -113,16 +112,10 @@ fun PhotoBackupScreen(
             notificationsSpent = it == NotificationPermissionOutcome.PermanentlyDenied
         }
 
-    fun start(onlyNew: Boolean) {
-        viewModel.turnOn(onlyNew)
-        askNotifications()
-    }
-
     fun allowed() {
         wantsOn = false
         librarySpent = false
-        // With only some photos allowed there may be more that it cannot ask about.
-        scope.launch { if (!viewModel.asks()) start(onlyNew = library.access() == LibraryAccess.Selected) }
+        viewModel.askOrTurnOn()
     }
 
     val askLibrary =
@@ -145,7 +138,16 @@ fun PhotoBackupScreen(
         onPauseOrDispose { }
     }
 
-    asking?.let { OlderSheet(it, onDismiss = viewModel::stopAsking, onChoose = { older -> start(onlyNew = !older) }) }
+    LaunchedEffect(justTurnedOn) {
+        if (justTurnedOn) {
+            askNotifications()
+            viewModel.askedForNotifications()
+        }
+    }
+
+    asking?.let {
+        OlderSheet(it, onDismiss = viewModel::stopAsking, onChoose = { older -> viewModel.turnOn(onlyNew = !older) })
+    }
 
     DetailScaffold(title = stringResource(R.string.backup_title), onBack = onBack) { modifier ->
         val state = shown ?: return@DetailScaffold
@@ -588,7 +590,12 @@ private fun FolderDialog(
                     isError = bad,
                     supportingText = {
                         Text(
-                            stringResource(if (bad) R.string.backup_folder_bad else R.string.backup_folder_slash),
+                            when {
+                                !bad -> stringResource(R.string.backup_folder_slash)
+                                PhotoBackup.RESERVED in path.text.lowercase() ->
+                                    stringResource(R.string.backup_folder_reserved, PhotoBackup.RESERVED)
+                                else -> stringResource(R.string.backup_folder_bad)
+                            },
                             modifier = Modifier.announcedWhen(bad),
                         )
                     },
