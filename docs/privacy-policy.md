@@ -27,8 +27,8 @@ removes the place where a photo was taken, and may give the photo another name. 
 can keep its place.
 
 **Photo backup is off until you switch it on.** From then on the app uploads the photos and videos in the albums you
-chose, those already there and every new one, to the one server you picked. It uploads the original, with everything
-your camera saved in it, including the place where it was taken.
+chose, every new one and, unless you leave them out, those already there, to the one server you picked. It uploads the
+original, with everything your camera saved in it, including the place where it was taken.
 
 ## What the app keeps on your phone
 
