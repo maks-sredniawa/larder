@@ -15,6 +15,11 @@ work by reading this file alone.
 - [ ] **Photo backup on the owner's Xiaomi**, with the app closed, once with autostart and once without
       ([`phase-2.md`](phase-2.md), R4). An emulator has no HyperOS to stop it.
 
+## Before the setup guide is of use
+
+- [ ] **The first server release** ([`RELEASING.md`](RELEASING.md), *Releasing the server*), right after the guide is merged.
+      Then open the guide's download link and see that it lists the files.
+
 ## Before the first upload
 
 - [x] **Delete what the app does not need**, while deleting is free — [`optional-modules.md`](optional-modules.md)
