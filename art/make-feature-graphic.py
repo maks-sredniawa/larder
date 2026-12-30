@@ -147,7 +147,7 @@ def draw_mark(base, cx, cy, size):
         return ((cx + (p[0] - (x0 + x1) / 2) * k) * S, (cy + (p[1] - (y0 + y1) / 2) * k) * S)
 
     for e in mark.PARTS:
-        d.polygon(mark.outline(e, tf), fill=(0, 0, 0, 0) if e.hole else mark.MARK_INK + (255,))
+        d.polygon(mark.outline(e, tf), fill=(0, 0, 0, 0) if e.hole else e.ink + (255,))
     base.alpha_composite(layer)
 
 

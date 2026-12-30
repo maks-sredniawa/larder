@@ -1,39 +1,23 @@
-"""The placeholder mark: the single definition of this app's identity.
+"""The mark: a folder standing in front of a house. The single definition of this app's identity.
 
-**Replace this file.** It draws a rounded triangle with a hole punched through it — deliberately
-generic, deliberately obviously a placeholder. Both generators import it (`make-launcher-icon.py`
-emits it as `VectorDrawable` path data, `make-feature-graphic.py` rasterises it with PIL), so
-whatever you put here cannot drift into being two different marks.
+Both generators import it (`make-launcher-icon.py` emits it as `VectorDrawable` path data,
+`make-feature-graphic.py` rasterises it with PIL), so it cannot drift into being two different marks.
+Where it came from is in `art/README.md`.
 
-The way to replace it: draw or generate a concept image, run `python3 art/trace-mark.py <image>`,
-and paste the curves it prints over MARK and HOLE below. Nothing else in the pipeline changes.
-**Commit the concept image beside this file** and record where it came from in `art/README.md`.
-
-**Use art you have the right to ship.** An icon traced from an emoji font, a stock icon or someone
-else's mark is a licence obligation at best and a rejected Play upload at worst. Art you generated
-from your own prompt, or drew, is clean.
-
-The geometry is two subpaths: the shape, and the hole punched out of it. Coordinates are in
-arbitrary units around an origin at the mark's centre; callers fit them to their own canvas with
-`fit()`. y grows downward, as it does in both SVG and PIL.
+Coordinates are those of the 108dp adaptive-icon canvas, where the mark sits by eye rather than by its
+bounding box: the folder is heavier than the roof. `place()` keeps that position, and `fit()` centres the
+mark for everything that is not a launcher icon. y grows downward, as it does in both SVG and PIL.
 """
 
 import re
 from dataclasses import dataclass
 
-# The icon's two colours — take both from the app's generated scheme (`scripts/gen_scheme.py`) rather
-# than picking them for the icon, so the identity and the app agree. They are the *only* copy:
-# make-launcher-icon.py writes ic_launcher_background.xml from GROUND, so recolouring the identity is
-# an edit here and a re-run, never a second value somewhere else to keep in step. (It used to be
-# two — this file and a hand-written background drawable — and an app built from the template found
-# them disagreeing the first time its palette moved.)
-#
-# ⚠ **A dark tone of a warm hue is brown.** The first app built from this template tried its
-# `primary` darkened for contrast as the ground and it read as mud; then a gradient, whose middle is
-# the same mud at 44dp. What survived was a flat mid-tone role (`surfaceVariant`) under a light-ish
-# ink (`primary`). Judge the ground at launcher size on a real home screen, light and dark.
-GROUND = (0x10, 0x51, 0x3A)  # the icon's flat field: primary tone 30
-MARK_INK = (0xF8, 0xFA, 0xF6)  # the mark on that field: the light scheme's `surface`
+# The only copy of the icon's colours: every drawable and picture is written from these.
+GROUND = (0x37, 0x41, 0x4C)  # slate
+HOUSE_INK = (0x84, 0x94, 0xA2)  # quiet, so that the folder is seen first
+FOLDER_INK = (0x96, 0xD3, 0xB5)  # the dark scheme's `primary`
+
+CANVAS = 108
 
 
 @dataclass(frozen=True)
@@ -48,54 +32,88 @@ class Subpath:
     """
 
     d: str
+    ink: tuple = FOLDER_INK
     hole: bool = False
 
 
-# A rounded triangle pointing right. One outer contour.
-LID = (
-    "M-33,-75"
-    "C-11,-75 11,-75 33,-75"
-    "C37.97,-75 42,-70.97 42,-66"
-    "C42,-64.33 42,-62.67 42,-61"
-    "C42,-56.03 37.97,-52 33,-52"
-    "C11,-52 -11,-52 -33,-52"
-    "C-37.97,-52 -42,-56.03 -42,-61"
-    "C-42,-62.67 -42,-64.33 -42,-66"
-    "C-42,-70.97 -37.97,-75 -33,-75"
+HOUSE = (
+    "M47.42,25.87"
+    "C53.43,31.09 59.45,36.31 65.47,41.54"
+    "C66.16,42.14 65.74,43.28 64.82,43.28"
+    "C63.93,43.28 63.04,43.28 62.16,43.28"
+    "C62.16,43.8 62.16,44.32 62.16,44.84"
+    "C62.16,45.2 61.86,45.49 61.5,45.49"
+    "C61.02,45.49 60.54,45.49 60.06,45.49"
+    "C59.75,45.49 59.46,45.37 59.25,45.16"
+    "C58.22,44.13 57.2,43.11 56.18,42.09"
+    "C55.84,41.75 55.38,41.56 54.9,41.56"
+    "C51.59,41.56 48.27,41.56 44.95,41.56"
+    "C41.34,41.56 38.4,44.49 38.4,48.11"
+    "C38.4,54.28 38.4,60.45 38.4,66.63"
+    "C38.4,67.53 37.67,68.26 36.76,68.26"
+    "C35.53,68.26 34.31,68.26 33.08,68.26"
+    "C31.49,68.26 30.21,66.98 30.21,65.4"
+    "C30.21,58.02 30.21,50.65 30.21,43.28"
+    "C29.32,43.28 28.44,43.28 27.55,43.28"
+    "C26.61,43.28 26.17,42.13 26.86,41.5"
+    "C32.63,36.3 38.39,31.1 44.16,25.9"
+    "C45.08,25.07 46.48,25.05 47.42,25.87"
     "Z"
 )
 
-BODY = (
-    "M-12,-44"
-    "C-4,-44 4,-44 12,-44"
-    "C38.51,-44 60,-22.51 60,4"
-    "C60,19 60,34 60,49"
-    "C60,63.36 48.36,75 34,75"
-    "C11.33,75 -11.33,75 -34,75"
-    "C-48.36,75 -60,63.36 -60,49"
-    "C-60,34 -60,19 -60,4"
-    "C-60,-22.51 -38.51,-44 -12,-44"
+CHIMNEY = (
+    "M55.19,33.04"
+    "C55.19,31.24 55.19,29.44 55.19,27.64"
+    "C55.19,27.09 55.63,26.65 56.18,26.65"
+    "C57.35,26.65 58.52,26.65 59.7,26.65"
+    "C60.24,26.65 60.68,27.09 60.68,27.64"
+    "C60.68,31.02 60.68,34.41 60.68,37.79"
+    "C58.85,36.21 57.02,34.63 55.19,33.04"
     "Z"
 )
 
-# The hole punched through the body.
-KEYHOLE = (
-    "M-7.5,24.13"
-    "C-13.99,20.69 -17.3,13.27 -15.53,6.14"
-    "C-13.75,-0.99 -7.35,-6 -0,-6"
-    "C7.35,-6 13.75,-0.99 15.53,6.14"
-    "C17.3,13.27 13.99,20.69 7.5,24.13"
-    "C9.5,32.42 11.5,40.71 13.5,49"
-    "C4.5,49 -4.5,49 -13.5,49"
-    "C-11.5,40.71 -9.5,32.42 -7.5,24.13"
+FOLDER = (
+    "M44.95,44.84"
+    "C47.8,44.84 50.64,44.84 53.48,44.84"
+    "C54,44.84 54.5,45.04 54.87,45.41"
+    "C55.8,46.34 56.72,47.27 57.65,48.19"
+    "C58.02,48.56 58.52,48.77 59.04,48.77"
+    "C64.17,48.77 69.31,48.77 74.44,48.77"
+    "C76.25,48.77 77.72,50.24 77.72,52.05"
+    "C77.72,58.43 77.72,64.82 77.72,71.21"
+    "C77.72,73.02 76.25,74.49 74.44,74.49"
+    "C64.61,74.49 54.78,74.49 44.95,74.49"
+    "C43.15,74.49 41.68,73.02 41.68,71.21"
+    "C41.68,63.51 41.68,55.81 41.68,48.11"
+    "C41.68,46.3 43.15,44.84 44.95,44.84"
+    "Z"
+)
+
+FOLDER_FACE = (
+    "M46.43,48.11"
+    "C48.93,48.11 51.43,48.11 53.93,48.11"
+    "C54.16,48.11 54.39,48.21 54.55,48.37"
+    "C55.53,49.35 56.5,50.32 57.47,51.29"
+    "C57.64,51.46 57.86,51.55 58.1,51.55"
+    "C63.06,51.55 68.01,51.55 72.97,51.55"
+    "C73.78,51.55 74.44,52.21 74.44,53.03"
+    "C74.44,58.6 74.44,64.17 74.44,69.74"
+    "C74.44,70.55 73.78,71.21 72.97,71.21"
+    "C64.12,71.21 55.28,71.21 46.43,71.21"
+    "C45.61,71.21 44.95,70.55 44.95,69.74"
+    "C44.95,63.02 44.95,56.3 44.95,49.59"
+    "C44.95,48.77 45.61,48.11 46.43,48.11"
     "Z"
 )
 
 PARTS = (
-    Subpath(LID),
-    Subpath(BODY),
-    Subpath(KEYHOLE, hole=True),
+    Subpath(HOUSE, HOUSE_INK),
+    Subpath(CHIMNEY, HOUSE_INK),
+    Subpath(FOLDER, FOLDER_INK),
 )
+
+# In one colour the folder is an outline, or it would melt into the house.
+ONE_COLOUR = PARTS + (Subpath(FOLDER_FACE, hole=True),)
 
 _NUM = re.compile(r"-?\d*\.?\d+(?:e-?\d+)?")
 
@@ -156,6 +174,11 @@ def bounds(parts=PARTS):
             xs.append(x)
             ys.append(y)
     return min(xs), min(ys), max(xs), max(ys)
+
+
+def place(canvas):
+    """A transform keeping the mark where it sits on the adaptive icon, for a canvas of this size."""
+    return lambda p: (p[0] * canvas / CANVAS, p[1] * canvas / CANVAS)
 
 
 def fit(canvas, art_size, parts=PARTS):
