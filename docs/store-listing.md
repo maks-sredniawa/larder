@@ -232,3 +232,19 @@ Pliki zostają na Twoim komputerze, a telefon ma do nich dostęp z każdego miej
 • Udostępniaj do Larder zdjęcia i pliki z innych aplikacji
 • Przesyłanie trwa także w tle i samo przechodzi na inną sieć, gdy wychodzisz z domu
 ```
+
+### 0.2.1 — the progress notification goes away
+
+**English** — 204/500:
+
+```
+A small fix for the notification that shows progress.
+• When a photo backup or an upload ends, its progress notification now goes away. Before, it could stay behind and look as if Larder was still working
+```
+
+**Polish** — 185/500:
+
+```
+Mała poprawka powiadomienia o postępie.
+• Gdy kopia zdjęć albo wysyłanie się kończy, powiadomienie o postępie teraz znika. Wcześniej mogło zostać i wyglądać, jakby Larder nadal pracował
+```

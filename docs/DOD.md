@@ -44,16 +44,15 @@ work by reading this file alone.
       workflow, after the tag, with the version already spent.
 - [x] **Choose the palette.** Four seeds in `scripts/gen_scheme.py`, regenerate `theme/Color.kt`,
       read the contrast report it prints on stderr.
-- [ ] **Make the support address work both ways.** `bootstrap.py` compiled in
+- [ ] **Make the support address work both ways.** Sending from Gmail is set up and verified (2026-12-30); the test mail from a
+      non-Gmail account is still owed. `bootstrap.py` compiled in
       `<repo>.support@maksforge.com` (or `--support`) and wrote it into the site, the privacy policy
       and the Play docs. Mail to it arrives through the domain's catch-all; replying from it needs the
       receiving Gmail's *Send mail as* entry, confirmed. Send *Report a problem* from a non-Gmail
       account and check it lands outside Spam. One address everywhere — the listing's contact field
       and IARC's rating contact too; `ui/support/SupportConfig.kt` says why it lives on our own domain.
-- [ ] **Write the listing.** `docs/store-listing.md` — every heading in it is parsed by a script.
-      The Console's *Review* step then asks for the AI-generated assets declaration: the owner's to make.
-- [ ] **Capture the screenshots** with `scripts/screenshots.py` from a release-shaped build, in every
-      listing language, into `art/play-screenshots/`. Play wants at least two before the first review.
+- [x] **Write the listing.** In the Console in English and Polish since 2026-12-30, the AI-generated assets declaration made by the owner.
+- [x] **Capture the screenshots.** On the listing in both languages since 2026-12-30.
 - [ ] **Put the app on maksforge.com.** Its icon goes at `assets/icons/<repo>.webp` in
       maks-sredniawa/maks-sredniawa.github.io, which the app's own site loads, and the app goes on that home
       page. Replace `description` in `docs/_config.yml` too: it is the tagline under the app's name.
@@ -76,34 +75,30 @@ work by reading this file alone.
       **None of this is inherited from the template** — GitHub copies files, never settings — and
       the build stays green while it is all still undone. **Write the PAT's expiry date into this
       item** the day you create it: when it lapses the release PR simply stops appearing.
-- [ ] **Set the five Play secrets and create the service account** (`docs/RELEASING.md`) — the
-      service account is the one step CI cannot do for itself. No account permissions; two app
-      permissions, on this app only; no expiry date.
-- [ ] **Plan the closed test.** A new personal developer account reaches production only after a
+- [x] **Set the five Play secrets and create the service account.** Invited and active on 2026-12-30. The first upload it
+      makes is 0.2.1's; 0.2.0 went up by hand.
+- [ ] **Run the closed test.** 0.2.0 was sent for review on 2026-12-30, on the Alpha track with both tester groups. The 14 days
+      count once it is approved and 12 testers have joined. A new personal developer account reaches production only after a
       closed test — at the time of writing 12 testers opted in for 14 continuous days, then an access
       application. Recruit the testers before the build is ready, not after; `publish-play-closed.yml`
       moves each build to them. A tester-swap community, where developers test each other's closed
       tests, filled the apps built from this template within days. Testers: internal is the email
-      list `only-me-Tester`, every closed test the group `testers-community@googlegroups.com` —
-      never a per-app group or list. **The first closed release of a never-published app is made in
+      list `only-me-Tester`, every closed test the groups `testers-community@googlegroups.com` and
+      `maks-forge-testers@googlegroups.com` — never a per-app group or list. **The first closed release of a never-published app is made in
       the Console**; the workflow takes over after its approval ([`RELEASING.md`](RELEASING.md)).
-- [ ] **Decide the `applicationId` deliberately.** It is fixed the moment the Play entry is created —
-      not renameable, not transferable without losing every install and review. A new MaksForge app
-      is `com.maksforge.<app>`.
+- [x] **Decide the `applicationId` deliberately.** `com.maksforge.larder`, fixed by the Play entry.
 
 ## The tip — open until a real purchase is consumed
 
 ADR-0007. The code is in; these are the parts only Play and a phone can prove. The steps are
 *Selling the tip* in [`RELEASING.md`](RELEASING.md).
 
-- [ ] **Keep it or delete it, before the first upload.** Deleting is in
-      [`optional-modules.md`](optional-modules.md); keeping it costs Brazil's rating (14+).
-- [ ] **A build with billing on internal testing**, then the four products created and active.
-- [ ] **One purchase from a licence tester** on the internal install, ending in the thank-you line,
-      and the *same* tip bought again — the second purchase is the proof that the first was consumed.
+- [x] **Keep it or delete it.** Kept, at the cost of Brazil's rating (14+).
+- [x] **A build with billing on internal testing**, then the four products created and active. Done 2026-12-30.
+- [x] **One purchase from a licence tester.** Not owed here: the shared tip code was proven on another MaksForge app.
 - [ ] **The debug build shows no tip section and no card.** Play has never heard of the `.debug`
       package, so absent is the correct reading, not a failure.
-- [ ] **Content rating re-submitted** with *digital purchases* Yes, before production.
+- [x] **Content rating** submitted with *digital purchases* Yes, 2026-12-30.
 
 ## Before the next upload
 
@@ -111,8 +106,8 @@ Re-declarations a change owes Play, written down the day the change merges and t
 Console matches. A new permission, foreground service or data type is a Console change that waits in
 *Publishing overview* for *Send for review* with the upload that needs it. Empty most of the time.
 
-- [ ] **Photo and video permissions**, and photo backup in the foreground service and Data safety answers (ADR-0010,
-      [`play-app-content.md`](play-app-content.md)). Nothing is on Play yet, so this goes in with the first upload.
+- [x] **Photo and video permissions**, and photo backup in the foreground service and Data safety answers (ADR-0010,
+      [`play-app-content.md`](play-app-content.md)). Sent with 0.2.0 on 2026-12-30.
 
 ## After the closed test
 

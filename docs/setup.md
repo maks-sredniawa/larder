@@ -35,7 +35,7 @@ newest release named **Larder server** on the
 Put it where your own programs live, and let it run:
 
 ```bash
-install -D ~/Downloads/larder-linux-amd64 ~/.local/bin/larder
+install -D ~/Downloads/larder-linux-amd64 ~/.local/bin/larder && rm ~/Downloads/larder-linux-amd64
 ```
 
 If the terminal then answers "command not found" to `larder`, log out and in again, or write `~/.local/bin/larder`.
@@ -59,7 +59,7 @@ In the steps below, write `~/.local/bin/larder` instead of `larder`.
 Press the Windows key, type `powershell` and press Enter. Then:
 
 ```powershell
-mkdir $HOME\Larder
+mkdir -Force $HOME\Larder
 mv -Force $HOME\Downloads\larder-windows-amd64.exe $HOME\Larder\larder.exe
 cd $HOME\Larder
 ```
@@ -252,8 +252,9 @@ Switch off automatic sleep, or the phone finds nobody home.
   second copy of what you cannot lose.
 - The server refuses uploads that would leave less than 5 GB free. `--keep-free` changes that.
 - If the folder is on a drive that is not connected, the server does not start, so that nothing fills the wrong disk.
-- **To update**, stop the server, put the new file in place of the old one as in step 1, and start it again. Your phones stay
-  paired. `larder version` says which one you have. If the computer starts the server by itself:
+- **To update**, stop the server, delete any older Larder file from your downloads, download the new one and put it in
+  place as in step 1, and start the server again. Your phones stay paired. `larder version` says which one you have. If the
+  computer starts the server by itself:
   - Linux: `systemctl --user stop larder`, later `systemctl --user start larder`.
   - macOS: `launchctl bootout gui/$(id -u)/com.maksforge.larder`, later the `launchctl bootstrap` command from step 5.
   - Windows: close its window, later double-click *Larder* in the folder that `shell:startup` opens (Win+R).
