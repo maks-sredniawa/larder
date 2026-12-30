@@ -13,6 +13,7 @@ import com.maksforge.larder.backup.BackupWorker
 import com.maksforge.larder.data.AppPreferences
 import com.maksforge.larder.data.ThemeMode
 import com.maksforge.larder.theme.applyThemeMode
+import com.maksforge.larder.work.endLeftoverForegroundAfterStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +51,7 @@ class MainApplication :
         startupThemeMode = runBlocking { preferences.themeModeNow() }
         applyThemeMode(startupThemeMode)
         applicationScope.launch { BackupWorker.schedule(this@MainApplication) }
+        applicationScope.launch { endLeftoverForegroundAfterStart() }
         catchUpOnEveryForeground()
         askWaitedForServersInForeground()
     }
@@ -60,7 +62,10 @@ class MainApplication :
             process.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     delay(ASK_AGAIN_MS)
-                    withContext(Dispatchers.Default) { container.transfers.askWaitedFor() }
+                    withContext(Dispatchers.Default) {
+                        container.transfers.askWaitedFor()
+                        container.backup.askWaitedFor()
+                    }
                 }
             }
         }

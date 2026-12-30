@@ -110,6 +110,7 @@ class PhotoBackupTest {
                 .joinToString("/")
         return when (request.url.pathSegments[1] to request.method) {
             "pair" to "GET" -> response(200)
+            "server" to "GET" -> response(200, """{"name":"Home PC","freeBytes":1,"totalBytes":2}""")
             "uploads" to "GET" -> refusal(404, "not-found")
             "folders" to "GET" -> if (path in folders) response(200, listing(path)) else refusal(404, "not-found")
             "folders" to "POST" -> if (folders.add(path)) response(201) else refusal(409, "exists")
@@ -348,6 +349,21 @@ class PhotoBackupTest {
         assertEquals(1, ids.take(3).distinct().size)
         assertEquals(null, setup().begun)
     }
+
+    @Test
+    fun `a server that is back is noticed, and one that is not is left alone`() =
+        runBlocking {
+            on("away")
+            backup.askWaitedFor()
+            assertEquals(0, nudged)
+            photo("a.jpg", "2026-07-01T10:00:00Z")
+            backup.run()
+            backup.askWaitedFor()
+            assertEquals(0, nudged)
+            backup.book.update { it.copy(serverId = "s") }
+            backup.askWaitedFor()
+            assertEquals(1, nudged)
+        }
 
     @Test
     fun `it lets transfers the user started go first`() =
