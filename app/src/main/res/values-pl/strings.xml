@@ -324,7 +324,7 @@
     <string name="backup_about_ask">Android zapyta, czy Larder może widzieć twoje zdjęcia i filmy. Kopia potrzebuje dostępu do wszystkich, nie do wybranych.</string>
     <string name="backup_no_server">Najpierw sparuj serwer w zakładce Pliki. Kopia trafia na twój własny komputer.</string>
     <string name="backup_denied_title">Kopia nie została włączona</string>
-    <string name="backup_no_access_settings_body">Larder nie ma dostępu do zdjęć i filmów na tym telefonie, a Android już o to nie pyta. Zezwól na to w ustawieniach Androida dla tej aplikacji: Uprawnienia, a potem Zdjęcia i filmy.</string>
+    <string name="backup_no_access_settings_body">Larder nie ma dostępu do zdjęć i filmów na tym telefonie, a Android już o to nie pyta. Zezwól na to w ustawieniach Androida dla tej aplikacji, w sekcji Uprawnienia.</string>
     <string name="backup_open_settings">Otwórz ustawienia Androida</string>
     <string name="backup_allow">Zezwól</string>
     <string name="backup_where">Dokąd trafia</string>
@@ -338,6 +338,7 @@
     <string name="backup_state_wifi">Czeka na Wi-Fi</string>
     <string name="backup_state_paused">Czeka na inne transfery</string>
     <string name="backup_state_refused">Komputer nie mógł ich zapisać</string>
+    <string name="backup_state_some_left">Nie wszystko skopiowano</string>
     <string name="backup_state_done">Wszystko skopiowane</string>
     <string name="backup_state_no_access">Larder nie widzi twoich zdjęć</string>
     <string name="backup_state_partial">Larder widzi tylko wybrane zdjęcia</string>

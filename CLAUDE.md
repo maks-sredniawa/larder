@@ -94,6 +94,7 @@ app/src/main/java/<namespace>/
                how the app hangs together rather than any one screen
   server/      pairing link, the phone's key, the pinned connection, the book of paired servers
   transfer/    the queue, the worker that drains it, and the phone's side of a file
+  backup/      photo backup: what the phone has, what the server has, and the worker that closes the gap (ADR-0010)
   media/       what the viewer can open: the player's source, the photo decoder, what can go wrong
   data/        preferences
   theme/       generated palette, type scale, spacing, the night-mode window half
@@ -103,7 +104,7 @@ app/src/main/java/<namespace>/
   ui/support/  Help and feedback, Credits and Settings' About rows — shared by every app. Only
                SupportConfig.kt is this app's; the rest, and each strings.xml's shared:support block,
                arrive from android-starter's scripts/sync-support.py, so change them there
-  work/        the notification permission ask
+  work/        the notification and photo library permission asks
 
 server/           the Go server, its CLI and its tests (server/README.md)
 scripts/          the Python toolchain. project.py is the one place the app's identity lives

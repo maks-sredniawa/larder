@@ -355,7 +355,7 @@ private fun StatusCard(
         }
         if (status.setup.completedAt > 0) Quiet(lastDone(status))
         when (status.state) {
-            BackupState.WaitsForServer, BackupState.Refused ->
+            BackupState.WaitsForServer, BackupState.Refused, BackupState.SomeLeftOut ->
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
             BackupState.NoAlbum, BackupState.Empty ->
                 TextButton(onClick = onOpenAlbums) { Text(stringResource(R.string.backup_choose_albums)) }

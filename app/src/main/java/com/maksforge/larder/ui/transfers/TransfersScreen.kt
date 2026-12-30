@@ -160,15 +160,14 @@ private fun Title(
     backupStopped: Boolean,
 ) {
     val title = stringResource(R.string.tab_transfers)
-    val news =
-        transfersNews(transfers, backupStopped)
-            ?: stringResource(R.string.transfers_all_done).takeIf { transfers.isNotEmpty() }
+    val queue = queueNews(transfers) ?: stringResource(R.string.transfers_all_done).takeIf { transfers.isNotEmpty() }
+    val backup = if (backupStopped) stringResource(R.string.backup_stopped) else null
     Text(
         title,
         modifier =
             Modifier.semantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = listOfNotNull(title, news).joinToString(". ")
+                contentDescription = listOfNotNull(title, queue, backup).joinToString(". ")
             },
     )
 }

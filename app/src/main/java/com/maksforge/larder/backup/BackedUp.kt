@@ -2,11 +2,7 @@ package com.maksforge.larder.backup
 
 import java.io.File
 
-/**
- * What one server already has, a line per photo, so that a photo moved or deleted on the computer is not uploaded
- * again. Losing it costs only that: [PhotoBackup] also looks at what is in the folder. Lines are only ever added,
- * because rewriting a list of thousands after every photo would cost more than the upload.
- */
+/** What one server already has, a line per photo (ADR-0010). */
 class BackedUp(
     private val file: File,
 ) {
@@ -25,5 +21,11 @@ class BackedUp(
         if (!keys.add(photo.key)) return
         file.parentFile?.mkdirs()
         file.appendText(photo.key + "\n")
+    }
+
+    @Synchronized
+    fun forget() {
+        keys.clear()
+        file.delete()
     }
 }

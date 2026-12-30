@@ -18,7 +18,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maksforge.larder.R
-import com.maksforge.larder.backup.BackupState
 import com.maksforge.larder.theme.Spacing
 import com.maksforge.larder.ui.appViewModelExtras
 import com.maksforge.larder.ui.common.DetailScaffold
@@ -28,24 +27,18 @@ import com.maksforge.larder.ui.common.SwitchRow
 @Composable
 fun BackupAlbumsScreen(
     onBack: () -> Unit,
-    viewModel: PhotoBackupViewModel = viewModel(factory = PhotoBackupViewModel.Factory, extras = appViewModelExtras()),
+    viewModel: BackupAlbumsViewModel =
+        viewModel(factory = BackupAlbumsViewModel.Factory, extras = appViewModelExtras()),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.look()
         onPauseOrDispose { }
     }
-    val noAccess = state?.status?.state == BackupState.NoAccess
-    LaunchedEffect(noAccess) { if (noAccess) onBack() }
+    LaunchedEffect(state.noAccess) { if (state.noAccess) onBack() }
 
     DetailScaffold(title = stringResource(R.string.backup_albums), onBack = onBack) { modifier ->
-        val albums = state?.albums
-        val chosen =
-            state
-                ?.status
-                ?.setup
-                ?.albums
-                .orEmpty()
+        val albums = state.albums
         when {
             albums == null -> LinearProgressIndicator(modifier.fillMaxWidth())
             albums.isEmpty() -> EmptyState(stringResource(R.string.backup_albums_empty), modifier)
@@ -63,7 +56,7 @@ fun BackupAlbumsScreen(
                         SwitchRow(
                             title = album.name,
                             subtitle = pluralStringResource(R.plurals.backup_album_count, album.count, album.count),
-                            checked = album.id in chosen,
+                            checked = album.id in state.chosen,
                             onChange = { viewModel.setAlbum(album.id, it) },
                         )
                     }
