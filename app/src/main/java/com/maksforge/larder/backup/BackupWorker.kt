@@ -11,15 +11,15 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.maksforge.larder.MainApplication
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -40,7 +40,25 @@ class BackupWorker(
     private val container = (context.applicationContext as MainApplication).container
     private val backup = container.backup
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result =
+        try {
+            pass()
+        } catch (e: CancellationException) {
+            container.applicationScope.launch { startAfreshIfCut() }
+            throw e
+        }
+
+    /**
+     * Android makes a pass that it cut, for the lost Wi-Fi above all, wait out the retry delay. A new one waits only for
+     * its network. Work that this app cancelled itself is no longer enqueued.
+     */
+    private suspend fun startAfreshIfCut() {
+        delay(CUT_SETTLES_MS)
+        val mine = WorkManager.getInstance(applicationContext).getWorkInfoByIdFlow(id).first()
+        if (mine?.state == WorkInfo.State.ENQUEUED) enqueue(applicationContext, ExistingWorkPolicy.REPLACE)
+    }
+
+    private suspend fun pass(): Result {
         val before = backup.book.now().trouble
         var trouble: BackupTrouble? = null
         var outOfTime = false
@@ -121,40 +139,24 @@ class BackupWorker(
     companion object {
         private const val PASS = "backup"
         private const val ON_NEW_PHOTO = "backup-new-photo"
-        private const val EVERY_FEW_HOURS = "backup-every-few-hours"
+        private const val HOURS_LATER = "backup-hours-later"
         private const val ENTER_AGAIN_MS = 3_000L
         private const val NOTIFY_EVERY_MS = 1_000L
         private val BACKGROUND_MS = TimeUnit.MINUTES.toMillis(9)
+        private const val CUT_SETTLES_MS = 1_000L
         private const val RETRY_MINUTES = 30L
         private const val HOURS = 6L
         private const val SETTLE_SECONDS = 10L
         private const val SETTLE_AT_MOST_SECONDS = 120L
 
-        /** Safe to call at any time, and needed at every start: a force-stop cancels all of it. */
+        /**
+         * For every start of the process and every return to the app. A force-stop cancels all work, and a new photo may be
+         * what started the process: WorkManager, busy putting its work back in order, then drops the job that it fired.
+         */
         suspend fun schedule(context: Context) {
             if (!setup(context).on) return
-            keepWatch(context)
-            start(context)
-        }
-
-        /**
-         * For every start of the process. A new photo may be what started it, and WorkManager, busy putting its work back
-         * in order, then drops the job that the photo fired.
-         */
-        suspend fun catchUp(context: Context) {
-            val setup = setup(context)
-            if (!setup.on) return
-            keepWatch(context)
-            enqueuePass(context, setup, ExistingWorkPolicy.KEEP)
-        }
-
-        private fun keepWatch(context: Context) {
             watchForPhotos(context, ExistingWorkPolicy.KEEP)
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                EVERY_FEW_HOURS,
-                ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<BackupStarter>(HOURS, TimeUnit.HOURS).build(),
-            )
+            start(context)
         }
 
         /** Takes the place of a pass that waits. One that runs is followed by another, which sees what is new. */
@@ -162,25 +164,30 @@ class BackupWorker(
             context: Context,
             afterThis: Boolean = false,
         ) {
-            val setup = setup(context)
-            if (!setup.on) return
             val runs = afterThis || (context.applicationContext as MainApplication).container.backup.isRunning
-            enqueuePass(context, setup, if (runs) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE)
+            enqueue(context, if (runs) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE)
         }
 
-        private fun enqueuePass(
+        private suspend fun enqueue(
             context: Context,
-            setup: BackupSetup,
             policy: ExistingWorkPolicy,
         ) {
+            val setup = setup(context)
+            if (!setup.on) return
             val network = if (setup.onMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED
-            WorkManager.getInstance(context).enqueueUniqueWork(
+            val work = WorkManager.getInstance(context)
+            work.enqueueUniqueWork(
                 PASS,
                 policy,
                 OneTimeWorkRequestBuilder<BackupWorker>()
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
                     .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
                     .build(),
+            )
+            work.enqueueUniqueWork(
+                HOURS_LATER,
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<BackupStarter>().setInitialDelay(HOURS, TimeUnit.HOURS).build(),
             )
         }
 
@@ -192,7 +199,7 @@ class BackupWorker(
 
         fun stop(context: Context) {
             val work = WorkManager.getInstance(context)
-            for (name in listOf(PASS, ON_NEW_PHOTO, EVERY_FEW_HOURS)) work.cancelUniqueWork(name)
+            for (name in listOf(PASS, ON_NEW_PHOTO, HOURS_LATER)) work.cancelUniqueWork(name)
             BackupNotifications.showStopped(context, null)
         }
 
@@ -226,7 +233,10 @@ class BackupWorker(
     }
 }
 
-/** Starts a pass, whose own conditions then decide when it runs. */
+/**
+ * Starts a pass, whose own conditions then decide when it runs. What it enqueues last takes its own place, so nothing may
+ * come after that.
+ */
 class BackupStarter(
     context: Context,
     parameters: WorkerParameters,
@@ -235,7 +245,7 @@ class BackupStarter(
         val backup = (applicationContext as MainApplication).container.backup
         if (!backup.book.now().on) return Result.success()
         BackupWorker.start(applicationContext)
-        if (WATCHES in tags) BackupWorker.watchForPhotos(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        if (WATCHES in tags) BackupWorker.watchForPhotos(applicationContext, ExistingWorkPolicy.REPLACE)
         return Result.success()
     }
 
