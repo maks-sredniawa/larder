@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/maks-sredniawa/larder/compare/v0.2.1...v0.3.0) (2026-12-30)
+
+
+### Features
+
+* a new icon, a folder in front of a house ([317a13d](https://github.com/maks-sredniawa/larder/commit/317a13d6f2bc8ddd80df7ecea5ad5f2f50d26812))
+* ask about older photos when backup is switched on, and let the user name its folder ([4860f4f](https://github.com/maks-sredniawa/larder/commit/4860f4f89e10629dc61b1d6f89c25147d417b953))
+* let photo backup leave out older photos and go to a folder of the user's choice ([dbab348](https://github.com/maks-sredniawa/larder/commit/dbab348098774f7a864475fc0a2a09b8b4de1d69))
+
+
+### Bug Fixes
+
+* count an edited old photo as new, and upload nothing twice across folders ([fa38f54](https://github.com/maks-sredniawa/larder/commit/fa38f54da5164a6fd28323a852c4fd2d4e243efc))
+* finish the photo on its way before backup changes folders ([79723cf](https://github.com/maks-sredniawa/larder/commit/79723cf56a118901060a93fe30ee3cb4b0b4a346))
+* keep the folder dialog's buttons above the keyboard, and the albums current ([47537b4](https://github.com/maks-sredniawa/larder/commit/47537b4579f1f358f5e1e52662c0884abee54055))
+* keep the folder's name in view on a phone on its side ([78325c8](https://github.com/maks-sredniawa/larder/commit/78325c8714fe3e2b467c24b74c0670a5300b2599))
+
 ## [0.2.1](https://github.com/maks-sredniawa/larder/compare/v0.2.0...v0.2.1) (2026-12-30)
 
 
