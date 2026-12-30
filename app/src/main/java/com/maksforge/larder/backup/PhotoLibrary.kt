@@ -70,24 +70,22 @@ class AndroidPhotoLibrary(
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     override fun albums(): List<Album> {
-        val counts = LinkedHashMap<String, Album>()
+        val found = LinkedHashMap<String, Album>()
+        val paths = mutableMapOf<String, String>()
         for (collection in COLLECTIONS) {
-            // An SD card has a camera album of its own, which only its path tells. Before Android 10 it does not say.
-            val hasPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-            val columns = arrayOf(BUCKET_ID, BUCKET_NAME) + if (hasPath) arrayOf(PATH) else emptyArray()
-            resolver.query(collection, columns, null, null, null)?.use { cursor ->
+            resolver.query(collection, arrayOf(BUCKET_ID, BUCKET_NAME, PATH), null, null, null)?.use { cursor ->
                 while (cursor.moveToNext()) {
                     val id = cursor.getString(0) ?: continue
-                    val isCamera =
-                        id == CAMERA || (hasPath && CAMERA_PATH.equals(cursor.getString(2), ignoreCase = true))
-                    val known = counts[id] ?: Album(id, cursor.getString(1).orEmpty(), 0, isCamera)
-                    counts[id] = known.copy(count = known.count + 1)
+                    val path = paths.getOrPut(id) { cursor.getString(2).orEmpty().substringBeforeLast('/') }
+                    // An SD card has a camera album of its own.
+                    val isCamera = id == CAMERA || path.endsWith(CAMERA_PATH, ignoreCase = true)
+                    val known = found[id] ?: Album(id, cursor.getString(1).orEmpty(), 0, isCamera)
+                    found[id] = known.copy(count = known.count + 1)
                 }
             }
         }
-        return counts.values.sortedWith(
-            compareByDescending<Album> { it.isCamera }.thenBy(Collator.getInstance()) { it.name },
-        )
+        return told(found.values.toList(), paths)
+            .sortedWith(compareByDescending<Album> { it.isCamera }.thenBy(Collator.getInstance()) { it.name })
     }
 
     override fun cameraAlbums() = albums().filter { it.isCamera }.map { it.id }.toSet() + CAMERA
@@ -149,11 +147,27 @@ class AndroidPhotoLibrary(
         private const val BUCKET_NAME = MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME
         private const val DATE_TAKEN = MediaStore.Images.ImageColumns.DATE_TAKEN
 
-        private const val PATH = "relative_path"
-        private const val CAMERA_PATH = "DCIM/Camera/"
+        private const val PATH = MediaStore.MediaColumns.DATA
+        private const val CAMERA_PATH = "/DCIM/Camera"
 
         /** Android numbers an album by its path, so the camera's is known before the first photo is taken. */
         val CAMERA = "/storage/emulated/0/DCIM/Camera".lowercase().hashCode().toString()
+
+        /** Two albums may share a name, and one may have none. Their paths tell them apart. */
+        internal fun told(
+            albums: List<Album>,
+            paths: Map<String, String>,
+        ): List<Album> {
+            val uses = albums.groupingBy { it.name }.eachCount()
+            return albums.map {
+                val path = paths[it.id].orEmpty()
+                when {
+                    it.name.isBlank() -> it.copy(name = path)
+                    uses.getValue(it.name) > 1 -> it.copy(name = "${it.name} ($path)")
+                    else -> it
+                }
+            }
+        }
 
         private val readPermissions =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

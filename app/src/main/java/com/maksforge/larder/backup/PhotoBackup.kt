@@ -116,10 +116,17 @@ class PhotoBackup(
 
     suspend fun tryNow() = schedule()
 
+    /** Before the server itself is removed, whose entry leads to its list. */
     suspend fun forgetServer(serverId: String) {
-        if (book.now().serverId != serverId) return
+        if (book.now().serverId != serverId) return forgetList(serverId)
         if (book.now().on) turnOff()
+        forgetList(serverId)
         book.update { it.copy(serverId = "", folder = emptyList(), completedAt = 0) }
+    }
+
+    /** After a pass that was just cancelled, which would write to it once more. */
+    private suspend fun forgetList(serverId: String) {
+        running.withLock { withContext(Dispatchers.IO) { backedUp(serverId)?.forget() } }
     }
 
     /** Pairing again gave the server a new id. */
@@ -204,12 +211,14 @@ class PhotoBackup(
         val api = connect(started.serverId) ?: return BackupTrouble.Revoked
         val folders = Folders(api)
         var refusedInARow = 0
+        var stored = 0
+        var refused = 0
         while (true) {
             val setup = book.now()
             if (!setup.on || setup.serverId != started.serverId) return null
             val photos = library.photos(setup.albums.orEmpty())
             val left = photos.filter { it !in had && it.key !in skipped }
-            if (left.isEmpty()) return null
+            if (left.isEmpty()) return BackupTrouble.Refused.takeIf { refused > 0 && stored == 0 }
             // What was cut off goes first: the server keeps its part for only so long.
             val next = left.sortedByDescending { uploadId(it) == setup.begun }.take(LOOK_AGAIN_AFTER)
             for ((index, photo) in next.withIndex()) {
@@ -222,10 +231,12 @@ class PhotoBackup(
                     upload(api, folders, setup.folder, photo)
                     had.add(photo)
                     refusedInARow = 0
+                    stored++
                 } catch (e: PhoneFileException) {
                     skipped += photo.key
                 } catch (e: ServerRefusal) {
                     if (e.code in ENDS_A_PASS || ++refusedInARow >= REFUSALS_IN_A_ROW) throw e
+                    refused++
                     skipped += photo.key
                 }
             }

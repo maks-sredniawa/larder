@@ -91,7 +91,6 @@ class AppContainer(
             library = photoLibrary,
             backedUp = { serverId ->
                 servers.book.servers.first().firstOrNull { it.id == serverId }?.let { server ->
-                    // By the server's own key, so pairing again does not start the list over.
                     val name = server.keyHash
                     backedUp.getOrPut(name) { BackedUp(File(appContext.noBackupFilesDir, "backed-up/$name")) }
                 }

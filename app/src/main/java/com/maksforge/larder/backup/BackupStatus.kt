@@ -21,6 +21,7 @@ enum class BackupState(
     Paused,
     Refused,
     Done,
+    SomeLeftOut,
     NoAlbum,
     Empty,
     NoAccess(needsUser = true),
@@ -65,12 +66,13 @@ internal fun backupState(
         setup.albums.isNullOrEmpty() -> BackupState.NoAlbum
         seen.total == 0 -> BackupState.Empty
         progress?.giveWay == true -> BackupState.Paused
-        seen.left <= setup.leftOut && progress == null -> BackupState.Done
+        seen.left == 0 && progress == null -> BackupState.Done
         setup.trouble == BackupTrouble.ServerFull -> BackupState.ServerFull
         progress != null && setup.trouble == null -> BackupState.Running
         !setup.onMobileData && network != NetworkKind.Unmetered -> BackupState.NeedsWifi
         setup.trouble == BackupTrouble.LostServer || network == NetworkKind.None -> BackupState.WaitsForServer
         setup.trouble == BackupTrouble.Refused -> BackupState.Refused
+        seen.left <= setup.leftOut -> BackupState.SomeLeftOut
         else -> BackupState.Running
     }
 

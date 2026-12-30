@@ -29,10 +29,11 @@ class BackupStateTest {
     }
 
     @Test
-    fun `nothing left is done, also with a server out of reach or a photo that cannot be read`() {
+    fun `nothing left is done, also with a server out of reach, but a photo left out is not`() {
         assertEquals(BackupState.Done, state(seen = none, network = NetworkKind.None))
         assertEquals(BackupState.Done, state(after(BackupTrouble.LostServer), seen = none))
-        assertEquals(BackupState.Done, state(on.copy(leftOut = 4)))
+        assertEquals(BackupState.SomeLeftOut, state(on.copy(leftOut = 4)))
+        assertEquals(BackupState.SomeLeftOut, state(on.copy(leftOut = 5)))
         assertEquals(BackupState.Running, state(on.copy(leftOut = 3)))
     }
 

@@ -34,7 +34,6 @@ data class PhotoBackupUiState(
     val chosenAlbums get() = albums?.filter { it.id in status.setup.albums.orEmpty() }
 }
 
-/** For the backup's screen and its list of albums. */
 class PhotoBackupViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
@@ -72,7 +71,10 @@ class PhotoBackupViewModel(
 
     fun turnOn() {
         val server = state.value?.server ?: return
-        outlivingTheScreen { backup.turnOn(server) }
+        outlivingTheScreen {
+            backup.turnOn(server)
+            picked.value = null
+        }
     }
 
     fun turnOff() = outlivingTheScreen { backup.turnOff() }
@@ -80,11 +82,6 @@ class PhotoBackupViewModel(
     fun chooseServer(server: PairedServer) {
         if (state.value?.on == true) outlivingTheScreen { backup.turnOn(server) } else picked.value = server.id
     }
-
-    fun setAlbum(
-        id: String,
-        on: Boolean,
-    ) = outlivingTheScreen { backup.setAlbum(id, on) }
 
     fun setMobileData(allowed: Boolean) = outlivingTheScreen { backup.setMobileData(allowed) }
 

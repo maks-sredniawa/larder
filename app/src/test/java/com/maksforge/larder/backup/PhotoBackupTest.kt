@@ -297,6 +297,15 @@ class PhotoBackupTest {
     }
 
     @Test
+    fun `a server that stores none of a few photos is no finished backup`() {
+        photo("a.jpg", "2026-07-01T10:00:00Z")
+        refuse = { refusal(500, "failed") }
+        on()
+        assertEquals(BackupTrouble.Refused, run())
+        assertEquals(0, setup().completedAt)
+    }
+
+    @Test
     fun `an answer that makes no sense ends the pass too`() {
         photo("a.jpg", "2026-07-01T10:00:00Z")
         refuse = { response(201, "hello") }
@@ -375,13 +384,17 @@ class PhotoBackupTest {
     fun `it follows a server that was paired again, and ends with one that was removed`() =
         runBlocking {
             on("old")
+            BackedUp(list).add(Photo("u", "a.jpg", 1, 1, 1))
             backup.moveToServer(listOf("old"), "new")
             assertEquals("new", setup().serverId)
             backup.forgetServer("other")
             assertTrue(setup().on)
+            backup.turnOff()
+            backup.turnOn(paired("new"))
             backup.forgetServer("new")
             assertFalse(setup().on)
             assertEquals(0, scheduled)
+            assertFalse(list.exists())
         }
 
     @Test
@@ -425,6 +438,13 @@ class PhotoBackupTest {
         BackedUp(list).add(photos[2])
         val had = BackedUp(list)
         assertEquals(listOf(true, false, true), photos.map { it in had })
+    }
+
+    @Test
+    fun `albums with the same name or none are told apart by where they are`() {
+        val albums = listOf("Camera", "Camera", "", "Chat").mapIndexed { i, name -> Album("$i", name, 1, false) }
+        val told = AndroidPhotoLibrary.told(albums, mapOf("0" to "/a/Camera", "1" to "/b/Camera", "2" to "/a"))
+        assertEquals(listOf("Camera (/a/Camera)", "Camera (/b/Camera)", "/a", "Chat"), told.map { it.name })
     }
 
     @Test
