@@ -65,8 +65,9 @@ cd $HOME\Larder
 ```
 
 In that window, write `.\larder` instead of `larder` in the steps below. The file is not signed, so Windows may warn you the first
-time: *More info*, then *Run anyway*. If there is no such button, **Smart App Control** is on. It allows no exceptions, so on
-that computer Larder cannot run unless you switch it off for good, which is yours to weigh.
+time: *More info*, then *Run anyway*. If there is no such button, **Smart App Control** is on. It allows no exceptions for
+a single program, so either switch it off for the whole computer, in the *Windows Security* app, or run the server on another
+computer.
 
 ## 2. Pick a folder and start it
 
@@ -131,6 +132,9 @@ tell it, so name the one for home as well:
 ```bash
 larder serve --files ~/Larder --address my-computer.example --address 192.168.1.20
 ```
+
+If the computer starts the server by itself (step 5), add the same `--address` parts there. In the
+macOS file, `--address` and the address each get a `<string>` line of their own.
 
 A tunnel or proxy that opens the encryption on the way, such as Cloudflare Tunnel, does not work: the app talks only to
 the exact server it was paired with.
@@ -229,6 +233,7 @@ Switch off automatic sleep, or the phone finds nobody home.
 
 - Is the computer on and awake, and does the server run?
 - At home: is the phone on the same Wi-Fi, and not on a guest network? Does the firewall let port 8790 through?
+  On Windows, does your home network count as private (step 2)?
 - Away: is Tailscale on, on the phone and on the computer?
 - Did it work before, and the computer got a new address? Your router hands them out. Use Tailscale, whose address stays, or
   give the computer a fixed one in the router. Then pair again.

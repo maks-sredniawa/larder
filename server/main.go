@@ -143,8 +143,8 @@ func serve(args []string) error {
 	failed := make(chan error, 2)
 	go func() { failed <- adminServer.Serve(admin) }()
 	go func() { failed <- phoneServer.Serve(tls.NewListener(listener, phoneServer.TLSConfig)) }()
-	fmt.Printf("Sharing %s as %q\nPhones reach it at %s\nRun \"larder pair\" to add a phone\n",
-		*files, *name, strings.Join(pairing.invite.Addresses(), ", "))
+	fmt.Printf("Larder server %s\nSharing %s as %q\nPhones reach it at %s\nRun \"larder pair\" to add a phone\n",
+		version, *files, *name, strings.Join(pairing.invite.Addresses(), ", "))
 
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
