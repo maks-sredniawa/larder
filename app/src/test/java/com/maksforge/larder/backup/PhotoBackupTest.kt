@@ -381,6 +381,21 @@ class PhotoBackupTest {
         }
 
     @Test
+    fun `removing another server does not wait for a running pass`() =
+        runBlocking {
+            photo("a.jpg", "2026-07-01T10:00:00Z")
+            on()
+            busy = true
+            val pass = async(Dispatchers.IO) { backup.run() }
+            withTimeout(5_000) { backup.progress.first { it?.giveWay == true } }
+            withTimeout(2_000) { backup.forgetServer("other") }
+            assertTrue(setup().on)
+            busy = false
+            withTimeout(5_000) { pass.await() }
+            assertEquals(1, uploads.size)
+        }
+
+    @Test
     fun `switching off ends the pass and lets the server drop the part`() =
         runBlocking {
             photo("a.jpg", "2026-07-01T10:00:00Z")
