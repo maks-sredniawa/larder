@@ -31,6 +31,7 @@ internal fun BackupState.title(serverName: String): String =
         BackupState.SomeLeftOut -> stringResource(R.string.backup_state_some_left)
         BackupState.NoAlbum -> stringResource(R.string.backup_state_no_album)
         BackupState.Empty -> stringResource(R.string.backup_state_empty)
+        BackupState.NothingNew -> stringResource(R.string.backup_state_nothing_new)
         BackupState.NoAccess -> stringResource(R.string.backup_state_no_access)
         BackupState.Partial -> stringResource(R.string.backup_state_partial)
         BackupState.Revoked -> stringResource(R.string.revoked_title)

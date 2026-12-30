@@ -24,6 +24,7 @@ enum class BackupState(
     SomeLeftOut,
     NoAlbum,
     Empty,
+    NothingNew,
     NoAccess(needsUser = true),
     Partial(needsUser = true),
     Revoked(needsUser = true),
@@ -64,7 +65,7 @@ internal fun backupState(
         setup.trouble == BackupTrouble.Revoked -> BackupState.Revoked
         setup.trouble == BackupTrouble.OtherKey -> BackupState.OtherKey
         setup.albums.isNullOrEmpty() -> BackupState.NoAlbum
-        seen.total == 0 -> BackupState.Empty
+        seen.total == 0 -> if (setup.since == null) BackupState.Empty else BackupState.NothingNew
         progress?.giveWay == true -> BackupState.Paused
         seen.left == 0 && progress == null -> BackupState.Done
         setup.trouble == BackupTrouble.ServerFull -> BackupState.ServerFull

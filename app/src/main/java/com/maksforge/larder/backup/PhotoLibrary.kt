@@ -26,13 +26,14 @@ data class Album(
     val isCamera: Boolean,
 )
 
-/** [modified] is in seconds, as Android keeps it, and [taken] in milliseconds. */
+/** [modified] and [added] are in seconds, as Android keeps them, and [taken] in milliseconds. */
 data class Photo(
     val uri: String,
     val name: String,
     val size: Long,
     val modified: Long,
     val taken: Long,
+    val added: Long = modified,
 ) {
     /** Not the phone's own number for it, which changes when Android rebuilds its library. */
     val key = "$size $modified ${name.replace('\n', ' ')}"
@@ -120,6 +121,7 @@ class AndroidPhotoLibrary(
                     MediaStore.MediaColumns.DATE_MODIFIED,
                     DATE_TAKEN,
                     BUCKET_ID,
+                    MediaStore.MediaColumns.DATE_ADDED,
                 )
             resolver.query(collection, columns, null, null, null)?.use { cursor ->
                 while (cursor.moveToNext()) {
@@ -134,6 +136,7 @@ class AndroidPhotoLibrary(
                             size = size,
                             modified = modified,
                             taken = cursor.getLong(4).takeIf { it > 0 } ?: TimeUnit.SECONDS.toMillis(modified),
+                            added = cursor.getLong(6),
                         )
                 }
             }

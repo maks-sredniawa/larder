@@ -388,6 +388,7 @@
     <string name="backup_state_partial">Larder can see only the photos you picked</string>
     <string name="backup_state_no_album">No album is chosen</string>
     <string name="backup_state_empty">Nothing in the chosen albums yet</string>
+    <string name="backup_state_nothing_new">Waiting for new photos</string>
     <string name="backup_progress">%1$d of %2$d backed up</string>
     <string name="backup_running_hint">A large backup goes much faster while Larder is open. In the background, Android allows about ten minutes at a time.</string>
     <string name="backup_wifi_body">It carries on by itself on Wi-Fi. A hotspot or other metered Wi-Fi counts as mobile data.</string>
