@@ -35,6 +35,7 @@ mobile data is allowed.
 | The same, taken away later | on every return to the app, and in each pass | a banner on the backup screen, "!" on Transfers, a notification |
 | Only selected photos (Android 14+) | as above | what was picked is backed up; a banner says new photos are missed |
 | Notifications | right after the first grant, through the one existing ask | a banner says the backup cannot tell when it stops |
+| Unrestricted battery use | never asked: Play restricts the question | a row that says what it can cost and opens the app's settings, gone once it is allowed |
 | Autostart (Xiaomi) | never asked, it cannot be read | a permanent row that says what it can cost and opens the setting |
 
 ## Where it shows
@@ -71,4 +72,4 @@ photo and video permissions declaration; the listing's notes; `scripts/aab-permi
 | R1 | Do originals arrive whole, place included? | `sha256sum` of 14 files with GPS, pushed to `DCIM/Camera` and read back from the server's folder | **all 14 equal**, Android 17 emulator *(2026-12-30)* |
 | R2 | Does a new photo go up when Android has ended the app? | swiped away, `am kill`, `kill -9`, three each, `pidof` empty, then a photo | **9 of 9 in 10 to 11 s**, Android 12L emulator; before the pass at every process start it was **0 of 7**, because WorkManager dropped the trigger that woke the app *(2026-12-30)* |
 | R3 | Does a long background upload carry on past Android's limit? | 150 MB at 208 kB/s, no foreground service | **ended itself at 9:00, next pass 32 ms later, from the kept part, hash equal**, Android 12L emulator *(2026-12-30)* |
-| R4 | The same as R2 on HyperOS, with and without autostart | owner's phone | *(open: the phone is not connected)* |
+| R4 | The same as R2 on HyperOS, with and without autostart | swiped away on the owner's phone (Android 16, HyperOS 3), `pidof` empty, then a photo | **Without autostart: uploaded by itself after 7 min 35 s.** With autostart: noticed after 33 min, then held for Wi-Fi, and by Android's limit of 3 background runs in 24 hours for rarely opened apps (`qc_max_session_count_rare`) until the app was opened. Exempt from battery optimisation the app leaves that group at once (bucket 40 or 10 to 5) *(2027-01-02)* |

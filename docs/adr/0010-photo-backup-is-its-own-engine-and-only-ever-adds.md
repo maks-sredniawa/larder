@@ -46,5 +46,7 @@ user picked and wants to see.
 - Deleting a photo on the phone does nothing on the computer, and the other way round.
 - An edited photo counts as new and is uploaded beside the first one.
 - After a new install, or removing the server and pairing it again, photos that were moved or deleted on the computer are uploaded again.
+- Android runs a rarely opened app in the background a few times a day at most, so a new photo can wait for the next day.
+  The screen says so, and how to lift it. The app does not ask by itself, because Play restricts that question.
 - In the background Android gives a pass some ten minutes, and makes one it had to cut wait ever longer. So a pass ends
   by itself after nine and asks for the next. A cut upload carries on in it.
