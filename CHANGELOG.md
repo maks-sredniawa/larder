@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/maks-sredniawa/larder/compare/v0.3.1...v0.4.0) (2027-01-02)
+
+
+### Features
+
+* say why new photos can wait, and open the battery setting that helps ([86db903](https://github.com/maks-sredniawa/larder/commit/86db903e77a5c6d5b6e20654116ba7a0d9548f58))
+
+
+### Bug Fixes
+
+* name the battery setting as each Android version does, and open its page ([7de9e75](https://github.com/maks-sredniawa/larder/commit/7de9e756ab9f4cccda08da10203067dfe933c6f8))
+
 ## [0.3.1](https://github.com/maks-sredniawa/larder/compare/v0.3.0...v0.3.1) (2027-01-02)
 
 
