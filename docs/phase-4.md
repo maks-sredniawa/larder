@@ -86,3 +86,10 @@ shared*), the setup guide, the listing, and the release notes.
 
 | # | Reading | Command | Result |
 | --- | --- | --- | --- |
+| 1 | Streaming everything, Android 16, emulator | a 25 MB PDF in Drive's viewer; a 20 MB file sent from Chrome | **fails**: network blocked about 10 s after the PDF opened, 452 MB fetched; Chrome says `ERR_UPLOAD_FILE_CHANGED` |
+| 2 | Copying first, Android 16, emulator | the same PDF, at full speed and 1.5 MB/s, with Larder ended in between | **passes**: first and last page draw, 25.6 MB fetched; about 20 s with nothing to show at 1.5 MB/s |
+| 3 | Sending from Chrome, Android 16, emulator | 20 MB, empty, odd names, no date, a video, and 120 MB (streamed) | **passes**: every SHA-256 matches, 21.0 MB fetched for 20 MB |
+| 4 | Two 47 MB videos in Photos with four jumps, Android 16, emulator | index at the start and at the end, full speed and 1.5 MB/s | **passes**: 74 to 82 MB fetched, 193 MB before the growing parts |
+| 5 | Folder access and saving, Android 8 and 16, emulators | `OPEN_DOCUMENT_TREE`, `CREATE_DOCUMENT` | **Larder is not offered** |
+| 6 | Images only, Android 16, emulator | `GET_CONTENT` with `image/*` | Android's photo picker opens, without Larder |
+| 7 | Nothing left behind, Android 16, emulator | `cache/` after a send, during a copy, after `kill -9` in mid-copy | **no file** |
