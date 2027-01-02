@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/maks-sredniawa/larder/compare/v0.3.0...v0.3.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* hold the notification warning back while Android asks, and show the demo sooner ([341e593](https://github.com/maks-sredniawa/larder/commit/341e593f93c33d8aa298cdce95d6bfc4101920ea))
+* open the settings at the first tap when notifications are blocked before Android 13 ([8821098](https://github.com/maks-sredniawa/larder/commit/8821098f048e2bdafb2ca4009c15646651ecb056))
+
 ## [0.3.0](https://github.com/maks-sredniawa/larder/compare/v0.2.1...v0.3.0) (2026-12-30)
 
 
