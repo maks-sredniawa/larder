@@ -49,6 +49,9 @@ the middle, on Android 8 and 16.
 2. Reading stalls, or the app gives up → Larder fetches the whole file into its cache first and hands that over, up to a size
    limit, and deletes it afterwards. The privacy policy's "keeps no copy" then needs a new sentence.
 
+**Both, as it turned out.** Streaming passed on Android 8 and for video on 16, and failed on 16 for a PDF and for a file sent from
+Chrome. So films and recordings stream, and the rest is copied first (ADR-0012).
+
 Also to be read there, because Android's documentation leaves it open: whether leaving out `FLAG_SUPPORTS_IS_CHILD` really keeps
 Larder out of the folder picker, and which apps show the photo picker instead, where Larder cannot appear.
 
@@ -56,7 +59,8 @@ Larder out of the folder picker, and which apps show the photo picker instead, w
 
 - **The picker never waits for the network to draw the list of places.** Servers come from the book on the phone, and a folder
   says that it is loading until the server answers.
-- **A server out of reach says so** in the picker, in the same words as the app.
+- **A server out of reach says so** in the picker, in the same words as the app from Android 10 on, and with the picker's own
+  error page before.
 - **No other app learns an address or a key.** A document's id holds the server's id in the book and the path.
 - **The switch and the server are checked at every open**, not only when the list is drawn.
 
@@ -76,6 +80,7 @@ shared*), the setup guide, the listing, and the release notes.
 
 - Apps that use Android's photo picker do not show Larder there. Only providers that phone makers choose appear in it.
 - There is no question before a large file on mobile data, since the picker has no place for one.
+- Videos and recordings show no date in the picker.
 
 ## Readings
 

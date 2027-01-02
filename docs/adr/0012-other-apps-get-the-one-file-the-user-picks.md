@@ -13,23 +13,33 @@ picker, which any app can add a *documents provider* to.
 - **On from the start**, with a switch in Settings. Nothing leaves without a pick, and few would find a switch that starts off.
   *Restore default settings* leaves it alone, so it cannot open what the user closed.
 - **The switch and the server are checked at every call.** An app may keep its access to a picked file for good, so leaving the
-  list is not enough: the file must stop opening as well.
-- **The file is read over the network while the other app reads it**, through `openProxyFileDescriptor`. Nothing is stored on the
-  phone. A jump asks the server for 256 KB and each part that follows on is twice as long, with 8 MB kept in memory. Asking for
+  list is not enough: the file must stop opening as well. What an app has open already stays open.
+- **An ordinary file is copied whole before the other app gets it** (`picker/Copies`), up to 200 MB. Read over the network
+  instead, a PDF went blank on Android 16 about ten seconds after it opened: once the other app lets go of the provider, Android
+  cuts a background app off the network and freezes it. A real file needs neither.
+- **The copy has no name.** It is unlinked before its first byte, so it cannot be left behind, whatever ends the app. Larder holds
+  it for ten minutes, since Chrome and others open a picked file more than once.
+- **The copy carries the date that the file is listed with.** Chrome refuses to send a file whose two dates differ.
+- **Video, sound and larger files are read over the network**, through `openProxyFileDescriptor`, and listed without a date, as
+  that descriptor cannot carry one. Players keep the provider, so Android leaves Larder alone while they play. A jump asks the server for 256 KB and each part that follows on is twice as long, with 8 MB kept in memory. Asking for
   the rest of the file at every jump made a PDF viewer pull 114 MB out of a 9.6 MB file.
 - **A document's id is the server's id in the book and the path.** Pairing again gives a new id, so old access ends with it.
 
 ## Alternatives
 
-- **Fetching the whole file first.** Simple for the other app, but it waits with nothing to show, needs room for a film, and leaves
-  a copy behind.
+- **Reading everything over the network.** Nothing to wait for and nothing stored, and it passed on Android 8, but not on 16.
+- **Fetching films whole too.** The player would wait for gigabytes, and the phone may not have the room.
+- **Keeping Larder awake with a job or a service while a file is lent.** Android limits both for an app in the background.
 - **Saving into Larder from other apps.** Android tells the app that its file is saved before the server has it, so a failed upload
   would be lost in silence. Sharing to Larder does it with a queue the user can see.
 - **Off until asked for.** Safer on paper, but the user's pick is the consent, each time.
 
 ## Consequences
 
-- Larder's process has to live while another app reads. If Android ends it, that read fails and the file has to be opened again.
+- The other app waits with nothing to show until an ordinary file is there.
+- A streamed file needs Larder's process. If Android ends it, that read fails and the file has to be opened again. A very large
+  document in an app that lets go of the provider fails the same way.
 - Apps that use Android's photo picker do not show Larder: only providers chosen by the phone's maker appear there.
 - The picker has no place to warn about mobile data.
-- A large picture or PDF is slow over a slow connection, because the other app decides how it reads.
+- On Android 8 and 9 an unreachable server shows the picker's own error page, not Larder's words: there the picker scrolls
+  Larder's message out of sight.
