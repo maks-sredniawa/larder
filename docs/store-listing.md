@@ -306,3 +306,21 @@ Photo backup, sooner.
 Szybsza kopia zdjęć.
 • Android każe rzadko otwieranym aplikacjom czekać, więc nowe zdjęcie mogło dotrzeć po wielu godzinach. Ekran kopii zdjęć teraz o tym mówi i otwiera ustawienie, które znosi to ograniczenie
 ```
+
+### 0.4.1 — the watch for new photos
+
+**English** — 264/500:
+
+```
+Photo backup, steadier.
+• In a rare case Larder stopped noticing new photos until you opened it or a few hours had passed. Now each backup run makes sure it is still watching for them
+• On Android 8 to 11, the tip about battery settings now names the last step too
+```
+
+**Polish** — 274/500:
+
+```
+Pewniejsza kopia zdjęć.
+• W rzadkich przypadkach Larder przestawał zauważać nowe zdjęcia, dopóki nie został otwarty albo nie minęło kilka godzin. Teraz każda kopia sprawdza, czy nadal na nie czeka
+• Na Androidzie 8–11 wskazówka o ustawieniach baterii podaje też ostatni krok
+```

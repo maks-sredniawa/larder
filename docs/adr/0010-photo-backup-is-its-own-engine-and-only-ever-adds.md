@@ -30,6 +30,9 @@ user picked and wants to see.
   start of the process, because WorkManager can lose the trigger that caused it. The pass itself
   waits for Wi-Fi unless the user allowed mobile data. A foreground service is used only while Android allows one,
   which means once the app has been opened.
+- **Every pass sets the watch for new photos again**, before it looks for any. When a waiting pass and the watch start
+  in the same new process, Android can end up without the watch while WorkManager still counts on it, so keeping the
+  existing one repairs nothing (`phase-2.md`, R6).
 
 ## Alternatives
 
