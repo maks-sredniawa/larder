@@ -268,17 +268,21 @@ Switch off automatic sleep, or the phone finds nobody home.
 Your files stay where they are: these steps never touch the shared folder.
 
 1. In the app, remove the server.
-2. Stop the server, and take it out of the programs that start by themselves:
+2. Stop the server, and take it out of the programs that start by themselves. If you start it by hand, Ctrl+C is all.
    - Linux: `systemctl --user disable --now larder`, then `rm ~/.config/systemd/user/larder.service`. If you switched on
      `enable-linger` only for Larder, `loginctl disable-linger` switches it off.
    - macOS: `launchctl bootout gui/$(id -u)/com.maksforge.larder`, then
-     `rm ~/Library/LaunchAgents/com.maksforge.larder.plist`.
+     `rm ~/Library/LaunchAgents/com.maksforge.larder.plist ~/Library/Logs/larder.log`.
    - Windows: close its window, then delete *Larder* from the folder that `shell:startup` opens (Win+R).
 3. Delete the program: `rm ~/.local/bin/larder`, or on Windows only the file `larder.exe`. **Keep the rest of the `Larder`
-   folder on Windows:** if you followed step 2, your files are in it.
-4. Delete the server's key and list of phones, in the folder named under *Good to know*.
-5. Close port 8790 in the firewall again. On Ubuntu: `sudo ufw delete allow 8790/tcp`.
+   folder on Windows:** with the folder from *Pick a folder and start it*, your files are in it.
+4. Delete the server's own files `server-key.pem`, `devices.json` and `folders.json`, in the folder named under
+   *Good to know*.
+5. Take it out of the firewall. On Ubuntu: `sudo ufw delete allow 8790/tcp`. On Windows: in *Windows Security*, *Firewall &
+   network protection*, *Allow an app through firewall*, remove `larder.exe`.
 
 The shared folder still holds `.larder-root`, `.larder-lock` and `.larder-incoming`, which you can delete too.
+
+## Need help?
 
 Something does not work? Write to **larder.support@maksforge.com**.
