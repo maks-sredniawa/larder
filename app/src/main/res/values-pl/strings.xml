@@ -30,7 +30,7 @@
     <string name="settings_restore">Przywróć ustawienia domyślne</string>
     <string name="settings_restore_hint">Motyw, kolory i język</string>
     <string name="settings_restore_confirm_title">Przywrócić ustawienia domyślne?</string>
-    <string name="settings_restore_confirm_body">Motyw, kolory i język wrócą do ustawień początkowych. Serwery, transfery i kopia zdjęć zostaną bez zmian. Tego nie można cofnąć.</string>
+    <string name="settings_restore_confirm_body">Motyw, kolory i język wrócą do ustawień początkowych. Serwery, transfery, kopia zdjęć i ustawienie okna wyboru plików zostaną bez zmian. Tego nie można cofnąć.</string>
     <string name="settings_restore_confirm">Przywróć</string>
 
 
@@ -334,6 +334,10 @@
 
     <string name="backup_title">Kopia zdjęć</string>
     <string name="settings_backup">Kopia</string>
+    <string name="settings_other_apps">Inne aplikacje</string>
+    <string name="settings_picker">Pokazuj Larder w oknie wyboru plików</string>
+    <string name="settings_picker_hint">Pozwala wybrać plik z komputera w innej aplikacji, na przykład aby dołączyć go do e-maila. Odczyta ona tylko to, co wybierzesz. Gdy wyłączone, wybrane wcześniej pliki też przestają się otwierać.</string>
+    <string name="picker_folder_gone">Tego folderu już tam nie ma.</string>
     <string name="backup_off">Wyłączona</string>
     <string name="backup_ask_title">Larder może kopiować zdjęcia z tego telefonu</string>
     <string name="backup_ask_body">Nowe zdjęcia i filmy będą się wtedy same przesyłać na twój komputer, bez zmian i z lokalizacją. Kopia jest wyłączona, dopóki jej nie włączysz, i zawsze znajdziesz ją w zakładce Ustawienia.</string>

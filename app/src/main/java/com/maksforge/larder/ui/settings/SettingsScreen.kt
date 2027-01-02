@@ -59,6 +59,14 @@ fun SettingsScreen(
                 onClick = onOpenBackup,
             )
 
+            SectionHeader(stringResource(R.string.settings_other_apps))
+            SwitchRow(
+                title = stringResource(R.string.settings_picker),
+                subtitle = stringResource(R.string.settings_picker_hint),
+                checked = state.inFilePicker,
+                onChange = viewModel::setInFilePicker,
+            )
+
             SectionHeader(stringResource(R.string.settings_appearance))
 
             Row(modifier = Modifier.padding(horizontal = Spacing.base)) {
