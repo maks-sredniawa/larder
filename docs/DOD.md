@@ -17,8 +17,8 @@ work by reading this file alone.
 
 ## Before the setup guide is of use
 
-- [ ] **The first server release** ([`RELEASING.md`](RELEASING.md), *Releasing the server*), right after the guide is merged.
-      Then open the guide's download link and see that it lists the files.
+- [x] **The first server release** ([`RELEASING.md`](RELEASING.md), *Releasing the server*). Server 0.1.0, 2026-12-30; the
+      guide's download link lists its files.
 
 ## Before the first upload
 
@@ -31,9 +31,7 @@ work by reading this file alone.
       unvalidated — the first app built from this template raised 26 to 33 for exactly that reason. Move CI's floor legs with it,
       and write the reason beside `minSdk` in `app/build.gradle.kts`, where the next person to touch it reads it.
 - [x] **Replace the placeholder mark.** `art/mark.py`, then `python3 art/make-launcher-icon.py` and
-      `make-feature-graphic.py`. Commit the concept image and record its provenance in
-      `art/README.md` — where the art came from is the thing most likely to block a first upload, and
-      it is discovered late.
+      `make-feature-graphic.py`. A folder in front of a house since 0.3.0; provenance in `art/README.md`.
 - [x] **Replace the placeholder domain.** `data/ItemEntity.kt` and `ui/items/` — or delete them
       (above).
 - [ ] **Rewrite `scripts/edge-to-edge.py`'s SCENES** against your screens. Until then edge-to-edge
@@ -53,9 +51,7 @@ work by reading this file alone.
       and IARC's rating contact too; `ui/support/SupportConfig.kt` says why it lives on our own domain.
 - [x] **Write the listing.** In the Console in English and Polish since 2026-12-30, the AI-generated assets declaration made by the owner.
 - [x] **Capture the screenshots.** On the listing in both languages since 2026-12-30.
-- [ ] **Put the app on maksforge.com.** Its icon goes at `assets/icons/<repo>.webp` in
-      maks-sredniawa/maks-sredniawa.github.io, which the app's own site loads, and the app goes on that home
-      page. Replace `description` in `docs/_config.yml` too: it is the tagline under the app's name.
+- [x] **Put the app on maksforge.com.** On the home page among the apps in development since 2026-12-30, with the new icon.
 - [x] **Write the privacy policy** and confirm `maksforge.com/<repo>/privacy-policy`
       serves it. Play requires a *hosted* URL, and an offline app has no server of its own.
 - [x] **Answer the Console's App content pages and write [`play-app-content.md`](play-app-content.md)
@@ -78,7 +74,8 @@ work by reading this file alone.
 - [x] **Set the five Play secrets and create the service account.** Invited and active on 2026-12-30. The first upload it
       makes is 0.2.1's; 0.2.0 went up by hand.
 - [ ] **Run the closed test.** Google approved 0.2.0 on 2026-12-30, and it has been live on the Alpha track since that day, open
-      to both tester groups. The 14 days start once 12 testers have opted in (0 so far). A new personal
+      to both tester groups. The Console ticked *at least 12 testers* between the evening of
+      2026-12-30 (0) and 2027-01-01, so the 14 days end by 2027-01-15 if nobody leaves. A new personal
       developer account reaches production only after a closed test — at the time of writing 12 testers
       opted in for 14 continuous days, then an access application. Recruit the
       testers before the build is ready, not after; `publish-play-closed.yml` moves each build to them. A tester-swap community, where developers test each other's closed
