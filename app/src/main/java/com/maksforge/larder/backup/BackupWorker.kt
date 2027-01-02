@@ -45,6 +45,8 @@ class BackupWorker(
 
     override suspend fun doWork(): Result =
         try {
+            // Android can lose the watch while WorkManager still counts on it. Set before the pass looks, it misses no photo.
+            if (backup.book.now().on) watchForPhotos(applicationContext, ExistingWorkPolicy.REPLACE)
             pass()
         } catch (e: CancellationException) {
             container.applicationScope.launch { startAfreshIfCut() }
