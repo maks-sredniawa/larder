@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/maks-sredniawa/larder/compare/v0.4.0...v0.4.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* have the new watch in place before the pass looks, and test it ([c820dbc](https://github.com/maks-sredniawa/larder/commit/c820dbcf563adbb11ec10b01057c90598e8edeb6))
+* keep watching for new photos when Android loses the watch ([6d4a402](https://github.com/maks-sredniawa/larder/commit/6d4a402c15bf15f9894cac211dfddd123bdfddfc))
+
 ## [0.4.0](https://github.com/maks-sredniawa/larder/compare/v0.3.1...v0.4.0) (2027-01-02)
 
 
