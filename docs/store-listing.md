@@ -52,7 +52,7 @@ The line that appears under the name in search results, and the most-read text i
 Your files on your own computer, from anywhere. Photo backup included.
 ```
 
-### Full description — 2243/4000
+### Full description — 2183/4000
 
 **No health or safety claims**, here or on any page the listing links to — Play's enforcement reads a
 linked page as part of the listing. Say what the app cannot do instead.
@@ -126,7 +126,7 @@ Larder
 Twoje pliki na twoim komputerze, z każdego miejsca. Z kopią zdjęć.
 ```
 
-### Full description — 2154/4000
+### Full description — 2243/4000
 
 ```
 Larder otwiera w telefonie jeden folder na twoim własnym komputerze, gdziekolwiek jesteś. Pliki trafiają na twój komputer i nigdzie indziej: bez konta, bez chmury i bez żadnej firmy po drodze.
