@@ -81,6 +81,7 @@ shared*), the setup guide, the listing, and the release notes.
 - Apps that use Android's photo picker do not show Larder there. Only providers that phone makers choose appear in it.
 - There is no question before a large file on mobile data, since the picker has no place for one.
 - Videos and recordings show no date in the picker.
+- Nothing shows that a file is being copied, and backing out does not stop it. A notification with a stop button could do both.
 
 ## Readings
 
@@ -93,3 +94,8 @@ shared*), the setup guide, the listing, and the release notes.
 | 5 | Folder access and saving, Android 8 and 16, emulators | `OPEN_DOCUMENT_TREE`, `CREATE_DOCUMENT` | **Larder is not offered** |
 | 6 | Images only, Android 16, emulator | `GET_CONTENT` with `image/*` | Android's photo picker opens, without Larder |
 | 7 | Nothing left behind, Android 16, emulator | `cache/` after a send, during a copy, after `kill -9` in mid-copy | **no file** |
+| 8 | Copying first, Android 8, emulator, 1.5 MB/s | a 9.6 MB PDF and a 3.4 MB photo | **passes**: first page after 7 to 8 s (15 to 21 s streamed), 9.64 MB fetched (55 to 114 MB streamed); pages still draw with Larder ended |
+| 9 | Video in Photos, Android 8, emulator, 1.5 MB/s | a 47 MB video with jumps | **passes**: starts after 2.8 s, jumps within 2 s, 9.2 MB fetched in 32 s |
+| 10 | Sending from Chrome, Android 8, emulator | 20 MB, empty, odd names, a video | **passes**: every SHA-256 matches |
+| 11 | Server refuses or stays silent, Android 8 and 16, emulators | opening a folder | refused: said within 2 s; silent: "Still waiting" after 4 to 10 s, unreachable after 10 to 32 s. On 8 the waiting line then stays above the error page |
+| 12 | Backing out while a file is copied, Android 8 and 16, emulators | PDF viewer, Chrome | **the copy carries on to its end** (ADR-0012, consequences) |
