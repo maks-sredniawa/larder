@@ -9,9 +9,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.io.IOException
 
 @RunWith(AndroidJUnit4::class)
@@ -45,6 +48,25 @@ class CopiesTest {
         assertEquals(1, fetched)
         lend(Copies.Key("a", 1000, modified = 6_000)).close()
         assertEquals(2, fetched)
+    }
+
+    @Test
+    fun aHeldCopyIsLentEvenIfItWouldNoLongerFit() {
+        val full =
+            object : File(folder.path) {
+                override fun getUsableSpace() = if (fetched == 0) Long.MAX_VALUE else 0
+            }
+        val copies = Copies(full, scope)
+        val key = Copies.Key("a", 1000, modified = 5_000)
+        assertTrue(copies.canLend(key))
+        runBlocking {
+            copies.lend(key) {
+                fetched++
+                it.write(bytes)
+            }
+        }.close()
+        assertTrue(copies.canLend(key))
+        assertFalse(copies.canLend(key.copy(document = "b")))
     }
 
     @Test

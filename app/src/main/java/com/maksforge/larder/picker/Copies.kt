@@ -27,7 +27,8 @@ internal class Copies(
     private val held = LinkedHashMap<Key, ParcelFileDescriptor>()
     private val turns = ConcurrentHashMap<Key, Mutex>()
 
-    fun canTake(size: Long) = size <= LARGEST && folder.usableSpace > size + ROOM_LEFT
+    fun canLend(key: Key) =
+        synchronized(held) { key in held } || key.size <= LARGEST && folder.usableSpace > key.size + ROOM_LEFT
 
     suspend fun lend(
         key: Key,

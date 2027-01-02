@@ -161,7 +161,7 @@ class FilesProvider : DocumentsProvider() {
         if (id.path.isEmpty()) throw FileNotFoundException(documentId)
         return reaching(signal) {
             val entry = lookAgain(id)
-            if (entry.isCopied) copy(id, entry) else stream(id)
+            if (isCopied(id, entry)) copy(id, entry) else stream(id)
         }
     }
 
@@ -177,7 +177,7 @@ class FilesProvider : DocumentsProvider() {
         id: DocumentId,
         entry: RemoteEntry,
     ): ParcelFileDescriptor =
-        copies.lend(Copies.Key(id.toString(), entry.size, entry.modified)) { destination ->
+        copies.lend(key(id, entry)) { destination ->
             connect(id).download(id.path, destination) { _, _ -> }
         }
 
@@ -203,7 +203,6 @@ class FilesProvider : DocumentsProvider() {
         }
     }
 
-    /** Checked at every call, so that the switch and a removed server also end what was picked before. */
     private fun find(documentId: String): Pair<PairedServer, DocumentId> {
         val id = DocumentId.parse(documentId) ?: throw FileNotFoundException(documentId)
         val server = runBlocking { offered() }.firstOrNull { it.id == id.serverId }
@@ -240,8 +239,15 @@ class FilesProvider : DocumentsProvider() {
             signal?.setOnCancelListener(null)
         }
 
-    private val RemoteEntry.isCopied: Boolean
-        get() = mimeTypeOf(name).substringBefore('/') !in STREAMED && copies.canTake(size)
+    private fun isCopied(
+        id: DocumentId,
+        entry: RemoteEntry,
+    ) = mimeTypeOf(entry.name).substringBefore('/') !in STREAMED && copies.canLend(key(id, entry))
+
+    private fun key(
+        id: DocumentId,
+        entry: RemoteEntry,
+    ) = Copies.Key(id.toString(), entry.size, entry.modified)
 
     private fun MatrixCursor.add(
         id: DocumentId,
@@ -252,8 +258,10 @@ class FilesProvider : DocumentsProvider() {
             .add(Document.COLUMN_DISPLAY_NAME, entry.name)
             .add(Document.COLUMN_MIME_TYPE, if (entry.folder) Document.MIME_TYPE_DIR else mimeTypeOf(entry.name))
             .add(Document.COLUMN_SIZE, entry.size.takeUnless { entry.folder })
-            .add(Document.COLUMN_LAST_MODIFIED, entry.modified.takeIf { it > 0 && (entry.folder || entry.isCopied) })
-            .add(Document.COLUMN_FLAGS, 0)
+            .add(
+                Document.COLUMN_LAST_MODIFIED,
+                entry.modified.takeIf { it > 0 && (entry.folder || isCopied(id, entry)) },
+            ).add(Document.COLUMN_FLAGS, 0)
     }
 
     private fun childrenUri(documentId: String) = DocumentsContract.buildChildDocumentsUri(authority(app), documentId)
