@@ -270,3 +270,23 @@ Ty decydujesz, co i dokąd kopiuje Larder.
 • Wybierz własną nazwę folderu na kopię na komputerze
 • Larder ma nową ikonę: folder przed domem
 ```
+
+### 0.3.1 — small fixes around photo backup
+
+**English** — 297/500:
+
+```
+Small fixes.
+• Switching photo backup on no longer flashes a warning about notifications while Android is still asking you about them
+• Larder no longer says that Android will ask about your photos when you have already allowed it
+• The demo is easier to find on the first screen of smaller phones
+```
+
+**Polish** — 276/500:
+
+```
+Drobne poprawki.
+• Przy włączaniu kopii zdjęć nie miga już ostrzeżenie o powiadomieniach, gdy Android dopiero o nie pyta
+• Larder nie zapowiada już pytania Androida o zdjęcia, jeśli dostęp jest już przyznany
+• Na mniejszych telefonach łatwiej znaleźć demo na pierwszym ekranie
+```

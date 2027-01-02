@@ -181,7 +181,7 @@ fun FirstRun(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.section)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.base)) {
         if (onDemo == null) DemoNote(stringResource(R.string.demo_pair_ends), Modifier.padding(bottom = Spacing.base))
         Column(Modifier.padding(horizontal = Spacing.base)) {
             Box(
@@ -202,7 +202,7 @@ fun FirstRun(
             Text(
                 stringResource(R.string.first_title),
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(top = Spacing.block).semantics { heading() },
+                modifier = Modifier.padding(top = Spacing.base).semantics { heading() },
             )
             Text(
                 stringResource(R.string.first_body),
@@ -213,7 +213,7 @@ fun FirstRun(
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.section),
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.base),
             ) {
                 Column(Modifier.padding(Spacing.base), verticalArrangement = Arrangement.spacedBy(Spacing.snug)) {
                     Step(1, stringResource(R.string.first_step_1))

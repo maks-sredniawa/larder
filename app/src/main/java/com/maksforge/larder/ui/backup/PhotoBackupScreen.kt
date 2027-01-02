@@ -103,12 +103,15 @@ fun PhotoBackupScreen(
     val justTurnedOn by viewModel.justTurnedOn.collectAsStateWithLifecycle()
     val pairing = rememberPairingEntry(onPair)
     var notified by remember { mutableStateOf(context.notificationsAllowed()) }
+    var beingAsked by rememberSaveable { mutableStateOf(false) }
+    var seesAll by remember { mutableStateOf(library.access() == LibraryAccess.Full) }
     var notificationsSpent by rememberSaveable { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
     var librarySpent by rememberSaveable { mutableStateOf(false) }
     var wantsOn by rememberSaveable { mutableStateOf(false) }
 
     val askNotifications =
         rememberNotificationPermissionAsk {
+            beingAsked = false
             notified = context.notificationsAllowed()
             notificationsSpent = it == NotificationPermissionOutcome.PermanentlyDenied
         }
@@ -131,6 +134,7 @@ fun PhotoBackupScreen(
     LifecycleResumeEffect(viewModel) {
         viewModel.look()
         notified = context.notificationsAllowed()
+        seesAll = library.access() == LibraryAccess.Full
         onPauseOrDispose { }
     }
     val hasServer = shown?.server != null
@@ -141,6 +145,7 @@ fun PhotoBackupScreen(
 
     LaunchedEffect(justTurnedOn) {
         if (justTurnedOn) {
+            beingAsked = true
             askNotifications()
             viewModel.askedForNotifications()
         }
@@ -175,7 +180,7 @@ fun PhotoBackupScreen(
                 },
             )
             if (state.on) {
-                val silent = !notified && !state.status.state.needsUser
+                val silent = !notified && !beingAsked && !justTurnedOn && !state.status.state.needsUser
                 NewsPlace(hasNews = state.status.state.needsUser || silent) {
                     if (silent) {
                         SilentBanner(notificationsSpent, askNotifications, context::openAppNotificationSettings)
@@ -218,7 +223,7 @@ fun PhotoBackupScreen(
                     )
                 }
                 if (state.server == null) Note(stringResource(R.string.backup_no_server))
-                About(mayAsk = !librarySpent, inDemo = inDemo, onlyNew = state.onlyNew)
+                About(mayAsk = !librarySpent && !seesAll, inDemo = inDemo, onlyNew = state.onlyNew)
                 if (state.server != null) Where(state, viewModel::chooseServer, viewModel::setFolder)
             }
             Spacer(Modifier.height(Spacing.section))
