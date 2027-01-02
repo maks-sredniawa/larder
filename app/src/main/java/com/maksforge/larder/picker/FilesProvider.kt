@@ -147,12 +147,11 @@ class FilesProvider : DocumentsProvider() {
         if (mode != "r") throw UnsupportedOperationException("Larder lends files to read only")
         val (_, id) = find(documentId)
         if (id.path.isEmpty()) throw FileNotFoundException(documentId)
-        val first = reaching { connect(id).open(id.path, 0) }
-        val size = first.length
+        val size = reaching { connect(id).open(id.path, 0, count = 1).use { it.size } }
         val reader =
-            SeekingReader(size, first) { from ->
+            SeekingReader(size) { from, count ->
                 find(documentId)
-                runBlocking { connect(id).open(id.path, from) }
+                runBlocking { connect(id).open(id.path, from, count) }
             }
         val thread = HandlerThread("lent-file").apply { start() }
         try {

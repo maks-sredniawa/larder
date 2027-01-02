@@ -8,14 +8,24 @@ import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
 
-/** Reads a server's file at any place, over one connection for as long as the reader goes forward. */
+/**
+ * Reads a server's file at any place. Other apps jump about in a file, and a server asked for the rest of it sends far
+ * more than is read before it hears that nobody wants it. So a jump asks for a small part, each part that follows on is
+ * twice as long, and the last few megabytes read stay in memory.
+ */
 internal class SeekingReader(
     private val size: Long,
-    first: FileStream,
-    private val open: (from: Long) -> FileStream,
+    private val open: (from: Long, count: Long) -> FileStream,
 ) : Closeable {
-    private var stream: FileStream? = first
+    private var stream: FileStream? = null
     private var at = 0L
+    private var end = 0L
+    private var part = 0L
+
+    private val blocks =
+        object : LinkedHashMap<Long, ByteArray>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<Long, ByteArray>) = size > BLOCKS_KEPT
+        }
 
     /** Fewer bytes than asked for only at the end of the file. */
     fun read(
@@ -25,53 +35,61 @@ internal class SeekingReader(
     ): Int {
         val wanted = minOf(count.toLong(), size - from).coerceAtLeast(0).toInt()
         var done = 0
-        var failed = false
         while (done < wanted) {
-            try {
-                val read = streamAt(from + done).read(buffer, done, wanted - done)
-                if (read < 0) throw EOFException()
-                at += read
-                done += read
-                failed = false
-            } catch (e: IOException) {
-                close()
-                if (failed) throw e
-                failed = true
-            }
+            val place = from + done
+            val block = block(place / BLOCK)
+            val start = (place % BLOCK).toInt()
+            val copied = minOf(wanted - done, block.size - start)
+            block.copyInto(buffer, done, start, start + copied)
+            done += copied
         }
         return done
     }
 
-    private fun streamAt(place: Long): FileStream {
-        stream?.let { current ->
-            if (place - at in 0..WORTH_SKIPPING) {
-                skip(current, place - at)
-                return current
-            }
+    private fun block(number: Long): ByteArray {
+        blocks[number]?.let { return it }
+        return try {
+            fetch(number)
+        } catch (e: IOException) {
+            close()
+            fetch(number)
         }
+    }
+
+    private fun fetch(number: Long): ByteArray {
+        val place = number * BLOCK
+        val onTheWay = stream != null && place in at..<minOf(end, at + WORTH_READING_ON)
+        if (!onTheWay) openAt(place)
+        while (at < place) next()
+        return next()
+    }
+
+    private fun openAt(place: Long) {
+        part = if (place == at && at == end && part > 0) minOf(part * 2, LONGEST_PART) else FIRST_PART
         close()
-        val opened = open(place)
-        if (opened.length != size - place) {
+        val count = minOf(part, size - place)
+        val opened = open(place, count)
+        if (opened.size != size || opened.length != count) {
             opened.close()
             throw IOException("The file changed while it was read")
         }
         stream = opened
         at = place
-        return opened
+        end = place + count
     }
 
-    private fun skip(
-        stream: FileStream,
-        count: Long,
-    ) {
-        val unwanted = ByteArray(minOf(count, BUFFER).toInt())
-        var left = count
-        while (left > 0) {
-            val read = stream.read(unwanted, 0, minOf(left, BUFFER).toInt())
-            if (read < 0) throw EOFException()
-            at += read
-            left -= read
+    private fun next(): ByteArray {
+        val current = checkNotNull(stream)
+        val block = ByteArray(minOf(BLOCK, size - at).toInt())
+        var read = 0
+        while (read < block.size) {
+            val more = current.read(block, read, block.size - read)
+            if (more < 0) throw EOFException()
+            read += more
         }
+        blocks[at / BLOCK] = block
+        at += read
+        return block
     }
 
     override fun close() {
@@ -79,9 +97,12 @@ internal class SeekingReader(
         stream = null
     }
 
-    private companion object {
-        const val BUFFER = 64 * 1024L
-        const val WORTH_SKIPPING = 512 * 1024L
+    companion object {
+        private const val BLOCK = 128 * 1024L
+        private const val BLOCKS_KEPT = 64
+        private const val WORTH_READING_ON = 4 * BLOCK
+        const val FIRST_PART = 2 * BLOCK
+        private const val LONGEST_PART = 128 * BLOCK
     }
 }
 

@@ -10,28 +10,30 @@ import java.io.IOException
 import kotlin.random.Random
 
 class SeekingReaderTest {
-    private var content = Random(1).nextBytes(3_000_000)
+    private var content = Random(1).nextBytes(20_000_000)
     private val opened = mutableListOf<Long>()
     private val streams = mutableListOf<Fake>()
 
-    /** How many bytes the next stream gives before its connection goes away. */
-    private var breaksAfter = ArrayDeque<Int>()
+    /** How many bytes each of the next streams gives before its connection goes away. */
+    private val breaksAfter = ArrayDeque<Int>()
 
     private inner class Fake(
         from: Long,
+        override val length: Long,
     ) : FileStream {
         private var at = from.toInt()
+        private val end = at + length.toInt()
         private var left = breaksAfter.removeFirstOrNull() ?: Int.MAX_VALUE
         var closed = false
-        override val length = content.size - from
+        override val size = content.size.toLong()
 
         override fun read(
             buffer: ByteArray,
             offset: Int,
             length: Int,
         ): Int {
-            if (at == content.size) return -1
-            val count = minOf(length, content.size - at, left, 10_000)
+            if (at == end) return -1
+            val count = minOf(length, end - at, left, 10_000)
             if (count == 0) throw IOException("gone")
             content.copyInto(buffer, offset, at, at + count)
             at += count
@@ -44,12 +46,10 @@ class SeekingReaderTest {
         }
     }
 
-    private fun stream(from: Long) = Fake(from).also { streams += it }
-
     private fun reader() =
-        SeekingReader(content.size.toLong(), stream(0)) { from ->
+        SeekingReader(content.size.toLong()) { from, count ->
             opened += from
-            stream(from)
+            Fake(from, minOf(count, content.size - from)).also { streams += it }
         }
 
     private fun SeekingReader.part(
@@ -66,31 +66,47 @@ class SeekingReaderTest {
         count: Int,
     ) = assertArrayEquals(content.copyOfRange(from, minOf(from + count, content.size)), reader.part(from, count))
 
+    private fun asked() = streams.sumOf { it.length }
+
     @Test
-    fun `reading from start to end asks once`() {
+    fun `reading from start to end asks for every byte once, in a few parts`() {
         val reader = reader()
-        for (from in content.indices step 131_072) expect(reader, from, 131_072)
+        for (from in content.indices step 100_000) expect(reader, from, 100_000)
         assertEquals(0, reader.part(content.size, 100).size)
+        assertEquals(content.size.toLong(), asked())
+        assertTrue("${opened.size} parts", opened.size <= 8)
+    }
+
+    @Test
+    fun `an empty file asks for nothing`() {
+        content = ByteArray(0)
+        assertEquals(0, reader().part(0, 100).size)
         assertEquals(emptyList<Long>(), opened)
     }
 
     @Test
-    fun `a short jump ahead reads on, and a long one or one back asks again`() {
+    fun `jumping about asks for little more than it reads`() {
         val reader = reader()
-        expect(reader, 0, 1_000)
-        expect(reader, 200_000, 1_000)
-        assertEquals(emptyList<Long>(), opened)
-        expect(reader, 2_900_000, 200_000)
-        expect(reader, 50, 1_000)
-        assertEquals(listOf(2_900_000L, 50L), opened)
-        assertTrue(streams.dropLast(1).all { it.closed })
+        val places = Random(3).let { random -> List(200) { random.nextInt(8_000_000) } }
+        for (place in places) expect(reader, place, 4_000)
+        assertTrue("${asked()} bytes", asked() <= 200 * 2 * SeekingReader.FIRST_PART)
     }
 
     @Test
-    fun `a lost connection is picked up where it stopped`() {
+    fun `what was just read is not asked for again`() {
+        val reader = reader()
+        expect(reader, 0, 1_000_000)
+        val before = opened.size
+        repeat(50) { expect(reader, 10_000 * it, 20_000) }
+        assertEquals(before, opened.size)
+    }
+
+    @Test
+    fun `a lost connection is picked up at the block it broke in`() {
         breaksAfter += listOf(150_000, 150_000)
         expect(reader(), 0, 400_000)
-        assertEquals(listOf(150_000L, 300_000L), opened)
+        assertEquals(listOf(0L, 131_072L, 262_144L), opened)
+        assertTrue(streams.dropLast(1).all { it.closed })
     }
 
     @Test
@@ -103,7 +119,7 @@ class SeekingReaderTest {
     fun `two versions of a file are never mixed`() {
         val reader = reader()
         expect(reader, 0, 1_000)
-        content = Random(2).nextBytes(2_999_999)
-        assertThrows(IOException::class.java) { reader.part(2_000_000, 1_000) }
+        content = Random(2).nextBytes(19_999_999)
+        assertThrows(IOException::class.java) { reader.part(10_000_000, 1_000) }
     }
 }
