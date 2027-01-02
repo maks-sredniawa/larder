@@ -113,7 +113,10 @@ fun PhotoBackupScreen(
         rememberNotificationPermissionAsk {
             beingAsked = false
             notified = context.notificationsAllowed()
-            notificationsSpent = it == NotificationPermissionOutcome.PermanentlyDenied
+            // A grant says nothing of whether Android would ask again, and before Android 13 it never does.
+            if (it != NotificationPermissionOutcome.Granted) {
+                notificationsSpent = it == NotificationPermissionOutcome.PermanentlyDenied
+            }
         }
 
     fun allowed() {
