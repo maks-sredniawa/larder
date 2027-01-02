@@ -185,17 +185,21 @@ class ServerApi(
         }
     }
 
-    /** The file from byte [from] on. After a failed read, open it again from there: another address may answer. */
+    /** After a failed read, open it again from there: another address may answer. */
     override suspend fun open(
         path: List<String>,
         from: Long,
+        count: Long?,
     ): RemoteStream =
         withContext(Dispatchers.IO) {
             val sent =
                 deliver(streamer) {
                     url("v1", "files", *path.toTypedArray())
                         .header("Accept-Encoding", "identity")
-                        .apply { if (from > 0) header("Range", "bytes=$from-") }
+                        .apply {
+                            val end = count?.let { from + it - 1 }
+                            if (from > 0 || end != null) header("Range", "bytes=$from-${end ?: ""}")
+                        }
                 }
             val response = sent.response
             if (!response.isSuccessful) response.use { throw refusal(it) }
@@ -528,6 +532,9 @@ class RemoteStream internal constructor(
     private val onLost: () -> Unit,
 ) : FileStream {
     override val length = response.body.contentLength()
+    override val size =
+        response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: length
+    override val version = response.header("ETag")
 
     private val source = response.body.byteStream()
 

@@ -5,7 +5,7 @@ title: Privacy Policy
 
 # Privacy Policy
 
-_Last updated: 30 December 2026_
+_Last updated: 2 January 2027_
 
 Larder is an Android app that opens a folder on a computer you own, through the Larder server you run
 there. This policy describes what the app does with your files and information.
@@ -15,7 +15,7 @@ there. This policy describes what the app does with your files and information.
 Larder has no account and no sign-in, and the developer runs no server that it talks to. There is no
 analytics, no crash reporting and no advertising.
 
-**Your files travel between your phone and the servers you paired it with, and nowhere else.** The
+**Larder sends your files between your phone and the servers you paired it with, and nowhere else.** The
 connection is encrypted, and the app accepts only the exact server it was paired with. That server is a
 program on a computer you, or someone you trust, control. Whoever runs it can read the files on it.
 
@@ -29,6 +29,14 @@ can keep its place.
 **Photo backup is off until you switch it on.** From then on the app uploads the photos and videos in the albums you
 chose, every new one and, unless you leave them out, those already there, to the one server you picked. It uploads the
 original, with everything your camera saved in it, including the place where it was taken.
+
+**Another app gets a file only when you pick it.** Larder appears in Android's file picker, where you can pick a file from
+your server for the app you are using, to attach it to an email for example. That app can then read that one file and see its
+path in your shared folder, and from there on its own privacy policy applies. Some apps keep that access until you switch off
+*Show Larder in the file picker* in Larder's settings or remove the server. To hand a file over, Larder first fetches it whole
+into its own private storage, unless it is a video, a recording or a very large file. That copy has no name there, so no other
+app can find it. Larder lets go of it after about ten minutes, later if Android has paused Larder and at once if Android ends
+it. It is gone when the other app has closed the file too.
 
 ## What the app keeps on your phone
 

@@ -73,7 +73,14 @@ class DemoServer(
     override suspend fun open(
         path: List<String>,
         from: Long,
-    ): FileStream = withContext(Dispatchers.IO) { LocalStream(RandomAccessFile(existing(path), "r"), from) }
+        count: Long?,
+    ): FileStream =
+        withContext(
+            Dispatchers.IO,
+        ) {
+            val file = existing(path)
+            LocalStream(RandomAccessFile(file, "r"), file.lastModified().toString(), from, count ?: Long.MAX_VALUE)
+        }
 
     override suspend fun upload(
         id: String,
@@ -152,9 +159,13 @@ class DemoServer(
 
     private class LocalStream(
         private val file: RandomAccessFile,
+        override val version: String,
         from: Long,
+        count: Long,
     ) : FileStream {
-        override val length = file.length() - from
+        override val size = file.length()
+        override val length = minOf(size - from, count)
+        private var left = length
 
         init {
             if (length < 0) {
@@ -168,7 +179,10 @@ class DemoServer(
             buffer: ByteArray,
             offset: Int,
             length: Int,
-        ) = file.read(buffer, offset, length)
+        ): Int {
+            if (left <= 0) return -1
+            return file.read(buffer, offset, minOf(left, length.toLong()).toInt()).also { left -= it }
+        }
 
         override fun close() = file.close()
     }

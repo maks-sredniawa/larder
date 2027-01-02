@@ -52,7 +52,7 @@ The line that appears under the name in search results, and the most-read text i
 Your files on your own computer, from anywhere. Photo backup included.
 ```
 
-### Full description — 2097/4000
+### Full description — 2183/4000
 
 **No health or safety claims**, here or on any page the listing links to — Play's enforcement reads a
 linked page as part of the listing. Say what the app cannot do instead.
@@ -79,6 +79,7 @@ YOUR FILES
 • Look at photos and play videos and music straight from your computer
 • Upload photos and files, or share them to Larder from any app
 • Download files to your phone
+• Pick a file from your computer in another app, to attach it to an email for example
 • An upload that was cut off carries on where it stopped
 • Nothing is ever overwritten
 
@@ -125,7 +126,7 @@ Larder
 Twoje pliki na twoim komputerze, z każdego miejsca. Z kopią zdjęć.
 ```
 
-### Full description — 2154/4000
+### Full description — 2243/4000
 
 ```
 Larder otwiera w telefonie jeden folder na twoim własnym komputerze, gdziekolwiek jesteś. Pliki trafiają na twój komputer i nigdzie indziej: bez konta, bez chmury i bez żadnej firmy po drodze.
@@ -138,6 +139,7 @@ TWOJE PLIKI
 • Oglądaj zdjęcia, odtwarzaj filmy i muzykę prosto z komputera
 • Przesyłaj zdjęcia i pliki albo udostępniaj je do Larder z dowolnej aplikacji
 • Pobieraj pliki na telefon
+• Wybieraj pliki z komputera w innych aplikacjach, na przykład jako załącznik do e-maila
 • Przerwane przesyłanie rusza od miejsca, w którym stanęło
 • Nic nigdy nie jest nadpisywane
 
@@ -323,4 +325,22 @@ Photo backup, steadier.
 Pewniejsza kopia zdjęć.
 • W rzadkich przypadkach Larder przestawał zauważać nowe zdjęcia, dopóki nie został otwarty albo nie minęło kilka godzin. Teraz każda kopia sprawdza, czy nadal na nie czeka
 • Na Androidzie 8–11 wskazówka o ustawieniach baterii podaje też ostatni krok
+```
+
+### 0.5.0 — in Android's file picker
+
+**English** — 290/500:
+
+```
+Your computer's files, in other apps.
+• Attaching a file to an email? Larder is now in Android's file picker, so you can pick one straight from your computer, without downloading it first
+• The other app can read only the file you pick. You can switch this off in Settings, under Other apps
+```
+
+**Polish** — 272/500:
+
+```
+Pliki z komputera w innych aplikacjach.
+• Dołączasz plik do e-maila? Larder jest teraz w oknie wyboru plików Androida, więc wybierzesz plik prosto z komputera, bez pobierania
+• Inna aplikacja odczyta tylko wybrany plik. Wyłączysz to w Ustawieniach, w sekcji Inne aplikacje
 ```

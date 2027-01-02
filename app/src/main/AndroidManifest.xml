@@ -83,6 +83,17 @@
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             tools:remove="android:screenOrientation" />
 
+        <provider
+            android:name=".picker.FilesProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

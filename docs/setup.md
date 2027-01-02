@@ -251,6 +251,9 @@ Switch off automatic sleep, or the phone finds nobody home.
 
 - **It is one copy, not a backup.** If the drive dies, the files are gone, the photos your phone backed up too. Keep a
   second copy of what you cannot lose.
+- **In other apps**, Larder is in the side menu of Android's file picker, for attaching a file to an email for example. Apps that
+  open Android's photo picker instead do not show it there. A file is fetched whole before the app gets it, so a big one takes a
+  while on a slow connection, and it uses mobile data without asking. To switch it off: *Settings*, *Other apps*.
 - The server refuses uploads that would leave less than 5 GB free. `--keep-free` changes that.
 - If the folder is on a drive that is not connected, the server does not start, so that nothing fills the wrong disk.
 - **To update**, stop the server, delete any older Larder file from your downloads, download the new one and put it in

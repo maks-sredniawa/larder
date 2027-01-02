@@ -52,12 +52,14 @@ class AppPreferencesTest {
                 setThemeMode(ThemeMode.DARK)
                 setMaterialYou(true)
                 markTipAsked()
+                setInFilePicker(false)
 
                 restoreDefaults()
 
                 assertEquals(ThemeMode.SYSTEM, themeMode.first())
                 assertFalse(materialYou.first())
                 assertTrue(tipAsked.first())
+                assertFalse(inFilePicker.first())
             }
         }
 }

@@ -52,7 +52,7 @@
     <string name="settings_restore">Restore default settings</string>
     <string name="settings_restore_hint">Theme, colours and language</string>
     <string name="settings_restore_confirm_title">Restore default settings?</string>
-    <string name="settings_restore_confirm_body">The theme, colours and language go back to how the app came. Your servers, transfers and photo backup stay as they are. This cannot be undone.</string>
+    <string name="settings_restore_confirm_body">The theme, colours and language go back to how the app came. Your servers, transfers, photo backup and the file picker setting stay as they are. This cannot be undone.</string>
     <string name="settings_restore_confirm">Restore</string>
 
     <!-- Backup -->
@@ -355,6 +355,11 @@
     <!-- Photo backup. Never "sync": nothing here is two-way. -->
     <string name="backup_title">Photo backup</string>
     <string name="settings_backup">Backup</string>
+    <string name="settings_other_apps">Other apps</string>
+    <string name="settings_picker">Show Larder in the file picker</string>
+    <string name="settings_picker_hint">Lets you pick a file from your computer in another app, to attach it to an email for example. That app can read only what you pick. When off, files picked before no longer open either.</string>
+    <string name="picker_folder_gone">This folder is no longer there.</string>
+    <string name="picker_waiting">Still waiting for %1$s. Check that the computer is on.</string>
     <string name="backup_off">Off</string>
     <string name="backup_ask_title">Larder can back up this phone’s photos</string>
     <string name="backup_ask_body">New photos and videos then upload to your computer by themselves, unchanged and with their location. It stays off until you switch it on, and you can always find it in Settings.</string>
@@ -428,7 +433,7 @@
     <string name="backup_mobile_hint">When off, backup waits for Wi-Fi. Videos can use a lot of data.</string>
     <string name="backup_runs_note">Backup runs by itself: soon after you take a photo, every few hours, and whenever you open Larder.</string>
     <string name="backup_battery">If new photos take long to arrive</string>
-    <string name="backup_battery_hint">Android makes apps you rarely open wait, so a new photo may arrive only the next day, or once you open Larder. To avoid that, tap here, find the battery settings and choose “Unrestricted”, on some phones “No restrictions”. If you see only a switch, tap the words next to it.</string>
+    <string name="backup_battery_hint">Android makes apps you rarely open wait, so a new photo may arrive only the next day, or once you open Larder. To avoid that, tap here, find the battery or power settings and choose “Unrestricted”, on some phones “No restrictions”. If you see only a switch, tap the words next to it.</string>
     <string name="backup_battery_hint_old">Android makes apps you rarely open wait, so a new photo may arrive only the next day, or once you open Larder. To avoid that, tap here, switch the list at the top to “All apps”, and choose Larder, “Don’t optimize” and “Done”.</string>
     <string name="backup_autostart">If backup stops running by itself</string>
     <string name="backup_autostart_hint">This phone can stop apps in the background unless they may start by themselves. Larder can’t check that. Opens Android settings, where you can allow autostart for Larder.</string>

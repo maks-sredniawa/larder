@@ -340,6 +340,26 @@ class ServerApiTest {
         }
 
     @Test
+    fun `a part of a file is asked for by its first and last byte, and tells the size of the whole`() =
+        runBlocking {
+            answer()
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(206)
+                    .addHeader("Content-Range", "bytes 0-1/5")
+                    .body("he")
+                    .build(),
+            )
+            api().open(listOf("a"), from = 0, count = 2).use {
+                assertEquals(2, it.length)
+                assertEquals(5, it.size)
+            }
+            server.takeRequest()
+            assertEquals("bytes=0-1", server.takeRequest().headers["Range"])
+        }
+
+    @Test
     fun `a server that ignores the range is not read as if it had not`() {
         answer()
         answer("hello")

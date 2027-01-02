@@ -18,10 +18,11 @@ interface OpenServer {
         onProgress: (done: Long, total: Long) -> Unit,
     )
 
-    /** The file from byte [from] on. */
+    /** The file from byte [from] on, and no more than [count] bytes of it. */
     suspend fun open(
         path: List<String>,
         from: Long,
+        count: Long? = null,
     ): FileStream
 
     /** Never replaces a file. [id] names this upload, and [begun] says that an earlier call may have sent some of it. */
@@ -43,6 +44,12 @@ interface OpenServer {
 /** The rest of a file. Reading and closing may use the network, so not on the main thread. */
 interface FileStream : Closeable {
     val length: Long
+
+    /** Of the whole file. */
+    val size: Long
+
+    /** Another one means that the file was changed. Null from a server that does not say. */
+    val version: String?
 
     fun read(
         buffer: ByteArray,

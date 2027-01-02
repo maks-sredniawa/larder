@@ -139,6 +139,9 @@ One fact per route data could take:
 4. **A support mail** is a draft handed to the user's own mail app.
 5. **Android's backup** carries the settings to the user's own Google Drive, never servers, keys, transfers or photo backup.
 6. **The demo** uses no network.
+7. **A file the user picks for another app** in Android's file picker goes to that app, on the phone (ADR-0012). Play counts that
+   as sharing, and exempts a transfer "based on a specific user-initiated action, where the user reasonably expects the data to
+   be shared": the user picks each file, for the app they are in. Its path in the shared folder goes along.
 
 Would change it: a relay or a server of ours, a connection without the pinned keys, a `datatransport` backend in the artifact,
 crash reports or analytics, or a tip history.
