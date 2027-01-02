@@ -82,6 +82,7 @@ import com.maksforge.larder.ui.demo.DemoNote
 import com.maksforge.larder.ui.files.rememberPairingEntry
 import com.maksforge.larder.work.NotificationPermissionOutcome
 import com.maksforge.larder.work.PhotoLibraryOutcome
+import com.maksforge.larder.work.batteryUnrestricted
 import com.maksforge.larder.work.notificationsAllowed
 import com.maksforge.larder.work.openAppNotificationSettings
 import com.maksforge.larder.work.openAppSettings
@@ -103,6 +104,7 @@ fun PhotoBackupScreen(
     val justTurnedOn by viewModel.justTurnedOn.collectAsStateWithLifecycle()
     val pairing = rememberPairingEntry(onPair)
     var notified by remember { mutableStateOf(context.notificationsAllowed()) }
+    var batteryFree by remember { mutableStateOf(context.batteryUnrestricted()) }
     var beingAsked by rememberSaveable { mutableStateOf(false) }
     var seesAll by remember { mutableStateOf(library.access() == LibraryAccess.Full) }
     var notificationsSpent by rememberSaveable { mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) }
@@ -138,6 +140,7 @@ fun PhotoBackupScreen(
         viewModel.look()
         notified = context.notificationsAllowed()
         seesAll = library.access() == LibraryAccess.Full
+        batteryFree = context.batteryUnrestricted()
         onPauseOrDispose { }
     }
     val hasServer = shown?.server != null
@@ -212,7 +215,8 @@ fun PhotoBackupScreen(
                     state.status.setup.onMobileData,
                     inDemo,
                     viewModel::setMobileData,
-                    context::openAutostartSettings,
+                    onBattery = (context::openAppSettings).takeUnless { batteryFree || inDemo },
+                    onAutostart = context::openAutostartSettings,
                 )
             } else {
                 NewsPlace(hasNews = librarySpent) {
@@ -649,6 +653,8 @@ private fun WhenItRuns(
     onMobileData: Boolean,
     inDemo: Boolean,
     onChange: (Boolean) -> Unit,
+    /** Null when there is nothing to gain. */
+    onBattery: (() -> Unit)?,
     onAutostart: () -> Unit,
 ) {
     SectionHeader(stringResource(R.string.backup_when))
@@ -660,6 +666,14 @@ private fun WhenItRuns(
         onChange = onChange,
     )
     Note(stringResource(R.string.backup_runs_note))
+    if (onBattery != null) {
+        LinkRow(
+            title = stringResource(R.string.backup_battery),
+            subtitle = stringResource(R.string.backup_battery_hint),
+            target = LinkTarget.Outside,
+            onClick = onBattery,
+        )
+    }
     if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)) {
         LinkRow(
             title = stringResource(R.string.backup_autostart),

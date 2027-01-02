@@ -406,6 +406,8 @@
     <string name="backup_mobile">Używaj danych komórkowych</string>
     <string name="backup_mobile_hint">Gdy wyłączone, kopia czeka na Wi-Fi. Filmy mogą zużyć dużo danych.</string>
     <string name="backup_runs_note">Kopia działa sama: niedługo po zrobieniu zdjęcia, co kilka godzin i po każdym otwarciu Larder.</string>
+    <string name="backup_battery">Jeśli nowe zdjęcia długo nie docierają</string>
+    <string name="backup_battery_hint">Android pozwala rzadko otwieranym aplikacjom działać tylko kilka razy dziennie, więc nowe zdjęcie może czekać do następnego dnia albo do otwarcia Larder. Aby tego uniknąć, w ustawieniach Androida dla Larder przejdź do sekcji Bateria i wybierz „Bez ograniczeń”.</string>
     <string name="backup_autostart">Jeśli kopia przestanie działać sama</string>
     <string name="backup_autostart_hint">Ten telefon może zatrzymywać aplikacje w tle, jeśli nie mają zgody na autostart. Larder nie może tego sprawdzić. Otwiera ustawienia Androida, gdzie możesz zezwolić Larder na autostart.</string>
     <string name="backup_albums_intro">Kopiują się zdjęcia i filmy z włączonych albumów, także starsze. Wyłączenie albumu niczego nie usuwa.</string>

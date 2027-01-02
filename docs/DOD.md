@@ -12,8 +12,8 @@ work by reading this file alone.
 
 ## Open from phase 2
 
-- [ ] **Photo backup on the owner's Xiaomi**, with the app closed, once with autostart and once without
-      ([`phase-2.md`](phase-2.md), R4). An emulator has no HyperOS to stop it.
+- [x] **Photo backup on the owner's Xiaomi**, with the app closed, once with autostart and once without
+      ([`phase-2.md`](phase-2.md), R4). Done 2027-01-02. HyperOS does not stop it, Android's own limits slow it down.
 
 ## Before the setup guide is of use
 

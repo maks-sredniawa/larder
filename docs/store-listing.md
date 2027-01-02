@@ -290,3 +290,19 @@ Drobne poprawki.
 • Larder nie zapowiada już pytania Androida o zdjęcia, jeśli dostęp jest już przyznany
 • Na mniejszych telefonach łatwiej znaleźć demo na pierwszym ekranie
 ```
+
+### 0.4.0 — what slows photo backup down
+
+**English** — 201/500:
+
+```
+Photo backup, sooner.
+• Android lets apps you rarely open run only a few times a day, so new photos could wait for hours. The Photo backup screen now says so, and opens the setting that lifts the limit
+```
+
+**Polish** — 229/500:
+
+```
+Szybsza kopia zdjęć.
+• Android pozwala rzadko otwieranym aplikacjom działać tylko kilka razy dziennie, więc nowe zdjęcia mogły czekać godzinami. Ekran kopii zdjęć teraz o tym mówi i otwiera ustawienie, które znosi to ograniczenie
+```
