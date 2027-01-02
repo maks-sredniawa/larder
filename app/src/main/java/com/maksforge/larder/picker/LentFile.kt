@@ -8,13 +8,10 @@ import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
 
-/**
- * Reads a server's file at any place. Other apps jump about in a file, and a server asked for the rest of it sends far
- * more than is read before it hears that nobody wants it. So a jump asks for a small part, each part that follows on is
- * twice as long, and the last few megabytes read stay in memory.
- */
+/** Reads a server's file at any place, in parts that grow while the reading goes straight on (ADR-0012). */
 internal class SeekingReader(
     private val size: Long,
+    private val version: String?,
     private val open: (from: Long, count: Long) -> FileStream,
 ) : Closeable {
     private var stream: FileStream? = null
@@ -69,7 +66,7 @@ internal class SeekingReader(
         close()
         val count = minOf(part, size - place)
         val opened = open(place, count)
-        if (opened.size != size || opened.length != count) {
+        if (opened.size != size || opened.length != count || opened.version != version) {
             opened.close()
             throw IOException("The file changed while it was read")
         }

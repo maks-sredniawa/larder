@@ -48,6 +48,9 @@ interface FileStream : Closeable {
     /** Of the whole file. */
     val size: Long
 
+    /** Another one means that the file was changed. Null from a server that does not say. */
+    val version: String?
+
     fun read(
         buffer: ByteArray,
         offset: Int,

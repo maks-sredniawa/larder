@@ -11,6 +11,7 @@ import kotlin.random.Random
 
 class SeekingReaderTest {
     private var content = Random(1).nextBytes(20_000_000)
+    private var version = "1"
     private val opened = mutableListOf<Long>()
     private val streams = mutableListOf<Fake>()
 
@@ -26,6 +27,7 @@ class SeekingReaderTest {
         private var left = breaksAfter.removeFirstOrNull() ?: Int.MAX_VALUE
         var closed = false
         override val size = content.size.toLong()
+        override val version = this@SeekingReaderTest.version
 
         override fun read(
             buffer: ByteArray,
@@ -47,7 +49,7 @@ class SeekingReaderTest {
     }
 
     private fun reader() =
-        SeekingReader(content.size.toLong()) { from, count ->
+        SeekingReader(content.size.toLong(), version) { from, count ->
             opened += from
             Fake(from, minOf(count, content.size - from)).also { streams += it }
         }
@@ -120,6 +122,15 @@ class SeekingReaderTest {
         val reader = reader()
         expect(reader, 0, 1_000)
         content = Random(2).nextBytes(19_999_999)
+        assertThrows(IOException::class.java) { reader.part(10_000_000, 1_000) }
+    }
+
+    @Test
+    fun `a new version of the same length is noticed too`() {
+        val reader = reader()
+        expect(reader, 0, 1_000)
+        content = Random(2).nextBytes(content.size)
+        version = "2"
         assertThrows(IOException::class.java) { reader.part(10_000_000, 1_000) }
     }
 }

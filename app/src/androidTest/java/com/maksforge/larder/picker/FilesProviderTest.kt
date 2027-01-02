@@ -146,4 +146,19 @@ class FilesProviderTest {
         }
         assertEquals(emptyList<String>(), app.cacheDir.list()!!.filter { it.startsWith("lent") })
     }
+
+    @Test
+    fun aVideoIsReadFromAnyPlaceAndListedWithoutADate() {
+        val id = children("$DEMO_ID/Videos").first()
+        assertEquals(emptyList<String>(), names(document(id), Document.COLUMN_LAST_MODIFIED))
+        val whole = runBlocking { bytes(id) }
+        resolver.openFileDescriptor(document(id), "r")!!.use { file ->
+            assertEquals(whole.size.toLong(), file.statSize)
+            for (from in listOf(whole.size / 2, 0)) {
+                Os.lseek(file.fileDescriptor, from.toLong(), OsConstants.SEEK_SET)
+                val rest = ParcelFileDescriptor.AutoCloseInputStream(file.dup()).use { it.readBytes() }
+                assertArrayEquals(whole.copyOfRange(from, whole.size), rest)
+            }
+        }
+    }
 }

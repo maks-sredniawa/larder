@@ -12,10 +12,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Whole files for other apps. A copy has no name on the phone from before its first byte, so it is gone once nobody holds
- * it open, also when Android ends Larder. It is held for a while because apps often open a picked file more than once.
- */
+/** Whole files for other apps, which never have a name on the phone (ADR-0012). */
 internal class Copies(
     private val folder: File,
     private val scope: CoroutineScope,
@@ -30,7 +27,7 @@ internal class Copies(
     private val held = LinkedHashMap<Key, ParcelFileDescriptor>()
     private val turns = ConcurrentHashMap<Key, Mutex>()
 
-    fun hasRoomFor(size: Long) = size <= LARGEST && folder.usableSpace > size + ROOM_LEFT
+    fun canTake(size: Long) = size <= LARGEST && folder.usableSpace > size + ROOM_LEFT
 
     suspend fun lend(
         key: Key,
@@ -78,7 +75,7 @@ internal class Copies(
     ) {
         synchronized(held) {
             held[key] = copy
-            while (held.size > 1 && held.keys.sumOf { it.size } > LARGEST) letGo(held.keys.first())
+            while (held.size > MOST || held.size > 1 && held.keys.sumOf { it.size } > LARGEST) letGo(held.keys.first())
         }
         scope.launch {
             delay(heldMs)
@@ -97,7 +94,8 @@ internal class Copies(
     private fun ParcelFileDescriptor.path() = File("/proc/self/fd/$fd")
 
     companion object {
-        const val LARGEST = 100L * 1024 * 1024
+        private const val LARGEST = 100L * 1024 * 1024
+        private const val MOST = 20
         private const val ROOM_LEFT = 100L * 1024 * 1024
         private const val HELD_MS = 10 * 60 * 1000L
     }

@@ -534,6 +534,7 @@ class RemoteStream internal constructor(
     override val length = response.body.contentLength()
     override val size =
         response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: length
+    override val version = response.header("ETag")
 
     private val source = response.body.byteStream()
 

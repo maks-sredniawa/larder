@@ -116,6 +116,8 @@ class FilesProvider : DocumentsProvider() {
                     if (!folder.isNews) return@launch
                     app.contentResolver.notifyChange(childrenUri(id.toString()), null)
                 }
+                delay(TELL_EVERY_MS)
+                folder.takeNews()
             }
         return runBlocking {
             withTimeoutOrNull(A_MOMENT_MS) {
@@ -159,7 +161,7 @@ class FilesProvider : DocumentsProvider() {
         if (id.path.isEmpty()) throw FileNotFoundException(documentId)
         return reaching(signal) {
             val entry = lookAgain(id)
-            if (entry.isCopied && copies.hasRoomFor(entry.size)) copy(id, entry) else stream(id)
+            if (entry.isCopied) copy(id, entry) else stream(id)
         }
     }
 
@@ -180,10 +182,10 @@ class FilesProvider : DocumentsProvider() {
         }
 
     private suspend fun stream(id: DocumentId): ParcelFileDescriptor {
-        val size = connect(id).open(id.path, 0, count = 1).use { it.size }
+        val (size, version) = connect(id).open(id.path, 0, count = 1).use { it.size to it.version }
         if (size < 0) throw FileNotFoundException(id.toString())
         val reader =
-            SeekingReader(size) { from, count ->
+            SeekingReader(size, version) { from, count ->
                 find(id.toString())
                 runBlocking { connect(id).open(id.path, from, count) }
             }
@@ -238,9 +240,8 @@ class FilesProvider : DocumentsProvider() {
             signal?.setOnCancelListener(null)
         }
 
-    /** Players jump about in films and cope with a slow file. Other apps may read long after Android has cut Larder off. */
     private val RemoteEntry.isCopied: Boolean
-        get() = size <= Copies.LARGEST && mimeTypeOf(name).substringBefore('/') !in STREAMED
+        get() = mimeTypeOf(name).substringBefore('/') !in STREAMED && copies.canTake(size)
 
     private fun MatrixCursor.add(
         id: DocumentId,
@@ -251,7 +252,6 @@ class FilesProvider : DocumentsProvider() {
             .add(Document.COLUMN_DISPLAY_NAME, entry.name)
             .add(Document.COLUMN_MIME_TYPE, if (entry.folder) Document.MIME_TYPE_DIR else mimeTypeOf(entry.name))
             .add(Document.COLUMN_SIZE, entry.size.takeUnless { entry.folder })
-            // A streamed file has no date of its own, and Chrome refuses to send a file whose two dates differ.
             .add(Document.COLUMN_LAST_MODIFIED, entry.modified.takeIf { it > 0 && (entry.folder || entry.isCopied) })
             .add(Document.COLUMN_FLAGS, 0)
     }
@@ -273,7 +273,6 @@ class FilesProvider : DocumentsProvider() {
         private const val FOLDERS_KEPT = 30
         private const val A_MOMENT_MS = 4_000L
 
-        /** Before it, the picker scrolls an error over an empty folder out of sight, but shows a failure of its own. */
         private const val SHOWS_ERRORS = Build.VERSION_CODES.Q
         private val STREAMED = setOf("video", "audio")
         private const val LOOK_EVERY_MS = 20L

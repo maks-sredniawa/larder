@@ -25,7 +25,7 @@ too, so that a reviewer and a tester without a server can see it. A switch in Se
 | | |
 | --- | --- |
 | Before the user picks anything | nothing: only Android's own picker may ask Larder for a list |
-| After picking a file | that one file, to read |
+| After picking a file | that one file, to read, and its path in the shared folder, which is part of the address Android gives the app |
 | For how long | until the phone restarts, or for good if the app asks Android to remember it |
 | Who ends it earlier | the switch, removing the server, or revoking the phone at the server |
 

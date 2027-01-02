@@ -30,13 +30,13 @@ can keep its place.
 chose, every new one and, unless you leave them out, those already there, to the one server you picked. It uploads the
 original, with everything your camera saved in it, including the place where it was taken.
 
-**Another app gets a file only when you pick it.** Larder appears in Android's file picker, where you can pick a file from your
-server for the app you are using, to attach it to an email for example. That app can then read that one file, and from there on
-its own privacy policy applies. Some apps keep that access until you switch off *Show Larder in the file picker* in Larder's
-settings or remove the server. To hand a file over, Larder first fetches it whole into its own private storage, unless it is a
-video, a recording or a very large file. That copy has no name there, so no other app can find it. Larder lets go of it after
-about ten minutes, later if Android has paused Larder and at once if Android ends it. It is gone when the other app has closed the
-file too.
+**Another app gets a file only when you pick it.** Larder appears in Android's file picker, where you can pick a file from
+your server for the app you are using, to attach it to an email for example. That app can then read that one file and see its
+path in your shared folder, and from there on its own privacy policy applies. Some apps keep that access until you switch off
+*Show Larder in the file picker* in Larder's settings or remove the server. To hand a file over, Larder first fetches it whole
+into its own private storage, unless it is a video, a recording or a very large file. That copy has no name there, so no other
+app can find it. Larder lets go of it after about ten minutes, later if Android has paused Larder and at once if Android ends
+it. It is gone when the other app has closed the file too.
 
 ## What the app keeps on your phone
 

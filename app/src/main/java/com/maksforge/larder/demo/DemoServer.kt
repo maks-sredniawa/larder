@@ -77,7 +77,10 @@ class DemoServer(
     ): FileStream =
         withContext(
             Dispatchers.IO,
-        ) { LocalStream(RandomAccessFile(existing(path), "r"), from, count ?: Long.MAX_VALUE) }
+        ) {
+            val file = existing(path)
+            LocalStream(RandomAccessFile(file, "r"), file.lastModified().toString(), from, count ?: Long.MAX_VALUE)
+        }
 
     override suspend fun upload(
         id: String,
@@ -156,6 +159,7 @@ class DemoServer(
 
     private class LocalStream(
         private val file: RandomAccessFile,
+        override val version: String,
         from: Long,
         count: Long,
     ) : FileStream {
