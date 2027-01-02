@@ -15,9 +15,11 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import com.maksforge.larder.MainApplication
 import com.maksforge.larder.demo.DEMO_ID
 import com.maksforge.larder.work.endLateNotification
@@ -45,8 +47,8 @@ class BackupWorker(
 
     override suspend fun doWork(): Result =
         try {
-            // Android can lose the watch while WorkManager still counts on it. Set before the pass looks, it misses no photo.
-            if (backup.book.now().on) watchForPhotos(applicationContext, ExistingWorkPolicy.REPLACE)
+            // In place before the pass looks (ADR-0010).
+            if (backup.book.now().on) watchForPhotos(applicationContext, ExistingWorkPolicy.REPLACE).await()
             pass()
         } catch (e: CancellationException) {
             container.applicationScope.launch { startAfreshIfCut() }
@@ -158,7 +160,7 @@ class BackupWorker(
 
     companion object {
         private const val PASS = "backup"
-        private const val ON_NEW_PHOTO = "backup-new-photo"
+        internal const val ON_NEW_PHOTO = "backup-new-photo"
         private const val HOURS_LATER = "backup-hours-later"
         private const val ENTER_AGAIN_MS = 3_000L
         private const val NOTIFY_EVERY_MS = 1_000L
@@ -226,11 +228,11 @@ class BackupWorker(
             BackupNotifications.showStopped(context, null)
         }
 
-        /** Android fires this once, so [BackupStarter] asks for the next one. */
+        /** Android fires this once, so [BackupStarter] asks for the next one, and so does every pass. */
         internal fun watchForPhotos(
             context: Context,
             policy: ExistingWorkPolicy,
-        ) {
+        ): Operation {
             val newPhoto =
                 Constraints
                     .Builder()
@@ -239,7 +241,7 @@ class BackupWorker(
                     .setTriggerContentUpdateDelay(SETTLE_SECONDS, TimeUnit.SECONDS)
                     .setTriggerContentMaxDelay(SETTLE_AT_MOST_SECONDS, TimeUnit.SECONDS)
                     .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(
+            return WorkManager.getInstance(context).enqueueUniqueWork(
                 ON_NEW_PHOTO,
                 policy,
                 OneTimeWorkRequestBuilder<BackupStarter>()
