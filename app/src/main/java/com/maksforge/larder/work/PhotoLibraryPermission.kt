@@ -59,5 +59,5 @@ fun Context.openAutostartSettings() =
         appDetails(),
     )
 
-private fun Context.appDetails() =
+internal fun Context.appDetails() =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))

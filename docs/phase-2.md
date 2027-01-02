@@ -35,7 +35,7 @@ mobile data is allowed.
 | The same, taken away later | on every return to the app, and in each pass | a banner on the backup screen, "!" on Transfers, a notification |
 | Only selected photos (Android 14+) | as above | what was picked is backed up; a banner says new photos are missed |
 | Notifications | right after the first grant, through the one existing ask | a banner says the backup cannot tell when it stops |
-| Unrestricted battery use | never asked: Play restricts the question | a row that says what it can cost and opens the app's settings, gone once it is allowed |
+| Unrestricted battery use | never asked: Play restricts the question | a row that says what it can cost and opens Android's page for it, gone once it is allowed |
 | Autostart (Xiaomi) | never asked, it cannot be read | a permanent row that says what it can cost and opens the setting |
 
 ## Where it shows
@@ -63,6 +63,7 @@ photo and video permissions declaration; the listing's notes; `scripts/aab-permi
   of the app's process, a new photo, a return of the network or opening Larder tries at once.
 - The bar counts photos, not bytes, so one long video at the end stands at 96% for a while.
 - An edited photo is uploaded as a second file, since nothing here may replace the first.
+- On a phone where Larder is rarely opened, Android can hold a new photo until the next day (R4, R5). The screen says so.
 - Vendor phones that stop background work are read on the owner's Xiaomi, not on an emulator.
 
 ## Readings
@@ -73,3 +74,4 @@ photo and video permissions declaration; the listing's notes; `scripts/aab-permi
 | R2 | Does a new photo go up when Android has ended the app? | swiped away, `am kill`, `kill -9`, three each, `pidof` empty, then a photo | **9 of 9 in 10 to 11 s**, Android 12L emulator; before the pass at every process start it was **0 of 7**, because WorkManager dropped the trigger that woke the app *(2026-12-30)* |
 | R3 | Does a long background upload carry on past Android's limit? | 150 MB at 208 kB/s, no foreground service | **ended itself at 9:00, next pass 32 ms later, from the kept part, hash equal**, Android 12L emulator *(2026-12-30)* |
 | R4 | The same as R2 on HyperOS, with and without autostart | swiped away on the owner's phone (Android 16, HyperOS 3), `pidof` empty, then a photo | **Without autostart: uploaded by itself after 7 min 35 s.** With autostart: noticed after 33 min, then held for Wi-Fi, and by Android's limit of 3 background runs in 24 hours for rarely opened apps (`qc_max_session_count_rare`) until the app was opened. Exempt from battery optimisation the app leaves that group at once (bucket 40 or 10 to 5) *(2027-01-02)* |
+| R5 | What does unrestricted battery use change? | app closed, standby bucket `rare`, photos one at a time, arrival read from the server's folder | Restricted: 2 in 10 s each, then 2 held (`WITHIN_QUOTA` unsatisfied). **Unrestricted: the held ones within 15 s, later 3 of 3 in 10 to 11 s.** Once, after `am kill` and while held passes started, Android lost the watch for new photos, and opening the app brought it back. Android 16 emulator *(2027-01-02)* |
