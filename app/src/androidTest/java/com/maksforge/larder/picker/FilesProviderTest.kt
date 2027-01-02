@@ -125,4 +125,25 @@ class FilesProviderTest {
         assertThrows(FileNotFoundException::class.java) { resolver.openFileDescriptor(document("$DEMO_ID/.."), "r") }
         assertThrows(FileNotFoundException::class.java) { resolver.openFileDescriptor(document(DEMO_ID), "r") }
     }
+
+    @Test
+    fun theFileCarriesTheDateItIsListedWith() {
+        val id = aFile()
+        val listed = names(document(id), Document.COLUMN_LAST_MODIFIED).single().toLong()
+        resolver.openFileDescriptor(document(id), "r")!!.use { file ->
+            assertEquals(listed / 1000, Os.fstat(file.fileDescriptor).st_mtime)
+        }
+    }
+
+    @Test
+    fun eachReaderHasItsOwnPlaceAndNoCopyIsLeftBehind() {
+        val uri = document(aFile())
+        resolver.openFileDescriptor(uri, "r")!!.use { first ->
+            Os.lseek(first.fileDescriptor, 1, OsConstants.SEEK_SET)
+            resolver.openFileDescriptor(uri, "r")!!.use { second ->
+                assertEquals(0L, Os.lseek(second.fileDescriptor, 0, OsConstants.SEEK_CUR))
+            }
+        }
+        assertEquals(emptyList<String>(), app.cacheDir.list()!!.filter { it.startsWith("lent") })
+    }
 }

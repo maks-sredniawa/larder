@@ -338,6 +338,7 @@
     <string name="settings_picker">Pokazuj Larder w oknie wyboru plików</string>
     <string name="settings_picker_hint">Pozwala wybrać plik z komputera w innej aplikacji, na przykład aby dołączyć go do e-maila. Odczyta ona tylko to, co wybierzesz. Gdy wyłączone, wybrane wcześniej pliki też przestają się otwierać.</string>
     <string name="picker_folder_gone">Tego folderu już tam nie ma.</string>
+    <string name="picker_waiting">Nadal czekam na odpowiedź: %1$s. Sprawdź, czy komputer jest włączony.</string>
     <string name="backup_off">Wyłączona</string>
     <string name="backup_ask_title">Larder może kopiować zdjęcia z tego telefonu</string>
     <string name="backup_ask_body">Nowe zdjęcia i filmy będą się wtedy same przesyłać na twój komputer, bez zmian i z lokalizacją. Kopia jest wyłączona, dopóki jej nie włączysz, i zawsze znajdziesz ją w zakładce Ustawienia.</string>

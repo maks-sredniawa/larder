@@ -359,6 +359,7 @@
     <string name="settings_picker">Show Larder in the file picker</string>
     <string name="settings_picker_hint">Lets you pick a file from your computer in another app, to attach it to an email for example. That app can read only what you pick. When off, files picked before no longer open either.</string>
     <string name="picker_folder_gone">This folder is no longer there.</string>
+    <string name="picker_waiting">Still waiting for %1$s. Check that the computer is on.</string>
     <string name="backup_off">Off</string>
     <string name="backup_ask_title">Larder can back up this phone’s photos</string>
     <string name="backup_ask_body">New photos and videos then upload to your computer by themselves, unchanged and with their location. It stays off until you switch it on, and you can always find it in Settings.</string>

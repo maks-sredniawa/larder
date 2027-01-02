@@ -3,10 +3,12 @@ package com.maksforge.larder.picker
 import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
@@ -23,8 +25,10 @@ import com.maksforge.larder.server.RemoteEntry
 import com.maksforge.larder.transfer.mimeTypeOf
 import com.maksforge.larder.ui.common.Pane
 import com.maksforge.larder.ui.common.read
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -38,6 +42,8 @@ class FilesProvider : DocumentsProvider() {
 
     /** What was last read of each folder, so that coming back to one shows something at once. */
     private val folders = LruCache<String, Folder>(FOLDERS_KEPT)
+
+    private val copies by lazy { Copies(app.cacheDir, app.applicationScope) }
 
     override fun onCreate() = true
 
@@ -81,11 +87,15 @@ class FilesProvider : DocumentsProvider() {
         cursor.setNotificationUri(app.contentResolver, childrenUri(parentDocumentId))
         val before = folders[parentDocumentId]
         val folder = if (before?.takeNews() == true) before else readSoon(server, id)
+        if (folder?.error != null && Build.VERSION.SDK_INT < SHOWS_ERRORS) throw FileNotFoundException(folder.error)
         val shown = folder ?: before
         shown?.entries?.forEach { cursor.add(id.child(it.name), it) }
         cursor.extras =
             Bundle().apply {
-                if (folder == null) putBoolean(DocumentsContract.EXTRA_LOADING, true)
+                if (folder == null) {
+                    putBoolean(DocumentsContract.EXTRA_LOADING, true)
+                    putString(DocumentsContract.EXTRA_INFO, app.getString(R.string.picker_waiting, server.name))
+                }
                 folder?.error?.let { putString(DocumentsContract.EXTRA_ERROR, it) }
             }
         return cursor
@@ -147,15 +157,38 @@ class FilesProvider : DocumentsProvider() {
         if (mode != "r") throw UnsupportedOperationException("Larder lends files to read only")
         val (_, id) = find(documentId)
         if (id.path.isEmpty()) throw FileNotFoundException(documentId)
-        val size = reaching { connect(id).open(id.path, 0, count = 1).use { it.size } }
+        return reaching(signal) {
+            val entry = lookAgain(id)
+            if (entry.isCopied && copies.hasRoomFor(entry.size)) copy(id, entry) else stream(id)
+        }
+    }
+
+    /** What the server has now, which may be newer than the list the user picked from. */
+    private suspend fun lookAgain(id: DocumentId): RemoteEntry {
+        val entries = connect(id).list(id.parent.path)
+        folders.put(id.parent.toString(), Folder(entries).apply { takeNews() })
+        return entries.firstOrNull { it.name == id.path.last() && !it.folder }
+            ?: throw FileNotFoundException(id.toString())
+    }
+
+    private suspend fun copy(
+        id: DocumentId,
+        entry: RemoteEntry,
+    ): ParcelFileDescriptor =
+        copies.lend(Copies.Key(id.toString(), entry.size, entry.modified)) { destination ->
+            connect(id).download(id.path, destination) { _, _ -> }
+        }
+
+    private suspend fun stream(id: DocumentId): ParcelFileDescriptor {
+        val size = connect(id).open(id.path, 0, count = 1).use { it.size }
+        if (size < 0) throw FileNotFoundException(id.toString())
         val reader =
             SeekingReader(size) { from, count ->
-                find(documentId)
+                find(id.toString())
                 runBlocking { connect(id).open(id.path, from, count) }
             }
         val thread = HandlerThread("lent-file").apply { start() }
         try {
-            if (size < 0) throw FileNotFoundException(documentId)
             return requireNotNull(app.getSystemService<StorageManager>()).openProxyFileDescriptor(
                 ParcelFileDescriptor.MODE_READ_ONLY,
                 LentFile(size, reader) { thread.quitSafely() },
@@ -187,12 +220,27 @@ class FilesProvider : DocumentsProvider() {
         app.container.servers.connect(id.serverId) ?: throw FileNotFoundException(id.toString())
 
     /** Only this one exception reaches the other app as what it is. */
-    private fun <T> reaching(action: suspend () -> T): T =
+    private fun <T> reaching(
+        signal: CancellationSignal? = null,
+        action: suspend () -> T,
+    ): T =
         try {
-            runBlocking { action() }
+            runBlocking {
+                val job = coroutineContext.job
+                signal?.setOnCancelListener { job.cancel() }
+                action()
+            }
         } catch (e: IOException) {
             throw FileNotFoundException(e.message).apply { initCause(e) }
+        } catch (e: CancellationException) {
+            throw OperationCanceledException(e.message)
+        } finally {
+            signal?.setOnCancelListener(null)
         }
+
+    /** Players jump about in films and cope with a slow file. Other apps may read long after Android has cut Larder off. */
+    private val RemoteEntry.isCopied: Boolean
+        get() = size <= Copies.LARGEST && mimeTypeOf(name).substringBefore('/') !in STREAMED
 
     private fun MatrixCursor.add(
         id: DocumentId,
@@ -203,7 +251,8 @@ class FilesProvider : DocumentsProvider() {
             .add(Document.COLUMN_DISPLAY_NAME, entry.name)
             .add(Document.COLUMN_MIME_TYPE, if (entry.folder) Document.MIME_TYPE_DIR else mimeTypeOf(entry.name))
             .add(Document.COLUMN_SIZE, entry.size.takeUnless { entry.folder })
-            .add(Document.COLUMN_LAST_MODIFIED, entry.modified.takeIf { it > 0 })
+            // A streamed file has no date of its own, and Chrome refuses to send a file whose two dates differ.
+            .add(Document.COLUMN_LAST_MODIFIED, entry.modified.takeIf { it > 0 && (entry.folder || entry.isCopied) })
             .add(Document.COLUMN_FLAGS, 0)
     }
 
@@ -222,7 +271,11 @@ class FilesProvider : DocumentsProvider() {
 
     companion object {
         private const val FOLDERS_KEPT = 30
-        private const val A_MOMENT_MS = 1_000L
+        private const val A_MOMENT_MS = 4_000L
+
+        /** Before it, the picker scrolls an error over an empty folder out of sight, but shows a failure of its own. */
+        private const val SHOWS_ERRORS = Build.VERSION_CODES.Q
+        private val STREAMED = setOf("video", "audio")
         private const val LOOK_EVERY_MS = 20L
         private const val TELLINGS = 3
         private const val TELL_EVERY_MS = 500L
