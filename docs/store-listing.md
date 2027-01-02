@@ -293,16 +293,16 @@ Drobne poprawki.
 
 ### 0.4.0 — what slows photo backup down
 
-**English** — 201/500:
+**English** — 185/500:
 
 ```
 Photo backup, sooner.
-• Android lets apps you rarely open run only a few times a day, so new photos could wait for hours. The Photo backup screen now says so, and opens the setting that lifts the limit
+• Android makes apps you rarely open wait, so a new photo could arrive hours later. The Photo backup screen now says so, and opens the setting that lifts the limit
 ```
 
-**Polish** — 229/500:
+**Polish** — 209/500:
 
 ```
 Szybsza kopia zdjęć.
-• Android pozwala rzadko otwieranym aplikacjom działać tylko kilka razy dziennie, więc nowe zdjęcia mogły czekać godzinami. Ekran kopii zdjęć teraz o tym mówi i otwiera ustawienie, które znosi to ograniczenie
+• Android każe rzadko otwieranym aplikacjom czekać, więc nowe zdjęcie mogło dotrzeć po wielu godzinach. Ekran kopii zdjęć teraz o tym mówi i otwiera ustawienie, które znosi to ograniczenie
 ```

@@ -82,11 +82,13 @@ import com.maksforge.larder.ui.demo.DemoNote
 import com.maksforge.larder.ui.files.rememberPairingEntry
 import com.maksforge.larder.work.NotificationPermissionOutcome
 import com.maksforge.larder.work.PhotoLibraryOutcome
+import com.maksforge.larder.work.batteryChoiceIsPerApp
 import com.maksforge.larder.work.batteryUnrestricted
 import com.maksforge.larder.work.notificationsAllowed
 import com.maksforge.larder.work.openAppNotificationSettings
 import com.maksforge.larder.work.openAppSettings
 import com.maksforge.larder.work.openAutostartSettings
+import com.maksforge.larder.work.openBatterySettings
 import com.maksforge.larder.work.rememberNotificationPermissionAsk
 import com.maksforge.larder.work.rememberPhotoLibraryAsk
 
@@ -215,7 +217,7 @@ fun PhotoBackupScreen(
                     state.status.setup.onMobileData,
                     inDemo,
                     viewModel::setMobileData,
-                    onBattery = (context::openAppSettings).takeUnless { batteryFree || inDemo },
+                    onBattery = (context::openBatterySettings).takeUnless { batteryFree || inDemo },
                     onAutostart = context::openAutostartSettings,
                 )
             } else {
@@ -669,7 +671,10 @@ private fun WhenItRuns(
     if (onBattery != null) {
         LinkRow(
             title = stringResource(R.string.backup_battery),
-            subtitle = stringResource(R.string.backup_battery_hint),
+            subtitle =
+                stringResource(
+                    if (batteryChoiceIsPerApp) R.string.backup_battery_hint else R.string.backup_battery_hint_old,
+                ),
             target = LinkTarget.Outside,
             onClick = onBattery,
         )
