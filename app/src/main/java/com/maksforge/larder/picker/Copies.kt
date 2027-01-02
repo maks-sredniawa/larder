@@ -64,7 +64,7 @@ internal class Copies(
         try {
             FileOutputStream(copy.fileDescriptor).let { fetch(it) }
             if (copy.statSize != key.size) throw IOException("The file changed while it was read")
-            if (key.modified > 0) copy.path().setLastModified(key.modified)
+            copy.path().setLastModified(key.modified.coerceAtLeast(0))
             whole = true
             return copy
         } finally {
@@ -97,7 +97,7 @@ internal class Copies(
     private fun ParcelFileDescriptor.path() = File("/proc/self/fd/$fd")
 
     companion object {
-        const val LARGEST = 200L * 1024 * 1024
+        const val LARGEST = 100L * 1024 * 1024
         private const val ROOM_LEFT = 100L * 1024 * 1024
         private const val HELD_MS = 10 * 60 * 1000L
     }

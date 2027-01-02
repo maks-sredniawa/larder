@@ -14,7 +14,7 @@ picker, which any app can add a *documents provider* to.
   *Restore default settings* leaves it alone, so it cannot open what the user closed.
 - **The switch and the server are checked at every call.** An app may keep its access to a picked file for good, so leaving the
   list is not enough: the file must stop opening as well. What an app has open already stays open.
-- **An ordinary file is copied whole before the other app gets it** (`picker/Copies`), up to 200 MB. Read over the network
+- **An ordinary file is copied whole before the other app gets it** (`picker/Copies`), up to 100 MB. Read over the network
   instead, a PDF went blank on Android 16 about ten seconds after it opened: once the other app lets go of the provider, Android
   cuts a background app off the network and freezes it. A real file needs neither.
 - **The copy has no name.** It is unlinked before its first byte, so it cannot be left behind, whatever ends the app. Larder holds
@@ -36,7 +36,8 @@ picker, which any app can add a *documents provider* to.
 
 ## Consequences
 
-- The other app waits with nothing to show until an ordinary file is there.
+- The other app waits with nothing to show until an ordinary file is there. Backing out does not stop the copy, since apps do not
+  tell Larder about it; the limit keeps what that can waste small.
 - A streamed file needs Larder's process. If Android ends it, that read fails and the file has to be opened again. A very large
   document in an app that lets go of the provider fails the same way.
 - Apps that use Android's photo picker do not show Larder: only providers chosen by the phone's maker appear there.
