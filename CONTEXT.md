@@ -18,6 +18,7 @@ user-facing word genuinely differ, both are written here with the difference sta
 | **Revoke** | make the server forget a phone | unpair, block |
 | **Transfer** | one file on its way, up or down, or stopped or done | job, sync; a photo that backup uploads |
 | **Photo backup** | the phone uploading the photos and videos of chosen albums to one server by itself (ADR-0010). Says nothing about a second copy: Larder keeps one | sync, auto-upload |
+| **File picker** | Android's own screen for choosing a file, where Larder is one of the places (ADR-0012) | SAF, documents UI, browser |
 | **Album** | a folder of photos as the phone groups them | bucket, gallery folder |
 | **Demo** | sample files that ship in the app, in a folder in Larder's own storage, opened in place of a server by someone who has none (ADR-0011). Nothing leaves the phone, and it never exists beside a paired server | demo server, test server, trial, sandbox, offline mode, cloud |
 | **Sample files** | what the demo starts with | example data, dummy, mock |

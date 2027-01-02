@@ -12,6 +12,7 @@ between.
 
 - **Reach your files from anywhere** — browse one folder on your computer, download from it and upload to it.
 - **Back up your photos** — switch it on, and new photos and videos go to your computer by themselves, unchanged.
+- **Use them in other apps** — attach a file to an email straight from your computer: Larder is in Android's file picker.
 - **Pair with a QR code** — run `larder pair` on the computer, scan, and approve the phone there. A phone you
   did not approve gets nothing, and you can revoke one at any time.
 - **Never replaces a file** — a name that is taken stops the upload instead.
@@ -31,7 +32,8 @@ anything you cannot lose. That goes for backed-up photos too, once you delete th
 
 ## Your files stay yours
 
-They travel between your phone and your computer, and nowhere else. The details are in the
+Larder sends them between your phone and your computer, and nowhere else. Another app gets a file only when you pick it there.
+The details are in the
 **[Privacy Policy](privacy-policy.md)**.
 
 ## Support

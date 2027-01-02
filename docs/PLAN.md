@@ -26,7 +26,7 @@ was extracted from and the first app built from it settled on exactly this split
 - [ ] **Phase P** — The pipeline: upload key, Play entry, secrets, a green internal upload
 - [ ] **Phase 3** — A demo mode for people without a server, and a guide for setting one up
   ← **the door: closed testing opens here**
-- [ ] **Phase 4** — Ship shape: listing, screenshots, the App content answers, Larder in Android's own file picker
+- [ ] **Phase 4** — Ship shape: listing, screenshots, the App content answers, Larder in Android's own file picker ([`phase-4.md`](phase-4.md))
 
 ---
 

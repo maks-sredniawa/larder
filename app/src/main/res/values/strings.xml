@@ -432,7 +432,7 @@
     <string name="backup_mobile_hint">When off, backup waits for Wi-Fi. Videos can use a lot of data.</string>
     <string name="backup_runs_note">Backup runs by itself: soon after you take a photo, every few hours, and whenever you open Larder.</string>
     <string name="backup_battery">If new photos take long to arrive</string>
-    <string name="backup_battery_hint">Android makes apps you rarely open wait, so a new photo may arrive only the next day, or once you open Larder. To avoid that, tap here, find the battery settings and choose “Unrestricted”, on some phones “No restrictions”. If you see only a switch, tap the words next to it.</string>
+    <string name="backup_battery_hint">Android makes apps you rarely open wait, so a new photo may arrive only the next day, or once you open Larder. To avoid that, tap here, find the battery or power settings and choose “Unrestricted”, on some phones “No restrictions”. If you see only a switch, tap the words next to it.</string>
     <string name="backup_battery_hint_old">Android makes apps you rarely open wait, so a new photo may arrive only the next day, or once you open Larder. To avoid that, tap here, switch the list at the top to “All apps”, and choose Larder, “Don’t optimize” and “Done”.</string>
     <string name="backup_autostart">If backup stops running by itself</string>
     <string name="backup_autostart_hint">This phone can stop apps in the background unless they may start by themselves. Larder can’t check that. Opens Android settings, where you can allow autostart for Larder.</string>

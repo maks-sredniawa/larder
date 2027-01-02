@@ -411,7 +411,7 @@
     <string name="backup_mobile_hint">Gdy wyłączone, kopia czeka na Wi-Fi. Filmy mogą zużyć dużo danych.</string>
     <string name="backup_runs_note">Kopia działa sama: niedługo po zrobieniu zdjęcia, co kilka godzin i po każdym otwarciu Larder.</string>
     <string name="backup_battery">Jeśli nowe zdjęcia długo nie docierają</string>
-    <string name="backup_battery_hint">Android każe rzadko otwieranym aplikacjom czekać, więc nowe zdjęcie może dotrzeć dopiero następnego dnia albo po otwarciu Larder. Aby tego uniknąć, stuknij tutaj, znajdź ustawienia baterii i wybierz „Bez ograniczeń”. Jeśli widzisz tylko przełącznik, stuknij tekst obok niego.</string>
+    <string name="backup_battery_hint">Android każe rzadko otwieranym aplikacjom czekać, więc nowe zdjęcie może dotrzeć dopiero następnego dnia albo po otwarciu Larder. Aby tego uniknąć, stuknij tutaj, znajdź ustawienia baterii lub zasilania i wybierz „Bez ograniczeń”. Jeśli widzisz tylko przełącznik, stuknij tekst obok niego.</string>
     <string name="backup_battery_hint_old">Android każe rzadko otwieranym aplikacjom czekać, więc nowe zdjęcie może dotrzeć dopiero następnego dnia albo po otwarciu Larder. Aby tego uniknąć, stuknij tutaj, przełącz listę u góry na „Wszystkie aplikacje”, a potem wybierz Larder, „Nie optymalizuj” i „Gotowe”.</string>
     <string name="backup_autostart">Jeśli kopia przestanie działać sama</string>
     <string name="backup_autostart_hint">Ten telefon może zatrzymywać aplikacje w tle, jeśli nie mają zgody na autostart. Larder nie może tego sprawdzić. Otwiera ustawienia Androida, gdzie możesz zezwolić Larder na autostart.</string>

@@ -115,6 +115,17 @@ class DemoServerTest {
     }
 
     @Test
+    fun `a part of a file ends where it was asked to`() {
+        runBlocking { demo.open(listOf("b.txt"), 2, count = 3) }.use { stream ->
+            assertEquals(3L, stream.length)
+            assertEquals(6L, stream.size)
+            val buffer = ByteArray(8)
+            assertEquals("mpl", String(buffer, 0, stream.read(buffer, 0, 8)))
+            assertEquals(-1, stream.read(buffer, 0, 8))
+        }
+    }
+
+    @Test
     fun `leaving deletes everything, and the next demo starts afresh`() {
         send(listOf("new.txt"), "hello")
         runBlocking { demo.wipe() }
